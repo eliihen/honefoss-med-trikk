@@ -1,0 +1,46 @@
+import * as THREE from 'three';
+import type { Bridge, Lines } from '../data'; import type { Ground } from './terrain'; import type { Water } from './water'; import { col, Mesher, RPoint } from './ribbon';
+const T = 512, key = (x: number, z: number) => `${Math.floor(x / T)},${Math.floor(z / T)}`;
+export const plain = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+/** Pulls a surface towards the camera in depth only, so that ground drawn with coarser triangles never cuts through it. */
+export const LIFT = (m: string) => `#include <project_vertex>\n{ float L=length(mvPosition.xyz); gl_Position=projectionMatrix*vec4(mvPosition.xyz*(1.-min(.4,(${m}+L*.005)/L)),1.); }`;
+export const flat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+flat.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', LIFT('.5')); };
+/** Tiles that only show within a certain distance. */
+export class Tiles { group = new THREE.Group(); private m = new Map<string, Mesher>(); constructor(private range: number, private mat: THREE.Material, private extra = false, private shadow = false, private receive = true) {}
+  at(x: number, z: number) { const k = key(x, z); if (!this.m.has(k)) this.m.set(k, new Mesher(this.extra)); return this.m.get(k)!; }
+  finish() { for (const m of this.m.values()) if (m.n) { const o = new THREE.Mesh(m.geometry(), this.mat); o.castShadow = this.shadow; o.receiveShadow = this.receive; o.matrixAutoUpdate = false; this.group.add(o); } this.m.clear(); return this; }
+  update(c: THREE.Vector3, f: number) { for (const o of this.group.children as THREE.Mesh[]) { const s = o.geometry.boundingSphere!; o.visible = s.center.distanceTo(c) - s.radius < this.range * f; } } }
+export function dense(p: RPoint[], st: number) { const o: RPoint[] = [p[0]]; for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / st)); for (let k = 1; k <= n; k++) { const t = k / n; o.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t }); } } return o; }
+/** Cut a line into pieces that stay inside one tile. */
+function pieces(q: RPoint[], f: (part: RPoint[]) => void) { let part = [q[0]], k = key(q[0].x, q[0].z); for (let i = 1; i < q.length; i++) { part.push(q[i]); const n = key(q[i].x, q[i].z); if (n !== k || i === q.length - 1) { if (part.length > 1) f(part); part = [q[i]]; k = n; } } }
+export class Decks { // height of bridge decks, for cars and people
+  private g = new Map<string, [number, number, number, number][]>(); add(x: number, y: number, z: number, w: number) { const k = `${Math.round(x / 12)},${Math.round(z / 12)}`; if (!this.g.has(k)) this.g.set(k, []); this.g.get(k)!.push([x, y, z, w]); }
+  at(x: number, z: number, near = 1e9) { let best: number | null = null, bd = 1e9; const i = Math.round(x / 12), j = Math.round(z / 12); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [X, Y, Z, w] of this.g.get(`${i + a},${j + b}`) ?? []) { const d = Math.hypot(X - x, Z - z); if (d < w / 2 + 1.5 && d < bd && Math.abs(Y - near) < 1e8) { bd = d; best = Y; } } return best; } }
+type Box = (x: number, z: number) => boolean;
+export class Roads {
+  night = { value: 0 }; roads: Tiles; rails: Tiles; bridges: Tiles; decks = new Decks();
+  constructor(lines: Lines, G: Ground, water: Water, railSkip: Box, painted: Box = () => false, own: (b: Bridge) => boolean = () => false) {
+    const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+    mat.onBeforeCompile = s => { s.uniforms.uNight = this.night; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aR; varying vec3 vR;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR=aR;').replace('#include <project_vertex>', LIFT('.22+.035*(5.-floor(aR.z/100.))'));
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vR; uniform float uNight;').replace('#include <emissivemap_fragment>', `if(vR.z<300.){ vec2 q=vec2((fract(vR.y/34.)-.5)*34.,vR.x-(vR.z-floor(vR.z/100.)*100.)*.4); totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.72,.42)*uNight*(.05+.95*exp(-dot(q,q)/42.)); }`).replace('#include <map_fragment>', `float c=floor(vR.z/100.), hw=(vR.z-c*100.)*.5; float f=max(fwidth(vR.x),.01); vec3 a=vec3(.155,.157,.165); if(c>1.5)a=vec3(.2,.2,.205); if(c>2.5)a=vec3(.46,.42,.37); if(c>3.5)a=vec3(.26,.255,.25); if(c>4.5)a=vec3(.40,.35,.27);
+        float m=0.; if(c<1.5&&hw>2.9){ m=(1.-smoothstep(.06,.06+f,abs(vR.x)))*step(fract(vR.y/9.),c<.5?.36:.2); if(c<.5) m=max(m,1.-smoothstep(.06,.06+f,abs(abs(vR.x)-hw+.35))); } if(c<2.5&&c>.5) a=mix(a,vec3(.42,.41,.39),smoothstep(-f,f,abs(vR.x)-hw+.16)); diffuseColor.rgb=mix(a,vec3(.72),m*.8);`); };
+    this.roads = new Tiles(1100, mat, true); const W = col('#fff');
+    for (const [c, w, p] of lines.roads) { const q: RPoint[] = []; for (let i = 0; i < p.length; i += 2) q.push({ x: p[i] / 10, y: 0, z: -p[i + 1] / 10 }); if (c === 5) continue; const runs: RPoint[][] = [[]]; for (const o of dense(q, 2.2)) painted(o.x, o.z) ? runs[runs.length - 1].length && runs.push([]) : runs[runs.length - 1].push(o); const wide = w > 45 ? [-w / 20, -w / 60, w / 60, w / 20] : [-w / 20, 0, w / 20]; for (const run of runs) if (run.length > 1) pieces(run, s => { for (let k = 0; k + 1 < wide.length; k++) this.roads.at(s[0].x, s[0].z).strip(s, wide[k], wide[k + 1], W, .08 + (5 - c) * .012, c * 100 + w / 10, (x, z) => G.h(x, z)); }); } this.roads.finish();
+    // existing railway: ballast, sleepers as a darker band, two rails
+    this.rails = new Tiles(1500, flat); const bal = col('#8b8178'), sl = col('#5c524a'), st = col('#a7a29c');
+    for (const [k, p] of lines.rails) { if (k === 2) continue; const q: RPoint[] = []; for (let i = 0; i < p.length; i += 2) q.push({ x: p[i] / 10, y: 0, z: -p[i + 1] / 10 }); let part: RPoint[] = []; const flush = () => { if (part.length > 1) pieces(part, s => { const m = this.rails.at(s[0].x, s[0].z); if (k === 0) { m.strip(s, -1.9, 1.9, bal, .10); m.strip(s, -1.2, 1.2, sl, .14); } for (const r of [-.7175, .7175]) m.beam(s, r - .035, r + .035, .1, .3, st, false); }); part = []; };
+      for (const o of dense(q, 6)) { if (k === 0 && railSkip(o.x, o.z)) { flush(); continue; } o.y = k === 1 ? 0 : G.h(o.x, o.z); if (k === 1) continue; part.push(o); } flush(); } this.rails.finish();
+    this.bridges = new Tiles(5000, plain, false, true); for (const b of lines.bridges) if (own(b)) for (let i = 0; i < b.p.length; i += 3) this.decks.add(b.p[i], b.p[i + 2], -b.p[i + 1], b.w); else this.bridge(b, G, water); this.bridges.finish();
+  }
+  private bridge(b: Bridge, G: Ground, water: Water) {
+    const q: RPoint[] = []; for (let i = 0; i < b.p.length; i += 3) q.push({ x: b.p[i], y: b.p[i + 1 + 1], z: -b.p[i + 1] }); const M = this.bridges.at(q[0].x, q[0].z), w = b.w / 2 + (b.k === 'road' ? .9 : .2), conc = col(b.k === 'rail' ? '#6f7274' : '#b3ada2'), big = /Hønefoss bru|Kvernbergsund/.test(b.name), th = big ? 1.5 : b.k === 'path' ? .5 : 1;
+    M.beam(q, -w, w, -th, 0, conc); if (b.k !== 'rail') M.strip(q, -b.w / 2, b.w / 2, col(b.k === 'path' ? '#8a8680' : '#4a4b4f'), .02); if (b.k === 'road') { M.beam(q, -w, -b.w / 2, 0, .14, col('#a9a59b')); M.beam(q, b.w / 2, w, 0, .14, col('#a9a59b')); }
+    if (b.k === 'rail') { M.strip(q, -1.3, 1.3, col('#5c524a'), .35); for (const r of [-.7175, .7175]) M.beam(q, r - .035, r + .035, .5, .74, col('#a7a29c'), false); for (const s of [-w, w]) M.beam(q, s - .15, s + .15, -1.6, .9, col('#59625f')); }
+    let run = 0; const rail = col('#5d6265'), span = big ? 24 : 26; let total = 0; for (let i = 1; i < q.length; i++) total += Math.hypot(q[i].x - q[i - 1].x, q[i].z - q[i - 1].z); const n = Math.max(1, Math.round(total / span)), gap = total / n; let next = gap;
+    q.forEach((o, i) => { if (i) run += Math.hypot(o.x - q[i - 1].x, o.z - q[i - 1].z); this.decks.add(o.x, o.y, o.z, b.w);
+      if (run >= next - 2 && run < total - 6) { next += gap; const g = Math.min(G.h(o.x, o.z), water.level(o.x, o.z) ?? 1e9) - 2, a = q[Math.max(0, i - 1)], e = q[Math.min(q.length - 1, i + 1)], ang = Math.atan2(-(e.z - a.z), e.x - a.x); if (o.y - g > 3.5 && G.h(o.x, o.z) < o.y - 2) { M.box(o.x, g, o.z, big ? 2 : 1.1, o.y - th - g, w * 1.7, ang, conc); if (big) M.box(o.x, g, o.z, 3.4, 3.2, w * 2, ang, col('#9b958a')); } } });
+    if (b.k !== 'rail') for (const s of [-w + .1, w - .1]) { M.beam(q, s - .04, s + .04, 1.05, 1.13, rail); M.beam(q, s - .02, s + .02, .55, .59, rail); this.posts(M, q, s, rail); }
+  }
+  private posts(M: Mesher, q: RPoint[], s: number, c: THREE.Color) { const d = dense(q, 2.2); d.forEach((o, i) => { const a = d[Math.max(0, i - 1)], e = d[Math.min(d.length - 1, i + 1)], L = Math.hypot(e.x - a.x, e.z - a.z) || 1, hx = (e.x - a.x) / L, hz = (e.z - a.z) / L; const x = o.x - hz * s, z = o.z + hx * s; M.beam([{ x: x - hx * .035, y: o.y, z: z - hz * .035 }, { x: x + hx * .035, y: o.y, z: z + hz * .035 }], -.035, .035, 0, 1.1, c, false); }); }
+}

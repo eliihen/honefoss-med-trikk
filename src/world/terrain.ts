@@ -1,0 +1,109 @@
+import * as THREE from 'three';
+import { Meta, url } from '../data';
+/** Heights on the baked grid, shared by everything that stands on the ground. y = height, z = -north. */
+/** The detailed centre: 1 m heights of ground and water, and how white the water is. */
+export class Patch {
+  w: number; n: number; x0: number; z0: number; y: Float32Array; wy: Float32Array; foam: Uint8Array;
+  constructor(b: ArrayBuffer) {
+    const [w, n, x0, y1] = new Int32Array(b, 0, 4); this.w = w; this.n = n; this.x0 = x0; this.z0 = -y1; const un = (o: number) => { const d = new Int16Array(b, o, w * n), f = new Float32Array(w * n); let a = 0; for (let r = 0; r < n; r++) { a += d[r * w]; let v = a; f[r * w] = v / 100; for (let c = 1; c < w; c++) { v += d[r * w + c]; f[r * w + c] = v / 100; } } return f; };
+    this.y = un(16); this.wy = un(16 + w * n * 2); this.foam = new Uint8Array(b, 16 + w * n * 4, w * n);
+  }
+  has(x: number, z: number) { return x >= this.x0 && x <= this.x0 + this.w - 1 && z >= this.z0 && z <= this.z0 + this.n - 1; }
+  at(a: Float32Array, x: number, z: number) { const u = Math.min(this.w - 1.001, Math.max(0, x - this.x0)), v = Math.min(this.n - 1.001, Math.max(0, z - this.z0)), c = Math.floor(u), r = Math.floor(v), p = u - c, q = v - r, k = r * this.w + c, nw = a[k], ne = a[k + 1], sw = a[k + this.w], se = a[k + this.w + 1]; return p + q < 1 ? nw + (ne - nw) * p + (sw - nw) * q : se + (sw - se) * (1 - p) + (ne - se) * (1 - q); }
+  level(x: number, z: number) { const c = Math.round(x - this.x0), r = Math.round(z - this.z0), v = this.wy[r * this.w + c]; return v > 1 ? v : null; }
+  box() { return new THREE.Vector4(this.x0, this.z0, this.x0 + this.w - 1, this.z0 + this.n - 1); }
+}
+export class Ground {
+  patch: Patch | null = null;
+  tiles: Float32Array[] = []; res: number[] = [];
+  constructor(public m: Meta, buf: ArrayBuffer) {
+    const d = new Int16Array(buf); let o = 0;
+    for (let t = 0; t < m.nt * m.nt; t++) {
+      const res = m.fine[t] ? 4 : 16, n = m.tile / res + 1, z = new Float32Array(n * n); let first = 0;
+      for (let r = 0; r < n; r++) { first = r ? first + d[o] : d[o]; let v = first; z[r * n] = v / 20; for (let c = 1; c < n; c++) { v += d[o + c]; z[r * n + c] = v / 20; } o += n; }
+      this.tiles.push(z); this.res.push(res);
+    }
+  }
+  /** Exact height of the drawn surface (same triangle split as the mesh). */
+  h(x: number, z: number) {
+    if (this.patch?.has(x, z)) return this.patch.at(this.patch.y, x, z); const m = this.m, fx = x - m.x0, fy = -z - m.y0; const i = Math.max(0, Math.min(m.nt - 1, Math.floor(fx / m.tile))), j = Math.max(0, Math.min(m.nt - 1, Math.floor(fy / m.tile))), t = j * m.nt + i, res = this.res[t], n = m.tile / res + 1, a = this.tiles[t];
+    const u = Math.max(0, Math.min(n - 1.001, (fx - i * m.tile) / res)), v = Math.max(0, Math.min(n - 1.001, ((j + 1) * m.tile - fy) / res)), c = Math.floor(u), r = Math.floor(v), p = u - c, q = v - r, k = r * n + c;
+    const nw = a[k], ne = a[k + 1], sw = a[k + n], se = a[k + n + 1];
+    return p + q < 1 ? nw + (ne - nw) * p + (sw - nw) * q : se + (sw - se) * (1 - p) + (ne - se) * (1 - q);
+  }
+}
+/** Index list for a grid of n x n vertices at a stride, with a skirt that hides cracks between levels of detail. */
+function gridIndex(n: number, st: number) {
+  const ix: number[] = [], N = n * n, row = (r: number, c: number) => r * n + c;
+  for (let r = 0; r + st < n; r += st) for (let c = 0; c + st < n; c += st) { const a = row(r, c), b = row(r, c + st), d = row(r + st, c), e = row(r + st, c + st); ix.push(a, d, b, b, d, e); }
+  for (let k = 0; k + st < n; k += st) {   // skirt vertices follow the grid: top, bottom, left, right
+    const T = N, B = N + n, L = N + 2 * n, R = N + 3 * n;
+    ix.push(row(0, k), row(0, k + st), T + k, T + k, row(0, k + st), T + k + st, row(n - 1, k), B + k, row(n - 1, k + st), B + k, B + k + st, row(n - 1, k + st));
+    ix.push(row(k, 0), L + k, row(k + st, 0), L + k, L + k + st, row(k + st, 0), row(k, n - 1), row(k + st, n - 1), R + k, R + k, row(k + st, n - 1), R + k + st);
+  }
+  return new THREE.BufferAttribute(new Uint16Array(ix), 1);
+}
+export function noiseTexture() {
+  const n = 256, d = new Uint8Array(n * n * 4); let s = 1; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const f = new Float32Array(n * n); for (const [cell, amp] of [[64, .5], [16, .3], [4, .25], [1, .22]]) { const g = Float32Array.from({ length: (n / cell) ** 2 }, rnd), m = n / cell; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const u = x / cell, v = y / cell, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, G = (p: number, q: number) => g[(q % m) * m + (p % m)]; f[y * n + x] += amp * ((G(i, j) * (1 - a) + G(i + 1, j) * a) * (1 - b) + (G(i, j + 1) * (1 - a) + G(i + 1, j + 1) * a) * b - .5); } }
+  for (let i = 0; i < n * n; i++) { const v = Math.max(0, Math.min(255, 128 + f[i] * 150)); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
+  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
+export class Terrain {
+  group = new THREE.Group(); haze = { value: new THREE.Color() }; private near: { mesh: THREE.Mesh; i: number; j: number; fine: boolean; lod: number; tex: 0 | 1 | 2; min: number; max: number }[] = []; private far: THREE.Mesh[] = [];
+  private ix = new Map<string, THREE.BufferAttribute>(); private base: THREE.MeshLambertMaterial; private loader = new THREE.TextureLoader(); loading = 0;
+  night = { value: 0 }; private hero: { mesh: THREE.Mesh; lod: number } | null = null;
+  constructor(private g: Ground, public noise: THREE.Texture, ground: THREE.Texture, centre: THREE.Texture) {
+    ground.colorSpace = THREE.SRGBColorSpace; ground.anisotropy = 8; this.base = this.mat(ground);
+    const m = g.m; for (let j = 0; j < m.nt; j++) for (let i = 0; i < m.nt; i++) this.tile(i, j);
+    for (let J = 0; J < m.nt; J += 4) for (let I = 0; I < m.nt; I += 4) this.block(I, J);
+    const p = g.patch; if (p) { centre.colorSpace = THREE.SRGBColorSpace; centre.anisotropy = 8; const { g: q } = this.geo(p.w, p.x0, p.z0, 1, (r, c) => p.y[r * p.w + c], p.n); q.setIndex(this.rect(p.w, p.n, 1)); const mesh = new THREE.Mesh(q, this.mat(centre, true)); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; this.group.add(mesh); this.hero = { mesh, lod: 1 }; }
+  }
+  private rect(w: number, n: number, st: number) { const ix = new Uint32Array(Math.floor((w - 1) / st) * Math.floor((n - 1) / st) * 6); let k = 0; for (let r = 0; r + st < n; r += st) for (let c = 0; c + st < w; c += st) { const a = r * w + c, b = a + st, d = a + st * w, e = d + st; ix[k++] = a; ix[k++] = d; ix[k++] = b; ix[k++] = b; ix[k++] = d; ix[k++] = e; } return new THREE.BufferAttribute(ix, 1); }
+  private mat(map: THREE.Texture, hero = false) {
+    const mt = new THREE.MeshLambertMaterial({ map }), noise = { value: this.noise };
+    mt.onBeforeCompile = s => {
+      s.uniforms.uNoise = noise; s.uniforms.uNight = this.night; s.uniforms.uCut = { value: this.g.patch && !hero ? this.g.patch.box() : new THREE.Vector4(1e9, 1e9, 1e9, 1e9) }; s.uniforms.uHaze = this.haze; s.uniforms.uBox = { value: new THREE.Vector4(this.g.m.x0, -(this.g.m.y0 + this.g.m.nt * this.g.m.tile), this.g.m.x0 + this.g.m.nt * this.g.m.tile, -this.g.m.y0) }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform sampler2D uNoise; uniform vec3 uHaze; uniform vec4 uBox,uCut; uniform float uNight;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif(vW.x>uCut.x&&vW.x<uCut.z&&vW.z>uCut.y&&vW.z<uCut.w) discard;').replace('#include <emissivemap_fragment>', hero ? 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.74,.45)*uNight*.34*smoothstep(.05,.02,abs(diffuseColor.r-diffuseColor.b));' : '#include <emissivemap_fragment>').replace('#include <tonemapping_fragment>', `{ vec2 e=min(vW.xz-uBox.xy,uBox.zw-vW.xz); gl_FragColor.rgb=mix(uHaze,gl_FragColor.rgb,smoothstep(20.,1500.,min(e.x,e.y))); }\n#include <tonemapping_fragment>`).replace('#include <map_fragment>', `#include <map_fragment>
+        { float d=length(cameraPosition-vW), g=diffuseColor.g-max(diffuseColor.r,diffuseColor.b)*.93; float k=smoothstep(-.02,.06,g);
+          float n1=texture2D(uNoise,vW.xz/2.3).r-.5, n2=texture2D(uNoise,vW.xz/19.).r-.5, n3=texture2D(uNoise,vW.xz/170.).r-.5;
+          diffuseColor.rgb*=1.+(n1*(.25+.75*k)*smoothstep(160.,20.,d)*.9+n2*(${hero ? '.05' : '.12'}+.5*k)*smoothstep(1500.,150.,d)+n3*.22*k); ${hero ? '' : 'diffuseColor.rgb*=mix(vec3(1.),vec3(.37,.44,.33),k);'} }`);
+    };
+    mt.customProgramCacheKey = () => 'terrain' + hero; return mt;
+  }
+  private index(n: number, st: number) { const k = n + '/' + st; if (!this.ix.has(k)) this.ix.set(k, gridIndex(n, st)); return this.ix.get(k)!; }
+  private geo(n: number, x0: number, z0: number, res: number, H: (r: number, c: number) => number, rows = n) {
+    const pt = rows !== n || n > 300, N = n * rows + (pt ? 0 : 4 * n), p = new Float32Array(N * 3), nor = new Int8Array(N * 4), uv = new Float32Array(N * 2), m = this.g.m, S = m.nt * m.tile; let lo = 1e9, hi = -1e9;
+    const put = (k: number, r: number, c: number, dy: number) => {
+      const x = x0 + c * res, z = z0 + r * res, y = H(r, c); p[k * 3] = x; p[k * 3 + 1] = y - dy; p[k * 3 + 2] = z; lo = Math.min(lo, y); hi = Math.max(hi, y);
+      const c0 = Math.max(0, c - 1), c1 = Math.min(n - 1, c + 1), r0 = Math.max(0, r - 1), r1 = Math.min(rows - 1, r + 1), nx = -(H(r, c1) - H(r, c0)) / ((c1 - c0) * res), nz = -(H(r1, c) - H(r0, c)) / ((r1 - r0) * res), L = Math.hypot(nx, 1, nz);
+      nor[k * 4] = nx / L * 127; nor[k * 4 + 1] = 127 / L; nor[k * 4 + 2] = nz / L * 127; uv[k * 2] = pt ? c / (n - 1) : (x - m.x0) / S; uv[k * 2 + 1] = pt ? 1 - r / (rows - 1) : (-z - m.y0) / S;
+    };
+    for (let r = 0; r < rows; r++) for (let c = 0; c < n; c++) put(r * n + c, r, c, 0);
+    const N0 = n * n, sk = res * 1.2 + 4; if (!pt) for (let k = 0; k < n; k++) { put(N0 + k, 0, k, sk); put(N0 + n + k, n - 1, k, sk); put(N0 + 2 * n + k, k, 0, sk); put(N0 + 3 * n + k, k, n - 1, sk); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    const w = (n - 1) * res, wz = (rows - 1) * res; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(x0 + w / 2, (lo + hi) / 2, z0 + wz / 2), Math.hypot(w * .71, (hi - lo) / 2 + sk)); return { g, lo, hi };
+  }
+  private tile(i: number, j: number) {
+    const m = this.g.m, t = j * m.nt + i, res = this.g.res[t], n = m.tile / res + 1, a = this.g.tiles[t], { g, lo, hi } = this.geo(n, m.x0 + i * m.tile, -(m.y0 + (j + 1) * m.tile), res, (r, c) => a[r * n + c]); g.setIndex(this.index(n, 1));
+    const mesh = new THREE.Mesh(g, this.base); mesh.receiveShadow = true; mesh.visible = false; mesh.matrixAutoUpdate = false; this.group.add(mesh); this.near.push({ mesh, i, j, fine: !!m.fine[t], lod: 1, tex: 0, min: lo, max: hi });
+  }
+  private block(I: number, J: number) {
+    const m = this.g.m, x0 = m.x0 + I * m.tile, z0 = -(m.y0 + (J + 4) * m.tile), { g } = this.geo(33, x0, z0, 64, (r, c) => { const x = x0 + c * 64, y = -(z0 + r * 64) - m.y0, i = Math.min(I + 3, Math.floor((x - m.x0) / m.tile)), j = Math.max(J, Math.min(J + 3, Math.ceil(y / m.tile) - 1)), t = j * m.nt + i, res = this.g.res[t], n = m.tile / res + 1; return this.g.tiles[t][Math.round(((j + 1) * m.tile - y) / res) * n + Math.round((x - m.x0 - i * m.tile) / res)]; });
+    g.setIndex(this.index(33, 1)); const mesh = new THREE.Mesh(g, this.base); mesh.matrixAutoUpdate = false; mesh.userData = { I, J }; this.far.push(mesh); this.group.add(mesh);
+  }
+  update(cam: THREE.Vector3, detail: number) {
+    const m = this.g.m, T = m.tile; if (this.hero && this.g.patch) { const p = this.g.patch, d = Math.hypot(Math.max(p.x0 - cam.x, 0, cam.x - p.x0 - p.w), Math.max(p.z0 - cam.z, 0, cam.z - p.z0 - p.n), Math.max(0, cam.y - 120)), st = d < 260 * detail ? 1 : d < 700 * detail ? 2 : d < 2000 ? 4 : 8; if (st !== this.hero.lod) { this.hero.lod = st; this.hero.mesh.geometry.setIndex(this.rect(p.w, p.n, st)); } }
+    for (const f of this.far) {
+      const { I, J } = f.userData as { I: number; J: number }, x = m.x0 + I * T, y = m.y0 + J * T, d = Math.hypot(Math.max(x - cam.x, 0, cam.x - x - 4 * T), Math.max(y + cam.z, 0, -cam.z - y - 4 * T), Math.max(0, cam.y - 200)); f.visible = d > 3600 * detail;
+      for (let j = J; j < J + 4; j++) for (let i = I; i < I + 4; i++) this.near[j * m.nt + i].mesh.visible = !f.visible;
+    }
+    for (const t of this.near) {
+      if (!t.mesh.visible) continue; const x = m.x0 + t.i * T, y = m.y0 + t.j * T, d = Math.hypot(Math.max(x - cam.x, 0, cam.x - x - T), Math.max(y + cam.z, 0, -cam.z - y - T), Math.max(0, cam.y - t.max));
+      const st = t.fine ? (d < 420 * detail ? 1 : d < 1100 * detail ? 2 : d < 2400 * detail ? 4 : 8) : d < 1800 * detail ? 1 : 2; if (st !== t.lod) { t.lod = st; t.mesh.geometry.setIndex(this.index(t.fine ? 129 : 33, st)); }
+      if (t.fine && t.tex === 0 && d < 1500 * detail && this.loading < 6) {
+        t.tex = 1; this.loading++; this.loader.load(url(`g_${t.i}_${t.j}.webp`), x => { this.loading--; x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 8; x.repeat.set(m.nt, m.nt); x.offset.set(-t.i, -t.j); t.mesh.material = this.mat(x); t.tex = 2; }, undefined, () => { this.loading--; });
+      }
+    }
+  }
+}

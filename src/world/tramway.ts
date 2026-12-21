@@ -1,0 +1,108 @@
+import * as THREE from 'three';
+import type { Bridge, Meta } from '../data'; import { Network, Path, Platform } from '../sim/network'; import type { Ground } from './terrain'; import type { Water } from './water'; import { col, Mesher, RPoint } from './ribbon'; import { Decks, dense, flat, plain, Tiles } from './roads';
+import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js'; import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js'; import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
+export const RED = '#CB0000', BLUE = '#2E4DFD', NAVY = '#0B1464';
+/** Which paths exist in which phase. Track drawn once where several paths use the same rails. */
+export const PHASE_PATHS: Record<number, string[]> = { 1: ['BN', 'BS'], 2: ['RU', 'RD', 'RT'], 3: ['RL', 'JO', 'JI', 'GO', 'GI'] };
+class Seen { private g = new Map<string, [number, number, number][]>(); has(x: number, y: number, z: number, r: number) { const i = Math.floor(x / 4), j = Math.floor(z / 4); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const p of this.g.get(`${i + a},${j + b}`) ?? []) if (Math.hypot(p[0] - x, p[2] - z) < r && Math.abs(p[1] - y) < 2.5) return true; return false; } add(x: number, y: number, z: number) { const k = `${Math.floor(x / 4)},${Math.floor(z / 4)}`; const l = this.g.get(k); l ? l.push([x, y, z]) : this.g.set(k, [[x, y, z]]); } }
+export interface StopView { pf: Platform; group: THREE.Group; canvas: HTMLCanvasElement; tex: THREE.CanvasTexture; x: number; y: number; z: number; phase: number; last: string }
+export const onRail = (m: Meta, p: string, i: number, k: 'rail' | 'bridge' | 'tunnel') => m.track[p]?.[k].some(([a, b]) => i >= a && i <= b) ?? false;
+export class Tramway {
+  /** phase groups: index = first phase in which the thing exists; 0 = always */
+  groups = [0, 1, 2, 3].map(() => new THREE.Group()); stops: StopView[] = []; private tiles: Tiles[] = []; lines: { obj: LineSegments2; mat: LineMaterial; phases: number[] }[] = []; toll!: THREE.Group; private railPts = new Seen();
+  constructor(private net: Network, private meta: Meta, private G: Ground, private water: Water, private decks: Decks, bridges: Bridge[]) { const near = new Seen(); for (const b of bridges) for (let i = 0; i < b.p.length; i += 3) near.add(b.p[i], b.p[i + 2], -b.p[i + 1]); this.bridgePts = near; this.collectRail(); }
+  private bridgePts: Seen;
+  private pt(p: Path, i: number): RPoint { return { x: p.xyz[i * 3], y: p.xyz[i * 3 + 1], z: p.xyz[i * 3 + 2] }; }
+  private collectRail() { for (const id of ['RL', 'JO', 'JI']) { const p = this.net.paths[id]; for (let i = 0; i < p.n; i++) if (onRail(this.meta, id, i, 'rail')) { const q = this.pt(p, i); this.railPts.add(q.x, q.y, q.z); } } }
+  /** Existing railway is redrawn from the smoothed centreline, so tram and rail always agree. */
+  isTramRail = (x: number, z: number) => { const y = this.G.h(x, z); return this.railPts.has(x, y, z, 1.5); };
+  build() {
+    const seen = new Seen(), wireSeen = new Seen(), wire = col('#2b2d30'), pole = col('#6d7478'), slab = col('#6b6a6b'), grass = col('#6c7d4e'), groove = col('#47484b'), steel = col('#b9bcbe'), bal = col('#8b8178'), sl = col('#5c524a');
+    for (const ph of [1, 2, 3]) {
+      const track = new Tiles(1700, flat), alwaysT = new Tiles(1700, flat), poles = new Tiles(1300, plain, false, true, false), wires = new Tiles(700, plain, false, false, false), solid = new Tiles(6000, plain, false, true);
+      for (const id of PHASE_PATHS[ph]) {
+        const p = this.net.paths[id]; let part: RPoint[] = [], mode = '';
+        const flush = () => { if (part.length > 1) for (let k = 0; k < part.length - 1; k += 60) { const s = part.slice(k, k + 61), old = mode === 'old', M = (old ? alwaysT : track).at(s[0].x, s[0].z); const g = mode === 'bridge' ? .02 : 0;
+          // where the track stands clear of the ground: a retaining wall down to it
+          if (mode !== 'bridge' && mode !== 'tunnel') { let w: RPoint[] = [], dp = 0; const put = () => { if (w.length > 1) solid.at(w[0].x, w[0].z).beam(w, -1.75, 1.75, -dp - .5, -.12, col('#a7a197')); w = []; dp = 0; }; for (const o of s) { const h = o.y - this.G.h(o.x, o.z); if (h > .55) { w.push(o); dp = Math.max(dp, h); } else put(); } put(); }
+          if (old || mode === 'rail') { M.strip(s, -1.9, 1.9, bal, -.04); M.strip(s, -1.25, 1.25, sl, 0); for (const r of [-.7175, .7175]) M.beam(s, r - .035, r + .035, -.02, .16, steel, false); }
+          else if (mode === 'tunnel') { for (const r of [-.7175, .7175]) M.beam(s, r - .035, r + .035, -.02, .16, steel, false); }
+          else { const dy = -.025 + g; M.strip(s, -1.42, 1.42, mode === 'grass' ? grass : slab, dy); for (const r of [-.7175, .7175]) { M.strip(s, r - .13, r + .13, groove, dy + .012); M.strip(s, r - .04, r + .04, steel, dy + .024); } } } part = []; };
+        for (let i = 0; i < p.n; i++) {
+          const q = this.pt(p, i), rail = onRail(this.meta, id, i, 'rail'), tun = onRail(this.meta, id, i, 'tunnel'), br = onRail(this.meta, id, i, 'bridge') || this.decks.at(q.x, q.z) !== null && Math.abs(this.decks.at(q.x, q.z)! - q.y) < 1.2;
+          const paved = Math.abs(q.x - 40) < 420 && q.z > -330 && q.z < 780, m = tun ? 'tunnel' : rail ? (br ? 'skip' : this.railCentre(q) ? 'old' : 'rail') : br ? 'bridge' : paved ? 'street' : ph === 1 || Math.hypot(q.x, q.z) < 2900 ? 'street' : 'grass';
+          const dup = seen.has(q.x, q.y, q.z, .5); if (dup || m !== mode) { if (part.length && !dup && m !== 'skip' && mode !== 'skip') part.push(q); flush(); } if (!dup) seen.add(q.x, q.y, q.z); mode = m; if (!dup && m !== 'skip') part.push(q);
+          // overhead line: one mast to the right every 34 m, wire 5.6 m above the rail
+          if (!tun && i % 17 === 4 && i < p.n - 1 && !wireSeen.has(q.x, q.y, q.z, 2.2) && m !== 'old' && m !== 'skip') { const c = p.beside(i * 2, 0, { x: 0, y: 0, z: 0 }), off = 2.75, bx = c.x - c.hz * off, bz = c.z + c.hx * off, y0 = br ? q.y : Math.min(q.y, this.G.h(bx, bz)) - .2, M = poles.at(q.x, q.z);
+            M.tube({ x: bx, y: y0, z: bz }, { x: bx, y: q.y + 6.7, z: bz }, .11, pole, .075); M.tube({ x: bx, y: q.y + 6.35, z: bz }, { x: c.x + c.hz * .3, y: q.y + 6.2, z: c.z - c.hx * .3 }, .035, pole); M.tube({ x: bx, y: q.y + 5.75, z: bz }, { x: c.x, y: q.y + 5.72, z: c.z }, .025, pole); }
+          if (!tun && i % 5 === 0 && i + 5 < p.n && !wireSeen.has(q.x, q.y, q.z, .5)) { const e = this.pt(p, i + 5), M = wires.at(q.x, q.z), sag = (k: number) => 6.18 - .42 * Math.sin(((k - 4 + 170) % 17) / 17 * Math.PI); M.beam([q, e], -.012, .012, 5.58, 5.605, wire, false); if (Math.abs(e.y - q.y) < 2) M.beam([{ ...q, y: q.y + sag(i) }, { ...e, y: e.y + sag(i + 5) }], -.01, .01, 0, .02, wire, false); }
+          if (i % 2 === 0) wireSeen.add(q.x, q.y, q.z);
+        }
+        flush(); this.newBridges(id, solid);
+      }
+      for (const t of [track, poles, wires, solid]) { t.finish(); this.groups[ph].add(t.group); this.tiles.push(t); } alwaysT.finish(); this.groups[0].add(alwaysT.group); this.tiles.push(alwaysT);
+    }
+    this.tunnel(); for (const pf of Object.values(this.net.platforms)) this.platform(pf);
+    this.garage(74, -2681, 105, 1); this.garage(833, 1564, 30, 1); this.depot(630, 1000, 15); this.tollRing(); this.overlay();
+  }
+  private railCentre(q: RPoint) { return !this.loops.some(([x, z]) => Math.hypot(q.x - x, q.z - z) < 95) || true; }
+  private loops: [number, number][] = [];
+  /** Tram bridges where no bridge stands today: a white cable-stayed deck over Storelva, plain white decks elsewhere. */
+  private done = new Seen();
+  private newBridges(id: string, solid: Tiles) {
+    if (id !== 'RU' && id !== 'RL' && id !== 'GO' && id !== 'JO') return; const p = this.net.paths[id], opp = this.net.paths[id === 'RU' ? 'RD' : id], white = col('#f1f1ec'), grey = col('#c3c7c8');
+    for (const [a, b] of this.meta.track[id].bridge) {
+      const q: RPoint[] = []; for (let i = Math.max(0, a - 1); i <= Math.min(p.n - 1, b + 1); i++) q.push(this.pt(p, i)); if (q.length < 6 || onRail(this.meta, id, a, 'rail')) continue; const mid = q[q.length >> 1]; if (this.bridgePts.has(mid.x, mid.y, mid.z, 7) || this.done.has(mid.x, mid.y, mid.z, 7) || this.bridgePts.has(q[6 % q.length].x, q[6 % q.length].y, q[6 % q.length].z, 7) && q.length < 40) continue;
+      for (const o of q) this.done.add(o.x, o.y, o.z); const M = solid.at(mid.x, mid.z), L = q.length * 2, pair = id === 'RU'; void opp;
+      const l = pair ? -4.1 - 1.2 : -2.2, r = pair ? 2.2 + 1.2 : 2.2; M.beam(q, l, r, -.95, -.04, white); for (const s of [l + .1, r - .1]) { M.beam(q, s - .05, s + .05, 1.05, 1.13, grey); M.beam(q, s - .03, s + .03, .5, .55, grey); }
+      if (pair && L > 90) { const at = Math.round(q.length * .36), c = p.beside((a + at) * 2, -1.75, { x: 0, y: 0, z: 0 }), side = (u: number, y: number): RPoint => ({ x: c.x - c.hz * u, y, z: c.z + c.hx * u }), lev = Math.min(this.water.level(c.x, c.z) ?? c.y - 6, this.G.h(c.x, c.z)) - 2, topY = c.y + 34;
+        for (const s of [-1, 1]) { M.tube(side(s * 5.4, lev), side(s * 4.9, c.y + 8), .75, white, .65); M.tube(side(s * 4.9, c.y + 8), side(s * .45, topY), .65, white, .4); for (let k = 1; k <= 7; k++) for (const d of [-1, 1]) { const j = at + d * k * 7; if (j < 1 || j >= q.length - 1) continue; const e = p.beside((a + j) * 2, -1.75 + s * 4.1, { x: 0, y: 0, z: 0 }); M.tube(side(s * .45, topY - 1 - (7 - k) * 1.9), { x: e.x, y: e.y - .1, z: e.z }, .055, grey); } } M.tube(side(-5.2, c.y - 1.4), side(5.2, c.y - 1.4), .6, white); }
+      else for (let i = 8; i < q.length - 6; i += 12) { const g = this.G.h(q[i].x, q[i].z) - 2; if (q[i].y - g > 4) M.box(q[i].x, g, q[i].z, 1, q[i].y - 1 - g, 2.4, 0, white); }
+    }
+  }
+  private tunnel() { const M = new Mesher(), p = this.net.paths.JO, c = col('#4c4a47'), stone = col('#8d867b'); for (const [a, b] of this.meta.track.JO.tunnel) { const q: RPoint[] = []; for (let i = a; i <= b; i++) q.push(this.pt(p, i)); M.beam(q, -2.9, -2.6, -.3, 6.6, c); M.beam(q, 2.6, 2.9, -.3, 6.6, c); M.beam(q, -2.9, 2.9, 6.6, 7, c); M.strip(q, -2.6, 2.6, c, -.1); for (const k of [0, q.length - 1]) { const e = p.beside((a + k) * 2, 0, { x: 0, y: 0, z: 0 }), an = Math.atan2(-e.hz, e.hx); for (const s of [-1, 1]) M.box(e.x - e.hz * s * 4.6, e.y - 1, e.z + e.hx * s * 4.6, 1.2, 9.4, 3.6, an, stone); M.box(e.x, e.y + 6.9, e.z, 1.2, 1.6, 6.4, an, stone); } } const o = new THREE.Mesh(M.geometry(), plain); this.groups[0].add(o); }
+  phaseOf(pf: Platform) { const id = pf.id; for (const ph of [1, 2, 3]) if (PHASE_PATHS[ph].some(k => this.net.paths[k].stops.some(s => s.pf === id))) return ph; return 3; }
+  private platform(pf: Platform) {
+    const g = new THREE.Group(), M = new Mesher(), q: RPoint[] = [], sd = pf.side, at = (u: number, l: number, y = 0): RPoint => { const o = pf.path.beside(pf.s + u, sd * l, { x: 0, y: 0, z: 0 }); return { x: o.x, y: o.y + y, z: o.z }; };
+    const conc = col('#c9c6bf'), edge = col('#f3f1ea'), dark = col('#33383f'), glass = col('#b9d2da'), wood = col('#a57d52'), line = col(pf.path.raw.line === 'blue' ? BLUE : RED);
+    for (let u = -17; u <= 17; u += 2) q.push(at(u, 0)); const a = sd > 0 ? 1.42 : -4.5, b = sd > 0 ? 4.5 : -1.42; M.beam(q, a, b, -1.2, .3, conc); M.strip(q, sd > 0 ? 1.42 : -1.8, sd > 0 ? 1.8 : -1.42, edge, .31); M.strip(q, sd > 0 ? 1.95 : -2.1, sd > 0 ? 2.1 : -1.95, col('#8b8f94'), .312);
+    const ramp = (s: number) => M.beam([{ ...at(s * 17, 0) }, { ...at(s * 20, 0, -.29) }], a + .3, b - .3, -.8, .3, conc); ramp(1); ramp(-1);
+    // shelter
+    const P = (u: number, l: number, y: number) => at(u, l, y); for (const u of [-9.4, -6.2, -3]) { M.tube(P(u, 4.15, .3), P(u, 4.15, 2.75), .05, dark); } const roof = [P(-9.9, 0, 0), P(-2.5, 0, 0)]; M.beam(roof, sd > 0 ? 2.45 : -4.4, sd > 0 ? 4.4 : -2.45, 2.75, 2.87, dark); M.beam([P(-9, 0, 0), P(-6.8, 0, 0)], sd > 0 ? 3.55 : -3.95, sd > 0 ? 3.95 : -3.55, .72, .78, wood); M.beam([P(-8.9, 0, 0), P(-8.8, 0, 0)], sd > 0 ? 3.6 : -3.9, sd > 0 ? 3.9 : -3.6, .3, .72, dark); M.beam([P(-7, 0, 0), P(-6.9, 0, 0)], sd > 0 ? 3.6 : -3.9, sd > 0 ? 3.9 : -3.6, .3, .72, dark);
+    M.tube(P(3, 4.1, .3), P(3, 4.1, 3.6), .06, dark); M.tube(P(12, 4.1, .3), P(12, 4.1, 5), .05, dark); M.tube(P(12, 4.1, 5), P(12, 2.8, 5), .04, dark); M.beam([P(2.94, 0, 0), P(3.06, 0, 0)], sd > 0 ? 4.02 : -4.18, sd > 0 ? 4.18 : -4.02, 3.6, 3.75, line);
+    const mesh = new THREE.Mesh(M.geometry(), plain); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh);
+    const gm = new Mesher(); gm.beam([P(-9.4, 0, 0), P(-3, 0, 0)], sd > 0 ? 4.13 : -4.16, sd > 0 ? 4.16 : -4.13, .5, 2.6, glass); const gl = new THREE.Mesh(gm.geometry(), new THREE.MeshLambertMaterial({ color: '#cfe3ea', transparent: true, opacity: .28, depthWrite: false })); gl.renderOrder = 3; g.add(gl);
+    const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 256; const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const c = at(3, 3.05, 2.75), h = pf.path.beside(pf.s + 3, 0, { x: 0, y: 0, z: 0 }), sm = new THREE.MeshBasicMaterial({ map: tex }); for (const f of [1, -1]) { const s = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.1), sm); s.position.set(c.x + h.hx * f * .04, c.y, c.z + h.hz * f * .04); s.lookAt(c.x + h.hx * f, c.y, c.z + h.hz * f); g.add(s); }
+    const ph = this.phaseOf(pf), o = at(0, 3); this.groups[ph].add(g); this.stops.push({ pf, group: g, canvas, tex, x: o.x, y: o.y, z: o.z, phase: ph, last: '' });
+  }
+  private slab(x: number, n: number, deg: number, w: number, d: number) { const a = deg * Math.PI / 180, z = -n; let lo = 1e9, hi = -1e9; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const h = this.G.h(x + (u * w * Math.cos(a) - v * d * Math.sin(a)) / 2, z - (u * w * Math.sin(a) + v * d * Math.cos(a)) / 2); lo = Math.min(lo, h); hi = Math.max(hi, h); } return { a, z, lo, hi }; }
+  private garage(x: number, n: number, deg: number, ph: number) {
+    const W = 46, D = 32, { a, z, lo, hi } = this.slab(x, n, deg, W, D), M = new Mesher(), c = col('#d7d5ce'), s = col('#8e9496'), ca = Math.cos(a), sa = Math.sin(a), at = (u: number, v: number): [number, number] => [x + u * ca - v * sa, z - u * sa - v * ca]; M.box(x, lo - 1, z, W, hi - lo + 1.1, D, a, c);
+    for (let f = 1; f <= 4; f++) { M.box(x, hi + f * 2.9 - .3, z, W, .35, D, a, c); for (const [u, v, w, d] of [[0, D / 2 - .1, W, .15], [0, -D / 2 + .1, W, .15], [W / 2 - .1, 0, .15, D], [-W / 2 + .1, 0, .15, D]]) { const [px, pz] = at(u, v); M.box(px, hi + f * 2.9 + .05, pz, w, .9, d, a, s); } }
+    for (let u = -W / 2 + 1; u <= W / 2; u += 7.33) for (const v of [-D / 2 + 1, 0, D / 2 - 1]) { const [px, pz] = at(u, v); M.box(px, hi, pz, .45, 11.4, .45, a, c); }
+    const [tx, tz] = at(-W / 2 + 3, D / 2 - 3); M.box(tx, hi, tz, 5, 15.5, 5, a, col('#eceae4')); const cars = ['#b9bcc0', '#3a4048', '#7a2d2a', '#e6e6e2', '#30507a'].map(col); for (let f = 0; f <= 4; f++) for (let k = 0; k < 14; k++) for (const v of [-D / 2 + 4, D / 2 - 4, -2.6, 2.6]) if ((k * 7 + f * 5 + Math.round(v) * 3) % 10 < 7) { const [px, pz] = at(-W / 2 + 8 + k * 2.6, v); M.box(px, hi + f * 2.9 + .3, pz, 1.8, .75, 4.3, a, cars[(k * 3 + f + 9) % 5]); M.box(px, hi + f * 2.9 + 1.05, pz, 1.6, .5, 2.2, a, col('#22282e')); }
+    const o = new THREE.Mesh(M.geometry(), plain); o.castShadow = o.receiveShadow = true; this.groups[ph].add(o); this.sign('P+R', tx, hi + 13, tz, a, ph);
+  }
+  private sign(text: string, x: number, y: number, z: number, a: number, ph: number) { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d')!; g.fillStyle = BLUE; g.fillRect(0, 0, 256, 128); g.fillStyle = '#fff'; g.font = '700 84px "PT Sans", "Source Sans 3", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 70); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.MeshBasicMaterial({ map: t }); for (let k = 0; k < 4; k++) { const s = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.2), m), b = a + k * Math.PI / 2; s.position.set(x + Math.cos(b) * 2.56, y, z - Math.sin(b) * 2.56); s.rotation.y = b + Math.PI / 2; this.groups[ph].add(s); } }
+  private depot(x: number, n: number, deg: number) { const W = 60, D = 30, { a, z, lo, hi } = this.slab(x, n, deg, W, D), M = new Mesher(), ca = Math.cos(a), sa = Math.sin(a), at = (u: number, v: number): [number, number] => [x + u * ca - v * sa, z - u * sa - v * ca]; M.box(x, lo - 1, z, W, hi - lo + 1.1, D, a, col('#a9a69f')); M.box(x, hi, z, W, 7.4, D, a, col('#a4503f')); // brick, as the old factory
+    for (let k = 0; k < 6; k++) { const [px, pz] = at(-W / 2 + 5 + k * 10, 0); M.box(px, hi + 7.4, pz, 5, 1.7, D, a, col('#6e7478')); const [gx, gz] = at(W / 2 + .05, -D / 2 + 2.9 + k * 4.85); M.box(gx, hi, gz, .12, 5.2, 3.9, a, col('#39434a')); const [e, f] = at(-W / 2 + 5 + k * 10, -D / 2 - .04); M.box(e, hi + 2.2, f, 6, 2.8, .1, a, col('#4b5a62')); const [g, h] = at(-W / 2 + 5 + k * 10, D / 2 + .04); M.box(g, hi + 2.2, h, 6, 2.8, .1, a, col('#4b5a62')); } const o = new THREE.Mesh(M.geometry(), plain); o.castShadow = o.receiveShadow = true; this.groups[1].add(o); }
+  private tollRing() {
+    const pts = [[150, -1950], [700, -1250], [980, -300], [1120, 550], [830, 1230], [300, 1180], [-330, 640], [-950, 360], [-1050, -300], [-900, -1000], [-560, -1750]].map(([x, y]) => new THREE.Vector3(x, 0, -y)), c = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', .5).getSpacedPoints(420), pos: number[] = [];
+    for (let i = 0; i < c.length - 1; i += 2) for (const p of [c[i], c[i + 1]]) pos.push(p.x, Math.max(this.G.h(p.x, p.z), this.water.level(p.x, p.z) ?? 0) + 6, p.z);
+    const g = new LineSegmentsGeometry().setPositions(pos), m = new LineMaterial({ color: '#0B1464', linewidth: 2, transparent: true, opacity: .55 }); const o = new LineSegments2(g, m); o.frustumCulled = false; this.toll = new THREE.Group(); this.toll.add(o); this.groups[1].add(this.toll); this.tollMat = m;
+  }
+  tollMat!: LineMaterial;
+  /** Coloured line drawn over the town when seen from far above. */
+  private overlay() {
+    const mk = (ids: string[], colr: string, w: number, phases: number[], order: number) => { const pos: number[] = []; for (const id of ids) { const p = this.net.paths[id]; for (let i = 0; i + 6 < p.n; i += 6) { const a = this.pt(p, i), b = this.pt(p, i + 6); pos.push(a.x, a.y + 5, a.z, b.x, b.y + 5, b.z); } } const mat = new LineMaterial({ color: colr, linewidth: w, transparent: true, depthWrite: false }); const o = new LineSegments2(new LineSegmentsGeometry().setPositions(pos), mat); o.renderOrder = order; o.frustumCulled = false; o.userData.w = w; this.lines.push({ obj: o, mat, phases }); return o; };
+    this.over.add(mk(['RL', 'JO', 'GO'], RED, 7, [3], 6), mk(['RU'], RED, 7, [2], 6), mk(['BN'], BLUE, 4.5, [1, 2, 3], 7));
+  }
+  over = new THREE.Group();
+  setPhase(p: number) { this.groups.forEach((g, i) => (g.visible = i <= p)); for (const l of this.lines) l.obj.visible = l.phases.includes(p); this.phase = p; for (const s of this.stops) s.group.visible = s.phase <= p && !(s.pf.path.id === 'RT' && p !== 2); }
+  phase = 0;
+  update(cam: THREE.Vector3, dist: number, f: number) {
+    for (const t of this.tiles) t.update(cam, f); const a = THREE.MathUtils.smoothstep(dist, 700, 1800); for (const l of this.lines) { l.mat.opacity = a * .95; if (l.phases.includes(this.phase)) l.obj.visible = a > .01; } this.tollMat.opacity = .5 * THREE.MathUtils.smoothstep(dist, 500, 1500); this.toll.visible = this.tollMat.opacity > .01;
+    for (const s of this.stops) s.group.visible = s.phase <= this.phase && Math.hypot(s.x - cam.x, s.y - cam.y, s.z - cam.z) < 2200;
+  }
+}
