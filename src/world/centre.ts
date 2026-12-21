@@ -1,6 +1,6 @@
 import * as THREE from 'three'; import type { Ground } from './terrain'; import { frame, Kit, P2, P3 } from './kit'; import { Foliage, leafMaterial } from './plants'; import { carGeometry } from './nature';
 /** Buildings modelled by hand here instead of from the general footprint code. */
-export const HERO = new Set([188693681, 188693683, 188693684, 188693685, 540256987, 690055733, 690055737, 706934034, 708180093, 1041659013, 690055736, 707085373, 707085374]);
+export const HERO = new Set([188693681, 188693683, 188693684, 188693685, 540256987, 690055733, 690055737, 706934034, 706934041, 706934048, 708180093, 1041658692, 1041659013, 690055736, 707085373, 707085374]);
 /** Bridges drawn here; the general code only keeps their deck heights. */
 export const heroBridge = (b: { name: string; k: string; p: number[] }) => /Hønefoss bru|Begna bru/.test(b.name) || (b.k === 'path' && Math.hypot(b.p[0] - 6.9, b.p[1] - 69.6) < 2);
 /** Ground that is planted and parked by hand: no automatic trees or cars. */
@@ -16,7 +16,7 @@ export class Centre {
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       }` });
-    this.gable(); this.south(); this.factory(); this.office(); this.small(); this.shops(); this.bridge(); this.river(); this.viaduct(); this.far(); this.street(carMat); this.plants(); this.kit.finish(); this.lampGlow();
+    this.gable(); this.south(); this.factory(); this.office(); this.small(); this.gledeshuset(); this.shops(); this.bridge(); this.river(); this.viaduct(); this.far(); this.street(carMat); this.plants(); this.kit.finish(); this.lampGlow();
   }
   private h(x: number, n: number) { return this.G.h(x, -n); }
   // ---------------------------------------------------------------- the old power station
@@ -109,6 +109,87 @@ export class Centre {
     // signs, posts, bins
     const y0 = this.h(38.9, -42); for (const n of [-43.7, -40.8]) K.tube([38.9, n, y0], [38.9, n, y0 + 2.3], .05, '#74787a'); K.block([[38.85, -43.8], [38.97, -43.8], [38.97, -40.7], [38.85, -40.7]], y0 + 1.1, y0 + 2.3, 'plain', '#eceeec'); K.block([[35.2, -39.1], [35.9, -39.1], [35.9, -38.5], [35.2, -38.5]], 70.4, 72.2, 'plain', '#c4202c'); K.block([[34.6, -39.7], [36.5, -39.7], [36.5, -37.9], [34.6, -37.9]], 70.2, 70.62, 'plain', '#b9b3a8'); K.tube([35, -39.8, 70.4], [35, -39.8, 72.6], .04, '#777'); K.block([[34.95, -40.1], [35.05, -40.1], [35.05, -39.5], [34.95, -39.5]], 71.9, 72.6, 'plain', '#e6e8e6');
     for (const [x, n] of [[-7.6, -67.4], [-8.9, -66.2], [-10, -65], [8.6, -54.2]]) K.block([[x, n], [x + 1, n], [x + 1, n + .9], [x, n + .9]], this.h(x, n), this.h(x, n) + 1.15, 'plain', x > 0 ? '#2c2f31' : '#2f4a38'); K.rail([[23.9, -56.4, 70.6], [18, -55.8, 70.6], [12.6, -55.2, 70.7]], 1, 1.6, '#6a6d6f');
+  }
+  // ---------------------------------------------------------------- Gledeshuset and its two older riverside neighbours
+  private gledeshuset() {
+    const K = this.kit;
+    // The pale restaurant immediately west of Gledeshuset: brick arches below a cream upper floor.
+    const P = frame([38.8, 153.8], [12.1, -6.4]), PL = 13.69, PD = 14.45, p0 = P(0, -.05, 0), p1 = P(PL, -.05, 0);
+    K.bx(P, 0, PL, 0, PD, 71.25, 77.25, 'brick', '#855046', null); K.bx(P, 0, PL, 0, PD, 77.25, 81.25, 'plain', '#d8cdb9', null);
+    K.wall([p0[0], p0[1]], [p1[0] - p0[0], p1[1] - p0[1]], [[0, 71.25], [PL, 71.25], [PL, 81.25], [0, 81.25]], (g, h0) => {
+      const y = (h: number) => h - h0; g.brick('#875046', 0, 0, PL, y(77.25)); g.rect(0, y(77.25), PL, 4.2, '#d8cdb9'); g.rect(0, y(77.05), PL, .3, '#b9ad99');
+      for (const x of [1.25, 5.25, 9.25]) g.win(x, y(72.35), 2.15, 4.2, { arch: 1.05, frame: '#c7bfae', fw: .18, cols: 2, rows: 3, glass: '#253039', bar: '#292d30', lit: .8 });
+      for (const x of [2.55, 8.65]) g.win(x, y(78.05), 2.05, 2.2, { frame: '#746e64', fw: .13, cols: 2, rows: 2, glass: '#27323a', bar: '#b8b09f' });
+    }, 30);
+    const pc = '#4c4038', ridge = 84.15; K.quad('slate', P(0, -.35, 81.15), P(PL, -.35, 81.15), P(PL - 3, PD / 2, ridge), P(3, PD / 2, ridge), pc); K.quad('slate', P(PL, PD + .35, 81.15), P(0, PD + .35, 81.15), P(3, PD / 2, ridge), P(PL - 3, PD / 2, ridge), pc); K.tri('slate', P(0, PD + .35, 81.15), P(0, -.35, 81.15), P(3, PD / 2, ridge), new THREE.Color(pc)); K.tri('slate', P(PL, -.35, 81.15), P(PL, PD + .35, 81.15), P(PL - 3, PD / 2, ridge), new THREE.Color(pc));
+    K.bx(P, 1.7, 2.25, 5.2, 5.8, 83.25, 85.25, 'brick', '#6f4338', 'plain', '#5a514b');
+
+    // Gledeshuset occupies the long central footprint, not the smaller western building.
+    const F = frame([50.4, 141.4], [12.3, -5.9]), L = 13.64, back = 23.9;
+    const dark = '#22282b', frameC = '#343b3e', wood = '#d79a3f', soffit = '#5a3924', stone = '#8c8980';
+    // The lower edge of the tilted auditorium projects towards the river. The foyer
+    // is recessed beneath it to leave a deep, sheltered terrace under the soffit.
+    const frontLip = -1.6, frontRoof = 1.0, foyerDepth = 3.6;
+    const hf = 86.5, hb = 83.75, uf = 78.4, ub = 72.8;
+    const undersideAt = (v: number) => uf + (ub - uf) * (v - frontLip) / (back - frontLip);
+    const foyerTop = undersideAt(foyerDepth);
+    // Stone terrace and the fully glazed foyer at river level.
+    K.bx(F, -.8, L + .8, -2.05, foyerDepth, 69.35, 70.05, 'plain', stone, 'plain', '#aaa79f');
+    const a = F(.35, foyerDepth, 0), b = F(L - .35, foyerDepth, 0); K.wall([a[0], a[1]], [b[0] - a[0], b[1] - a[1]], [[0, 69.95], [L - .7, 69.95], [L - .7, foyerTop], [0, foyerTop]], (g, h0) => {
+      g.rect(0, 0, L, 8, dark); const w = (L - 1.15) / 8; for (let i = 0; i < 8; i++) g.win(.22 + i * w, 70.25 - h0, w - .12, foyerTop - 70.4, { frame: frameC, fw: .07, cols: 1, rows: i === 3 || i === 4 ? 3 : 2, glass: '#27363b', bar: '#60696c', lit: .95 });
+      g.rect(L * .39, 70.25 - h0, L * .22, 2.85, '#171b1d'); g.win(L * .415, 70.4 - h0, L * .17, 2.55, { frame: '#4a5154', fw: .06, cols: 2, rows: 1, glass: '#182126', lit: 1 }); g.text('G', L * .31, 73.25 - h0, .32, '#e7e2d8');
+    }, 30);
+    // Balcony and entrance bridge inside the tall glass hall.
+    K.bx(F, 2.2, 10.9, 2.2, foyerDepth + .2, 74.65, 74.87, 'plain', '#34383a', 'plain', '#555b5d'); K.rail([F(2.2, 2.2, 74.87), F(10.9, 2.2, 74.87)], 1, 1.2, '#4f575b');
+    for (const u of [.65, 4.4, L - .65]) K.bx(F, u - .24, u + .24, 2.9, 3.4, 70.05, undersideAt(2.9), 'plain', dark, null);
+    // Build every front panel in the same slanted plane, including the ribbon glazing and its frames.
+    const front = (u: number, h: number, offset = 0) => F(u, frontLip + (frontRoof - frontLip) * (h - uf) / (hf - uf) - offset, h);
+    const panel = (kind: string, u0: number, u1: number, h0: number, h1: number, color: string, offset = 0) => {
+      K.quad(kind, front(u0, h0, offset), front(u1, h0, offset), front(u1, h1, offset), front(u0, h1, offset), color);
+    };
+    const bandBottom = 78.85, bandTop = 81.05;
+    panel('wood', 0, L, uf, bandBottom, wood);
+    panel('wood', 0, L, bandTop, hf, wood);
+    panel('wood', 0, .55, bandBottom, bandTop, wood);
+    panel('wood', L - .55, L, bandBottom, bandTop, wood);
+    panel('glass', .55, L - .55, bandBottom, bandTop, '#35484e', .015);
+    for (let u = .55; u <= L - .5; u += 1.45) panel('plain', u - .035, u + .035, bandBottom, bandTop, frameC, .055);
+    for (const h of [bandBottom, bandTop]) panel('plain', .48, L - .48, h - .055, h + .055, frameC, .055);
+    K.quad('wood', F(L, frontLip, uf), F(L, back, ub), F(L, back, hb), F(L, frontRoof, hf), wood);
+    K.quad('wood', F(0, back, ub), F(0, frontLip, uf), F(0, frontRoof, hf), F(0, back, hb), '#bd7b31');
+    K.quad('wood', F(0, frontRoof, hf), F(L, frontRoof, hf), F(L, back, hb), F(0, back, hb), '#bd8138');
+    K.quad('wood', F(0, back, ub), F(L, back, ub), F(L, frontLip, uf), F(0, frontLip, uf), soffit);
+    // Narrow light fittings follow the timber soffit above the recessed entrance.
+    for (const u of [1.4, 3.2, 5, 6.8, 8.6, 10.4, 12.2]) {
+      for (const [v0, v1] of [[-.95, .95], [1.35, 3.05]]) {
+        K.quad('plain', F(u - .035, v0, undersideAt(v0) - .025), F(u + .035, v0, undersideAt(v0) - .025), F(u + .035, v1, undersideAt(v1) - .025), F(u - .035, v1, undersideAt(v1) - .025), '#dedbd2');
+      }
+    }
+    // Irregular punched windows on the long golden side wall.
+    const sideWindows: [number, number, number, number][] = [[2.2, .6, 80.2, 1.45], [4.8, .45, 81.0, .8], [6.7, .4, 79.2, .65], [8.5, .55, 79.8, .9], [10.4, .42, 78.1, .7], [12.25, .75, 77.65, 1.45], [14.5, .45, 79.3, .75], [16.3, .75, 78.0, 1.35], [18.6, .38, 78.95, .6], [20.7, .5, 77.7, .9]];
+    for (const [v, w, h, q] of sideWindows) { K.quad('glass', F(L + .025, v, h), F(L + .025, v + w, h), F(L + .025, v + w, h + q), F(L + .025, v, h + q), '#263238'); K.quad('glass', F(-.025, v + w, h), F(-.025, v, h), F(-.025, v, h + q), F(-.025, v + w, h + q), '#263238'); }
+    // Glazed side of the foyer with dark structural mullions.
+    const baseAt = (v: number) => 70 + 1.65 * (v - foyerDepth) / (back - foyerDepth);
+    for (const u of [.35, L - .35]) {
+      K.quad('glass', F(u, foyerDepth, 70), F(u, back, baseAt(back)), F(u, back, ub), F(u, foyerDepth, foyerTop), '#31444a');
+      for (let v = foyerDepth; v < back; v += 1.65) K.bx(F, u - .045, u + .045, v - .035, v + .035, baseAt(v), undersideAt(v), 'plain', frameC, null);
+    }
+    // Rear stage tower and pale service core visible beyond the timber shell.
+    K.bx(F, .25, 10.95, 23.65, 32.45, 72.1, 83.85, 'plain', '#252a2d', 'plain', '#393d3f'); K.bx(F, 10.95, 13.65, 23.75, 32.1, 72.1, 81.9, 'plain', '#d8c98e', 'plain', '#87857d');
+    for (const u of [1.3, 4.15, 7.05]) K.bx(F, u, u + 1.45, 32.4, 32.48, 79.6, 81.15, 'glass', '#26343a', null);
+    // External steel stair rising along the east side to the auditorium landing.
+    for (let i = 0; i < 11; i++) { const t = i / 10, v = 26.8 - t * 6.1, h = 72.25 + t * 3.25; K.bx(F, L + .28, L + 1.55, v, v + .55, h, h + .13, 'plain', '#a8adb0', 'plain', '#bfc3c4'); }
+    K.rail([F(L + 1.56, 27.3, 72.3), F(L + 1.56, 20.7, 75.55)], .95, .7, '#878e92'); K.rail([F(L + .27, 27.3, 72.3), F(L + .27, 20.7, 75.55)], .95, .7, '#878e92'); K.bx(F, L + .1, L + 1.75, 20.25, 20.85, 75.4, 75.6, 'plain', '#a8adb0');
+
+    // The red-brick eastern neighbour, with pale pilasters and a dark hipped tile roof.
+    const R = frame([74, 159.5], [27.2, -12.9]), RL = 30.1, RD = 11.18, r0 = R(0, -.04, 0), r1 = R(RL, -.04, 0);
+    K.bx(R, 0, RL, 0, RD, 72, 80.7, 'brick', '#8f4d43', null); K.bx(R, 15.85, RL, RD, 30.65, 73.7, 80.7, 'brick', '#88483f', 'slate', '#48413d');
+    K.wall([r0[0], r0[1]], [r1[0] - r0[0], r1[1] - r0[1]], [[0, 72], [RL, 72], [RL, 80.7], [0, 80.7]], (g, h0) => {
+      const y = (h: number) => h - h0; g.brick('#8f4d43'); g.rect(0, y(76.15), RL, .2, '#baa998');
+      for (const x of [0, 7.5, 15, 22.5, 29.7]) g.rect(x, 0, .4, 9, '#b9aa98');
+      for (const x of [2.25, 9.75, 17.25, 24.75]) { g.win(x, y(72.9), 2.6, 2.45, { frame: '#4d4640', fw: .16, cols: 2, rows: 2, glass: '#29343a', bar: '#987f6f' }); g.win(x, y(77.05), 2.6, 2.45, { frame: '#4d4640', fw: .16, cols: 2, rows: 2, glass: '#29343a', bar: '#987f6f' }); }
+    }, 26);
+    const rr = '#3f3d3b', rrh = 83.65; K.quad('slate', R(0, -.4, 80.65), R(RL, -.4, 80.65), R(RL - 3.2, RD / 2, rrh), R(3.2, RD / 2, rrh), rr); K.quad('slate', R(RL, RD + .4, 80.65), R(0, RD + .4, 80.65), R(3.2, RD / 2, rrh), R(RL - 3.2, RD / 2, rrh), rr); K.tri('slate', R(0, RD + .4, 80.65), R(0, -.4, 80.65), R(3.2, RD / 2, rrh), new THREE.Color(rr)); K.tri('slate', R(RL, -.4, 80.65), R(RL, RD + .4, 80.65), R(RL - 3.2, RD / 2, rrh), new THREE.Color(rr));
   }
   // ---------------------------------------------------------------- shops below the bridge
   private shops() {
