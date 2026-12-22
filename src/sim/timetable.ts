@@ -1,10 +1,27 @@
 import { ACC, BRK, Network, Path, TRAM_LEN } from './network';
 export type Service = 'B+' | 'B-' | 'RS+' | 'RS-' | 'RJ+' | 'RJ-' | 'RG+' | 'RG-' | 'RL';
-export const HEADWAY = 450;                       // one timetable slot: 7.5 minutes
-/** Peak departures from the outer end. They start 45 minutes ahead, so that the whole network has its 7.5 minutes when the rush begins. */
+/** Lines whose frequency can be set: blue, red to the station (phase 2), and the three red branches (phase 3). */
+export type LineKey = 'B' | 'RS' | 'RL' | 'RJ' | 'RG'; export type Period = 0 | 1;          // 0 rush, 1 the rest of the day
+/** Minutes between departures [rush, otherwise]; on: does the line run at all? train: the same for Ringeriksbanen, all day. */
+export type Plan = Record<LineKey, { on: boolean; every: [number, number] }> & { train: number };
+export const LINES: Record<number, LineKey[]> = { 0: [], 1: ['B'], 2: ['B', 'RS'], 3: ['B', 'RL', 'RJ', 'RG'] };
+export const defaultPlan = (): Plan => ({ B: { on: true, every: [7.5, 15] }, RS: { on: true, every: [7.5, 15] }, RL: { on: true, every: [22.5, 45] }, RJ: { on: true, every: [22.5, 45] }, RG: { on: true, every: [22.5, 45] }, train: 30 });
+/** Choices for each line in minutes. The lower ends are what the track allows: beyond them trams queue at the termini, or on the single track to Jevnaker. */
+const STEPS = [5, 6, 7.5, 10, 12, 15, 20, 22.5, 30, 45, 60], LOWEST: Record<LineKey, number> = { B: 5, RS: 5, RL: 10, RJ: 20, RG: 20 };
+export const choices = (k: LineKey | 'train') => k === 'train' ? [15, 20, 30, 60] : STEPS.filter(m => m >= LOWEST[k]);
+export const FIRST_TRIP = 5.25 * 3600, LAST_TRIP = 23.75 * 3600;
+/** Peak departures from the outer end. They start 45 minutes ahead, so that the whole network is up to speed when the rush begins. */
 export const isRush = (t: number) => { const h = (t / 3600) % 24; return (h >= 6 && h < 9) || (h >= 14 && h < 17); };
+const PARTS: [number, number, Period][] = [[FIRST_TRIP, 6 * 3600, 1], [6 * 3600, 9 * 3600, 0], [9 * 3600, 14 * 3600, 1], [14 * 3600, 17 * 3600, 0], [17 * 3600, LAST_TRIP + 1, 1]];
+/** Where in its cycle each line departs, so that departures from the shared terminus are spread as evenly as they can be. */
+export function phases(every: number[]): number[] {
+  const W = 10800, ev = (h: number, p: number) => { const o: number[] = []; for (let t = p; t < W; t += h) o.push(t); return o; }, score = (l: number[]) => { l.sort((a, b) => a - b); let m = 1e9, q = 0; for (let i = 1; i < l.length; i++) { const d = l[i] - l[i - 1]; m = Math.min(m, d); q += d * d; } return m * 1e6 - q / 1e3; };
+  if (!every.length) return []; const out = [0], step = 75; if (every.length === 1) return out; const A = ev(every[0], 0); let best = -1e18, x = [0, 0];
+  for (let p = 0; p < every[1]; p += step) { const B = [...A, ...ev(every[1], p)]; if (every.length === 2) { const s = score(B); if (s > best + 1) { best = s; x = [p]; } } else for (let r = 0; r < every[2]; r += step) { const s = score([...B, ...ev(every[2], r)]); if (s > best + 1) { best = s; x = [p, r]; } } }
+  return [...out, ...x];
+}
 export interface Call { stop: string; pf: string; path: Path; s: number; side: number; leg: number }
-export interface ServiceDef { id: Service; line: 'blue' | 'red'; legs: Path[]; from: string; to: string; calls: Call[]; dep: number[]; offset: number; branch: number }
+export interface ServiceDef { id: Service; line: 'blue' | 'red'; legs: Path[]; from: string; to: string; calls: Call[]; dep: number[]; /** Start of every trip of the day, seconds after midnight. */ t: number[]; key: LineKey }
 
 /** Free running time between two front positions on a path. */
 export function runTime(p: Path, a: number, b: number) {
@@ -17,8 +34,9 @@ export function runTime(p: Path, a: number, b: number) {
 }
 const DWELL = 27, SLACK = 1.05, REV = 50;
 
-export function buildServices(net: Network, phase: number): ServiceDef[] {
-  const P = net.paths, mk = (id: Service, line: 'blue' | 'red', legs: string[], from: string, to: string, branch = -1): ServiceDef => {
+export function buildServices(net: Network, phase: number, plan: Plan = defaultPlan()): ServiceDef[] {
+  const P = net.paths, mk = (id: Service, key: LineKey, legs: string[], from: string, to: string): ServiceDef => {
+    const line = key === 'B' ? 'blue' : 'red';
     const calls: Call[] = [], dep: number[] = []; let t = 0;
     legs.forEach((l, leg) => {
       const p = P[l];
@@ -28,39 +46,35 @@ export function buildServices(net: Network, phase: number): ServiceDef[] {
         calls.push({ stop: st.stop, pf: st.pf, path: p, s: st.s, side: st.side, leg }); dep.push(t);
       });
     });
-    return { id, line, legs: legs.map(l => P[l]), from, to, calls, dep, offset: 0, branch };
+    return { id, line, legs: legs.map(l => P[l]), from, to, calls, dep, t: [], key };
   };
-  const mod = (a: number) => ((a % HEADWAY) + HEADWAY) % HEADWAY;
-  const out: ServiceDef[] = [];
+  const reds = LINES[phase].filter(k => k !== 'B' && plan[k].on), H = (k: LineKey, p: Period) => plan[k].every[p] * 60;
+  const at = ([0, 1] as Period[]).map(p => { const r = phases(reds.map(k => H(k, p))), o: Partial<Record<LineKey, number>> = {}; reds.forEach((k, i) => (o[k] = r[i]));
+    // blue goes where it is furthest from the red departures it shares the first stretch with
+    let best = -1; const h = H('B', p); for (let x = 0; x < h; x += 75) { let m = 1e9; for (let t = x; t < 10800; t += h) for (const k of reds) { const d = (((t - o[k]!) % H(k, p)) + H(k, p)) % H(k, p); m = Math.min(m, d, H(k, p) - d); } if (m > best && m < 1e9) { best = m; o.B = x; } } o.B ??= h / 2; return o; });
+  /** Trip starts through the day; shift: how long after the outbound departure this direction sets off, for a given headway. */
+  const day = (k: LineKey, shift: (h: number) => number) => { const o: number[] = []; for (const [a, b, p] of PARTS) { const h = H(k, p), f = at[p][k]!; for (let t = f + Math.ceil((a - f) / h) * h; t < b; t += h) o.push(t + shift(h)); } return o.sort((a, b) => a - b); };
+  const out: ServiceDef[] = [], last = (s: ServiceDef) => s.dep[s.dep.length - 1];
   /** Pick a layover at the far end so that the layover at Hvervenmoen lands near its target. */
-  const fit = (trip: number, lo: number, hi: number, target: number) => {
-    let best = lo, e = 1e9; for (let x = lo; x <= hi; x += 5) { const d = Math.abs(mod(-(trip + x)) - target); if (d < e) { e = d; best = x; } } return best;
-  };
-  const last = (s: ServiceDef) => s.dep[s.dep.length - 1];
-  if (phase >= 1) {
-    const u = mk('B+', 'blue', ['BN'], 'hvervB', 'alme'), d = mk('B-', 'blue', ['BS'], 'alme', 'hvervB');
-    u.offset = HEADWAY / 2; d.offset = u.offset + last(u) + fit(last(u) + last(d), 130, 330, 220); out.push(u, d);
-  }
-  if (phase === 2) {
-    const u = mk('RS+', 'red', ['RU'], 'hvervR', 'stasR'), d = mk('RS-', 'red', ['RT'], 'stasR', 'hvervR');
-    d.offset = last(u) + fit(last(u) + last(d), 130, 330, 220); out.push(u, d);
-  }
-  if (phase === 3) {
-    const l = mk('RL', 'red', ['RL'], 'hvervR', 'hvervR', 0);
-    const at = l.calls.map(c => c.stop).lastIndexOf('stas'), tail = last(l) - l.dep[at];
-    const hold = fit(last(l), 45, 260, 220); // waiting time at the station that evens out the common stretch
-    for (let i = at; i < l.dep.length; i++) l.dep[i] += hold;
-    const D = l.dep[at]; out.push(l); void tail;
-    for (const [b, o, i, end] of [[1, 'JO', 'JI', 'jevn'], [2, 'GO', 'GI', 'haug']] as const) {
-      const k = b === 1 ? 'RJ' : 'RG', u = mk(`${k}+` as Service, 'red', ['RU', o], 'hvervR', end, b), d = mk(`${k}-` as Service, 'red', [i, 'RD'], end, 'hvervR', b);
-      const j = d.calls.findIndex(c => c.stop === 'stas'); let off = D - d.dep[j]; const lay = off - last(u);
-      off += Math.ceil(Math.max(0, 150 - lay) / (HEADWAY * 3)) * HEADWAY * 3; d.offset = off; out.push(u, d);
+  const fit = (trip: number, lo: number, hi: number, target: number, h: number) => { let best = lo, e = 1e9; for (let x = lo; x <= Math.max(lo, hi); x += 5) { const d = Math.abs((((-(trip + x)) % h) + h) % h - target); if (d < e) { e = d; best = x; } } return best; };
+  const pair = (u: ServiceDef, d: ServiceDef) => { u.t = day(u.key, () => 0); d.t = day(u.key, h => last(u) + fit(last(u) + last(d), 130, Math.min(330, h - 90), Math.min(220, h / 2), h)); out.push(u, d); };
+  if (phase >= 1 && plan.B.on) pair(mk('B+', 'B', ['BN'], 'hvervB', 'alme'), mk('B-', 'B', ['BS'], 'alme', 'hvervB'));
+  if (phase === 2 && plan.RS.on) pair(mk('RS+', 'RS', ['RU'], 'hvervR', 'stasR'), mk('RS-', 'RS', ['RT'], 'stasR', 'hvervR'));
+  if (phase === 3 && reds.length) {
+    const l = mk('RL', 'RL', ['RL'], 'hvervR', 'hvervR'), trunk = 1 / reds.reduce((a, k) => a + 1 / H(k, 0), 0), i0 = l.calls.map(c => c.stop).lastIndexOf('stas');
+    const hold = fit(last(l), 45, 260, Math.min(220, trunk / 2), trunk); // waiting time at the station that evens out the common stretch
+    for (let i = i0; i < l.dep.length; i++) l.dep[i] += hold; const D = l.dep[i0]; if (plan.RL.on) { l.t = day('RL', () => 0); out.push(l); }
+    for (const [k, o, i, end] of [['RJ', 'JO', 'JI', 'jevn'], ['RG', 'GO', 'GI', 'haug']] as const) if (plan[k].on) {
+      const u = mk(`${k}+`, k, ['RU', o], 'hvervR', end), d = mk(`${k}-`, k, [i, 'RD'], end, 'hvervR'), off = D - d.dep[d.calls.findIndex(c => c.stop === 'stas')], lay = off - last(u);
+      u.t = day(k, () => 0); d.t = day(k, h => off + Math.ceil(Math.max(0, 150 - lay) / h) * h); out.push(u, d);
     }
+    // Where rush hour and the rest of the day meet, two branches can reach the station in the same minute: send the later one a little later.
+    const into = out.filter(s => s.id === 'RL' || s.id === 'RG-' || s.id === 'RJ-').map(s => ({ s, i: s.id === 'RL' ? i0 : s.calls.findIndex(c => c.stop === 'stas') })), all = into.flatMap(({ s, i }) => s.t.map((t, k) => ({ s, k, at: t + s.dep[i] }))).sort((a, b) => a.at - b.at);
+    for (let n = 1; n < all.length; n++) { const gap = all[n].at - all[n - 1].at; if (gap >= 120) continue; const m = all[n].s.id === 'RG-' ? n : all[n - 1].s.id === 'RG-' ? n - 1 : -1, next = all[n + 1]?.at ?? 1e9; if (m < 0) continue; const by = Math.min(225, (next - all[n].at) / 2); all[m].s.t[all[m].k] += by; all[m].at += by; all.sort((a, b) => a.at - b.at); }
   }
   return out;
 }
-/** Does timetable slot k (starting at Hvervenmoen at k * 7.5 min) run, and to which red branch? */
-export function slot(k: number): { on: boolean; branch: number } {
-  const t = k * HEADWAY, h = t / 3600; if (h < 5.25 || h > 23.75) return { on: false, branch: 0 };
-  return isRush(t) ? { on: true, branch: k % 3 } : { on: k % 2 === 0, branch: (k / 2) % 3 };
-}
+/** First trip that starts at t or later. */
+export const firstFrom = (s: ServiceDef, t: number) => { let a = 0, b = s.t.length; while (a < b) { const m = (a + b) >> 1; if (s.t[m] < t) a = m + 1; else b = m; } return a; };
+/** Most trams out at once, one per trip under way, with the turnaround at the ends included. */
+export function fleet(services: ServiceDef[], from: number, to: number) { const by: Partial<Record<LineKey, number>> = {}; for (const key of new Set(services.map(s => s.key))) { let m = 0; for (let t = from; t < to; t += 60) { let n = 0; for (const s of services) if (s.key === key) for (const x of s.t) if (t >= x - 120 && t < x + s.dep[s.dep.length - 1] + 60) n++; m = Math.max(m, n); } by[key] = m; } return by; }

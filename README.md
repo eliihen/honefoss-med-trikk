@@ -13,13 +13,16 @@ Kartdataene ligger ferdig i `public/data`, så siden trenger ingen nøkler eller
 
 ## Oppbygging
 
-- `src/sim` – trikker, holdeplasser og reisende. Vet ingenting om tegning.
+- `src/sim` – trikker, tog, holdeplasser og reisende. Vet ingenting om tegning. `timetable.ts` lager rutetidene av frekvensene, `rail.ts` er toget til Oslo, `commute.ts` og `walk.ts` finner reiser fra dør til dør.
 - `src/world` – terreng, vann, hus, veier, skinner, trær og himmel.
 - `src/actors` – trikkene, menneskene og bilene slik de tegnes.
+- `src/ui/trip.ts` – «Din reise». `src/ui/freq.ts` – undersiden `#frekvens`.
 - `src/ui`, `src/camera.ts`, `src/main.ts` – kart, tekster, kamera og bildeløkka.
 - `pipeline` – Python som lager `public/data` på nytt fra åpne kartdata (`npm run data`, krever `.venv`, se importene).
 
-Tekstene står i `src/ui/text.ts` på bokmål og engelsk. Holdeplasser og traseer ligger i `pipeline/routes.py`.
+Tekstene står i `src/ui/text.ts` på bokmål og engelsk. Holdeplasser og traseer ligger i `pipeline/routes.py`, Ringeriksbanen i `pipeline/rail.py`.
+
+Lenker: `?t=7.5` velger klokkeslett, `?fase=2` velger fase.
 
 ## Kilder
 

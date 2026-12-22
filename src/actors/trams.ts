@@ -1,8 +1,8 @@
 import * as THREE from 'three'; import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { DOORS, PLACES, SEATS, Sim, Tram } from '../sim/sim'; import { P3, SEC } from '../sim/network'; import { BLUE, RED } from '../world/tramway';
 const HW = 1.325, DX = [-1.5, 0], MAX = 48;
-type V = [number, number, number];
-class B { p: number[] = []; c: number[] = [];
+export type V3 = [number, number, number]; type V = V3;
+export class B { p: number[] = []; c: number[] = [];
   quad(a: V, b: V, c: V, d: V, col: THREE.Color) { for (const v of [a, b, c, a, c, d]) { this.p.push(...v); this.c.push(col.r, col.g, col.b); } }
   box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, h: string | THREE.Color) { const c = typeof h === 'string' ? new THREE.Color(h) : h; this.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], c); this.quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], c); this.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], c); this.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], c); this.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], c); this.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], c); }
   geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.p), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.c), 3)); g.computeVertexNormals(); return g; } }

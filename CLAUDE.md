@@ -1,0 +1,91 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+A static Three.js site that shows Hønefoss in 3D at 1:1 scale, today and with a proposed tram network in three phases. It also includes Ringeriksbanen (Flirt trains to Oslo), simulated commuters, a "Din reise" (your trip) planner and a frequency subpage (`#frekvens`). UI text is Norwegian Bokmål plus English, in `src/ui/text.ts`. The README is in Norwegian.
+
+## Commands
+
+```bash
+npm run dev                          # Vite dev server (.claude/launch.json: port 5173, --strictPort)
+npm run build                        # tsc --noEmit + vite build -> dist/ (relative base, any static host)
+npm test                             # vitest run, all files
+npx vitest run tests/rail.test.ts    # a single test file
+npx vitest run tests/sim.test.ts -t "name"   # a single test
+npx tsc --noEmit -p .                # type check (tsconfig includes src and tests)
+npm run data                         # rebuild public/data from open map data (needs .venv)
+```
+
+- **Slow tests:** each `rushN.test.ts` simulates two hours of rush for one phase (shared body in `tests/rush.ts`). Run test files in parallel, one vitest process per file, rather than one long serial run.
+- **No linter** is configured.
+- **Deployment:** pushing `main` deploys to GitHub Pages (`.github/workflows`, Node 22, `npm ci && npm run build`).
+
+## Data pipeline (Python, `pipeline/`)
+
+- **Setup:** run from `pipeline/` with `../.venv/bin/python`. Dependencies are in `pipeline/requirements.txt`: numpy, scipy, rasterio, shapely, pyproj, pillow, osmium.
+- **Order:** `fetch_osm.py` → `fetch_height.py` → `routes.py` → `rail.py` → `bake.py`.
+  - Downloads are cached in `data/cache/`. After changing routes or rail you usually only rerun the last three; `bake.py` is the slow step, about a minute.
+- **What each script owns:**
+  - Tram stops and alignments: `pipeline/routes.py`.
+  - Ringeriksbanen alignment and height profile: `pipeline/rail.py`, using the planned tracks in `data/plan/ringeriksbanen.json`. It writes `rail.json`, including covered spans, bridges and moved roads.
+  - `bake.py` writes the gzipped JSON and binaries in `public/data/` (`network.json`, `buildings.json`, `lines.json`, `meta.json`, terrain, water and ground tiles `g_i_j.webp`).
+- **Committed output:** `public/data` is checked in, so the site needs no keys or outside services at runtime.
+
+### Coordinates
+
+| Where | Axes |
+|---|---|
+| Model | Local metres in EPSG:25832 around origin E 569786, N 6670830 (`pipeline/common.py`: `en()` / `ll()`) |
+| Pipeline and `src/world/kit.ts` (`P2`/`P3`) | x = east, y = north (and height) |
+| Three.js scene | x = east, y = height, **z = −north** |
+
+- Mixing these up is the most common bug.
+- `Ground.h(x, z)` takes scene z. `Centre` wraps it as `this.h(x, n)`.
+
+## Architecture (`src/`)
+
+- **`sim/`** has no rendering code.
+  - `network.ts` holds the tram paths (dense xyz polylines) and platforms.
+  - `timetable.ts` builds departures from line frequencies.
+  - `sim.ts` steps trams, signals and riders.
+  - `rail.ts` is the train to Oslo.
+  - `commute.ts` and `walk.ts` find door-to-door trips.
+  - `tests/` drive `Sim` directly through `tests/load.ts`.
+- **`world/`** is static geometry.
+  - `terrain`, `water`, `roads`, `buildings` (generic footprints from `buildings.json`), `tramway` (track, wires, stops, P+R garages, depot), `railway`, `sky`, `plants`.
+  - `kit.ts` (`Kit`, `Paint`, `frame`) is the toolkit for hand-modelled buildings:
+    - `K.wall` paints a canvas texture onto a wall polygon. Its outward normal is to the right of its direction, so walk footprints counter-clockwise. Paint y is height above the wall's lowest point.
+    - `frame(o, d)` gives `(u, v, h)` coordinates with v to the left.
+    - `g.e` is the emissive layer, which lights windows at night.
+- **Hand-modelled landmarks:**
+  - `world/centre.ts` holds the landmarks (bridges, the Lloyds factory gables, Gledeshuset, the church, the city hall, …).
+  - Any OSM building id listed in `HERO` there is skipped by the generic building code.
+  - Ground kept free of automatic trees and parked cars is defined by `heroClear` (and `developmentClear`), plus the `plots` list in `main.ts`.
+- **Phases:**
+  - `Centre` has a `kit` shown in every phase, an `existing` kit shown only in phase 0 (today) and a `planned` kit shown from phase 1.
+  - Planned developments (Øya, Lloyds) live in `world/developments.ts`. They are built into `planned`.
+  - `PHASE_PATHS` in `tramway.ts` decides which tram paths exist in each phase.
+- **`actors/`** draws trams, trains, people and traffic from the sim state.
+- **`ui/`, `camera.ts`, `main.ts`:**
+  - `ui/` holds the map, texts, the trip planner and the frequency page.
+  - `camera.ts` is the camera rig.
+  - `main.ts` runs the frame loop and wiring, and exposes `window.app` (`G`, `rig`, `V`, `sim`, `setPhase`, `setTime`, …) for debugging in the browser.
+
+## Useful URL parameters
+
+| Parameter | Effect |
+|---|---|
+| `?fase=0..3` | Phase |
+| `?t=7.5` | Time of day in hours |
+| `?fixed` | Disables automatic quality scaling; use it for consistent screenshots |
+| `#frekvens` | Opens the frequency subpage |
+
+## Checking visual changes
+
+- Visual work is checked in the browser against reference images. `reference/` holds the network map and the tram illustration; `design-qa.md` is an earlier QA note.
+- A repeatable view:
+  - `app.rig.to(app.V(x, app.G.h(x, -n) + 3, -n), dist, pitch, yaw, .1)` sets an orbit view.
+  - `app.rig.pose(app.V(e, y, -n), bearing, down, roll, hfov, ground)` sets an eye-level view.
+  - Hide `#ui` before taking screenshots.

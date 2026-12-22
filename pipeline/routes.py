@@ -46,7 +46,7 @@ def build(segs):
     k = np.clip(np.round(np.interp(s, d, np.arange(len(d)))).astype(int), 0, len(fl) - 1)
     return np.c_[np.interp(s, d, Q[:, 0]), np.interp(s, d, Q[:, 1])], fl[k]
 
-def profile(Q, F, zfix=None):
+def profile(Q, F, zfix=None, grade=.062):
     """Track height: terrain under the line, bridges and tunnels spanned from their ends, smoothed, and limited to 6.5 % (2.5 % is typical on rail)."""
     z = H.at(Q[:, 0] + E0, Q[:, 1] + N0); bad = F[:, 1] | F[:, 2]
     # widen spans by 8 m so that abutment slopes are not sampled
@@ -54,7 +54,7 @@ def profile(Q, F, zfix=None):
     i = np.arange(len(z)); z = np.interp(i, i[~bad], z[~bad])
     zr = gaussian_filter1d(z, 30 / STEP, mode="nearest"); zs = gaussian_filter1d(z, 12 / STEP, mode="nearest")
     m = gaussian_filter1d(F[:, 0].astype(float), 10 / STEP, mode="nearest"); z = zr * m + zs * (1 - m)
-    g = 0.062 * STEP; lo, up = z.copy(), z.copy()      # mean of the two slope-limited envelopes never exceeds the limit
+    g = grade * STEP; lo, up = z.copy(), z.copy()      # mean of the two slope-limited envelopes never exceeds the limit
     for a in range(1, len(z)): lo[a] = min(lo[a], lo[a-1] + g); up[a] = max(up[a], up[a-1] - g)
     for a in range(len(z) - 2, -1, -1): lo[a] = min(lo[a], lo[a+1] + g); up[a] = max(up[a], up[a+1] - g)
     z = gaussian_filter1d((lo + up) / 2, 8 / STEP, mode="nearest")
@@ -79,7 +79,8 @@ ROA = [("new", [(-681, 66), (-640, 64), (-585, 65), (-533, 86), (-489, 100), (-4
 J = lambda x, y: (6500 + x * 1.1429, 8700 - y * 1.1429)
 JEV = [("rail", [L(60.1874, 10.3041), J(1000, 775)]), ("new", [J(1030, 752), J(1052, 722), J(1060, 690), J(1052, 650), J(1030, 612), J(1000, 597)]), ("street", [J(960, 603), P["jevn"]])]
 G = lambda x, y: (1600 + x * 1.8571, 2800 - y * 1.8571)
-HAUG = [("new", [G(505, 340), G(522, 335), G(538, 348)]), ("street", [G(545, 365), G(600, 384)]), ("new", [G(605, 384), G(628, 362), G(641, 335), G(655, 319), G(672, 321), G(677, 340), G(666, 365), G(660, 390), G(674, 414)]), ("street", [G(700, 425), G(1065, 1005)])]
+# Haugsbygd: off the railway at the Viulveien crossing, then on the roads the buses use: Viulveien east and north (about 4 %), and the Hvalsveien switchback up the hill
+HAUG = [("new", [(2539, 2168), (2556, 2186)]), ("street", [(2560, 2184), (2617, 2121), (2741, 2097), (2828, 2209), (2877, 2347), (2991, 2458), (3028, 2402), (3032, 2314), (2941, 2234), (2884, 2160), (2852, 2080), (2905, 2014), G(1065, 1005)])]
 rev = lambda segs: [(k, list(reversed(w))) for k, w in reversed(segs)]
 STOP_AT = {"syk": (-321, -2200), "univ": (28, -1735), "eikli": (-278, -1632), "bent": (-450, -1171), "raad": (-28, -1036), "schj": (146, -929), "sent": (2, -366), "stas": (-605, 65),
            "ntorg": (100, 268), "honen": (486, 843), "honenR": (432, 896), "gummi": (743, 1464), "nedre": (-3146, 1120), "oppen": P["oppen"], "hil": W(812, 765), "hvals": (2502, 2048), "hade": J(900, 622)}
@@ -91,8 +92,8 @@ def report(name, Q, z, F):
 class Line:
     """One centreline with heights. Later lines copy the height of earlier ones wherever they share track."""
     done = []
-    def __init__(s, name, segs):
-        s.name = name; s.Q, s.F = build(segs); s.z = profile(s.Q, s.F); fix = np.full(len(s.z), np.nan)
+    def __init__(s, name, segs, grade=.062):
+        s.name = name; s.Q, s.F = build(segs); s.z = profile(s.Q, s.F, grade=grade); fix = np.full(len(s.z), np.nan)
         for o in Line.done:
             d, i = cKDTree(o.Q).query(s.Q); m = (d < 1.2) & np.isnan(fix) & (np.abs(o.z[i] - s.z) < 2); fix[m] = o.z[i][m]
         if (~np.isnan(fix)).any():
@@ -116,7 +117,7 @@ def track(l, s0, s1, offs, back=False):
 
 def main():
     blue = Line("blue", A + BLUE_MID); red = Line("red + Heradsbygda", RED_A + SCHJ + CLIMB + WEST + LOOP + rev(CLIMB) + rev(SCHJ) + rev(RED_A))
-    jev = Line("Jevnaker", ROA + JEV); hau = Line("Haugsbygd", ROA + HAUG)
+    jev = Line("Jevnaker", ROA + JEV); hau = Line("Haugsbygd", ROA + HAUG, .065)     # street running up Hvalsveien: 6.5 % on the centreline, under 7.5 % on the inside of curves, as on the steepest tram streets in Oslo and Trondheim
     half = red.s((-605, 65), 0, 9000); half2 = red.s((-605, 65), half + 3000)      # out and back passage of the station
     up_end, dn_beg = red.s((-681, 66), half - 200, half + 200), red.s((-681, 66), half2 - 200, half2 + 200)
     END = red.Q.shape[0] * STEP - STEP
@@ -138,7 +139,7 @@ def main():
     T["RL"] = track(red, 0, END, f_all); T["RU"] = track(red, 0, up_end, f_all); T["RD"] = track(red, dn_beg, END, f_all)
     T["RT"] = track(red, dn_beg, END, lambda s: np.where(s < dn_beg + 128, -HALF, f_all(s)))      # phase 2: trams turn on the arrival platform and cross over
     for o, i, l in (("JO", "JI", jev), ("GO", "GI", hau)):
-        e = len(l.Q) * STEP - STEP; lo = (l.s(STOP_AT["honenR"]), l.s(STOP_AT["hvals"]))
+        e = len(l.Q) * STEP - STEP; lo = (l.s(STOP_AT["honenR"]), l.s(STOP_AT["hvals"])); lo = (lo[0], (lo[0] + lo[1]) / 2, lo[1], lo[1] + 70)     # a passing loop halfway along the 2.5 km of single track, and double track on from Hvalsmoen to the Haugsbygd junction
         T[o] = track(l, 0, e, plan(l, 0, e, 128, loops=lo)); T[i] = track(l, 0, e, plan(l, e, 0, 78, 128, loops=lo), back=True)
     # ---------------------------------------------------------------- stops
     seq = {"BN": "hverv syk univ raad sent ntorg honen gummi alme", "RU": "hverv syk univ eikli bent raad schj sent stas", "RL": "hverv syk univ eikli bent raad schj sent stas nedre oppen hil stas sent schj raad bent eikli univ syk hverv",

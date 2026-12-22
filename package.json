@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "data": "cd pipeline && ../.venv/bin/python fetch_osm.py && ../.venv/bin/python fetch_height.py && ../.venv/bin/python routes.py && ../.venv/bin/python bake.py"
+    "data": "cd pipeline && ../.venv/bin/python fetch_osm.py && ../.venv/bin/python fetch_height.py && ../.venv/bin/python routes.py && ../.venv/bin/python rail.py && ../.venv/bin/python bake.py"
   },
   "dependencies": {
     "@fontsource/pt-sans": "^5.3.1",

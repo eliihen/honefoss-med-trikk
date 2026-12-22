@@ -11,7 +11,8 @@ async function raw(name: string): Promise<ArrayBuffer> {
 }
 const json = async <T>(n: string): Promise<T> => JSON.parse(new TextDecoder().decode(await raw(n)));
 export const url = (n: string) => base + n;
-export const loadCore = async () => { const [meta, terrain, network, lines, water, centre] = await Promise.all([json<Meta>('meta.json'), raw('terrain.bin'), json<RawNetwork>('network.json'), json<Lines>('lines.json'), raw('water.bin'), raw('centre.bin')]); return { meta, terrain, network, lines, water, centre }; };
+export const loadCore = async () => { const [meta, terrain, lines, water, centre] = await Promise.all([json<Meta>('meta.json'), raw('terrain.bin'), json<Lines>('lines.json'), raw('water.bin'), raw('centre.bin')]); return { meta, terrain, lines, water, centre }; };
+export const loadNetwork = () => json<RawNetwork>('network.json');
 import type { RawRail } from './sim/rail';
 export const loadRail = () => json<RawRail>('rail.json');
 export const loadWalk = () => raw('walk.bin');

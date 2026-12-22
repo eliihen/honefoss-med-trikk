@@ -18,7 +18,10 @@ R = json.load(open(f"{CACHE}/routes.json")); DTM, DOM = Height("dtm"), Height("d
 # On Hønefoss bru the two tracks run in the middle of the deck, with a pavement on each side: move them 2.2 m west of the lane line they follow.
 SH_O, SH_U, SH_R = np.array([-30.6, 45.3]), np.array([.399, .917]), np.array([.917, -.399])
 def recentre(X):
-    X = np.array(X, float); q = X[:, :2] - SH_O; a, b = q @ SH_U, q @ SH_R; k = np.clip((a + 82) / 40, 0, 1) * np.clip((172 - a) / 45, 0, 1) * (np.abs(b) < 14); k = k * k * (3 - 2 * k); X[:, :2] -= 2.2 * k[:, None] * SH_R; return X
+    X = np.array(X, float); q = X[:, :2] - SH_O; a, b = q @ SH_U, q @ SH_R; k = np.clip((a + 82) / 40, 0, 1) * np.clip((172 - a) / 45, 0, 1) * (np.abs(b) < 14); k = k * k * (3 - 2 * k); X[:, :2] -= 2.2 * k[:, None] * SH_R
+    # Begna bru: the single track runs on the axis of the brick viaduct (same axis as centre.ts draws), tapering back to the route at each end
+    q = X[:, :2] - BG_A; a, b = q @ BG_U, q @ BG_N; L = BG_L; k = np.clip((a + 28) / 28, 0, 1) * np.clip((L + 22 - a) / 35, 0, 1) * (np.abs(b) < 15); k = k * k * (3 - 2 * k); X[:, :2] -= (b * k)[:, None] * BG_N; return X
+BG_A, BG_B = np.array([-262., 226.]), np.array([-448.6, 113.3]); BG_L = float(np.hypot(*(BG_B - BG_A))); BG_U = (BG_B - BG_A) / BG_L; BG_N = np.array([-BG_U[1], BG_U[0]])
 for g_ in ("centre", "paths"):
     for v_ in R[g_].values(): v_["X"] = recentre(v_["X"]).tolist()
 def gz(name, b): 
@@ -47,6 +50,11 @@ def polys(w):
 C = {k: (np.array(v["X"]), np.array(v["F"])) for k, v in R["centre"].items()}
 TX = np.vstack([x for x, _ in C.values()]); TF = np.vstack([f for _, f in C.values()]); ground = ~(TF[:, 1] | TF[:, 2]).astype(bool)
 Ttree = cKDTree(TX[:, :2]); Gtree = cKDTree(TX[ground, :2]); Gz = TX[ground, 2]; Gr = TF[ground, 0].astype(bool)
+# Ringeriksbanen (rail.py): ground levelled where the line runs near it; the houses in its way are listed, not removed, so that they can stand in today's town
+Btr, TG = Gtree, TX[ground]; RB = json.loads(gzip.decompress(open(f"{OUT}/rail.json", "rb").read())); RP = np.array(RB["xyz"]).reshape(-1, 3)[:, [0, 2, 1]] * [1, -1, 1]; rs = np.arange(len(RP)) * 2.; rd = np.gradient(RP[:, :2], axis=0); rd /= np.hypot(*rd.T)[:, None]
+RNEAR = (rs >= 30) & (rs <= RB["tunnel"]); [RNEAR.__setitem__((rs >= a) & (rs <= b), False) for a, b in RB.get("covered", []) + RB.get("bridges", [])]   # cuttings and embankments, not culverts or bridges
+RBW = np.maximum(12, 1.6 * np.abs(RP[:, 2] - np.array(RB["ground"]))); RW = np.clip((rs - RB["split"]) / 130, 0, 1); RW = 2.3 * RW * RW * (3 - 2 * RW); RADD = np.vstack([np.c_[RP[:, :2] + sd * RW[:, None] * np.c_[rd[:, 1], -rd[:, 0]], RP[:, 2]][RNEAR] for sd in (-1, 1)])
+Gtree = cKDTree(np.vstack([TG[:, :2], RADD[:, :2]])); Gz = np.r_[Gz, RADD[:, 2]]; Gr = np.r_[Gr, np.zeros(len(RADD), bool)]; Gb = np.r_[np.full(len(TG), 12.), RBW[RNEAR], RBW[RNEAR]]   # blend width: wider for deep cuttings and high banks
 # ------------------------------------------------------------------ water
 wat = []
 for w in load("water"):
@@ -54,6 +62,9 @@ for w in load("water"):
         wat += [g for g in polys(w) if g.area > 150]
 wat = [g for g in getattr(unary_union(wat), "geoms", [unary_union(wat)])]; Wtree = STRtree(wat); log(len(wat), "water bodies")
 # ------------------------------------------------------------------ roads, railways, bridges
+# roads the planned railway moves (rail.py): today's E16 at Sørumsjordet
+MOVED = {int(k): v for k, v in RB.get("moved", {}).items()}; _load = load
+load = lambda p: [{**w, "geometry": [dict(zip(("lat", "lon"), ll(x + E0, y + N0))) for x, y in MOVED[w["id"]]]} if w.get("id") in MOVED else w for w in _load(p)]
 log("roads"); RD = load("roads_*") + load("paths"); roads, bridges = [], []
 def wid(t):
     try: w = float(t.get("width", "").replace(",", "."))
@@ -100,15 +111,15 @@ for i in range(NT):
     for j in range(NT):
         cx, cy = LX + (i + .5) * TILE, LY + (j + .5) * TILE
         if -1700 < cx < 1500 and -3000 < cy < 2700: fine[j, i] = True
-for x, y in TX[::10, :2]:
+for x, y in np.vstack([TX[::10, :2], RP[::20, :2]]):
     for dx in (-90, 90):
         for dy in (-90, 90): fine[int((y + dy - LY) // TILE), int((x + dx - LX) // TILE)] = True
 log(int(fine.sum()), "fine tiles of", NT * NT)
 def ground_z(x, y, r):
     z = DTM.at(x + E0, y + N0)
     # level the ground under the tramway; blend out over 12 m
-    d, i = Gtree.query(np.c_[x, y], distance_upper_bound=20); m = np.isfinite(d); i = np.where(m, i, 0)
-    flat = np.where(Gr[i], 3.2, 4.2); k = np.clip((d - flat) / 12, 0, 1); k = np.where(m, k * k * (3 - 2 * k), 1); tz = Gz[i] - .16
+    d, i = Gtree.query(np.c_[x, y], distance_upper_bound=40); m = np.isfinite(d); i = np.where(m, i, 0)
+    flat = np.where(Gr[i], 3.2, 4.2); k = np.clip((d - flat) / Gb[i], 0, 1); k = np.where(m, k * k * (3 - 2 * k), 1); tz = Gz[i] - .16
     z = z * k + tz * (1 - k)
     # two tracks side by side at different heights: the lower one decides, the higher one gets a retaining wall in the 3D model
     D, I = Gtree.query(np.c_[x, y], k=24, distance_upper_bound=14)
@@ -179,14 +190,14 @@ log(len(near), "footprints"); Bpoly = []; inside = {}
 hit = 0
 def on_track(q):
     from shapely import contains_xy
-    c = q.centroid; b = q.bounds; j = Gtree.query_ball_point([c.x, c.y], math.hypot(b[2] - b[0], b[3] - b[1]) + 3); g = q.buffer(1.8); return bool(j) and bool(contains_xy(g, TX[ground][j, 0], TX[ground][j, 1]).any())
+    c = q.centroid; b = q.bounds; j = Btr.query_ball_point([c.x, c.y], math.hypot(b[2] - b[0], b[3] - b[1]) + 3); g = q.buffer(1.8); return bool(j) and bool(contains_xy(g, TG[j, 0], TG[j, 1]).any())
 for q, t, bid in near:
     if t.get("building") in ("roof", "ruins", "no"): 
         if t.get("building") != "roof": continue
     d, _ = Ttree.query(np.array(q.exterior.coords)); 
     q = q.simplify(.35); 
     if q.is_empty or q.geom_type != "Polygon" or len(q.exterior.coords) < 4: continue
-    if ground.any() and LineString([(0,0),(1,1)]) and (Gtree.query(np.array(q.exterior.coords))[0].min() < 3.6 or on_track(q)):
+    if ground.any() and LineString([(0,0),(1,1)]) and (Btr.query(np.array(q.exterior.coords))[0].min() < 3.6 or on_track(q)):
         hit += 1; continue        # stands in the way of new track: reported at the end
     b = q.bounds; s = max(1., math.sqrt(q.area) / 14); gx, gy = np.meshgrid(np.arange(b[0] + s / 2, b[2], s), np.arange(b[1] + s / 2, b[3], s)); gx, gy = gx.ravel(), gy.ravel()
     from shapely import contains_xy
@@ -221,6 +232,7 @@ for w in RD:
     c = CL[t["highway"]]; m = np.mean(P, 0); f = fine[int((m[1] - LY) // TILE), int((m[0] - LX) // TILE)]
     if not f and c > 1: continue
     roads.append([c, round(wid(t) * 10), [round(v * 10) for p in LineString(P).simplify(.15).coords for v in p]])
+RL_ = LineString(RP[(rs >= RB["split"]) & (rs <= RB["tunnel"]), :2]).buffer(7.5); RB["away"] = [b[0] for b in B if Polygon(np.array(b[10][0], float).reshape(-1, 2) / 10).buffer(0).intersects(RL_)]; log(len(RB["away"]), "buildings under Ringeriksbanen"); gz("rail.json", json.dumps(RB, separators=(",", ":")).encode())
 rails = []
 for w in load("rail"):
     t = w["tags"]
