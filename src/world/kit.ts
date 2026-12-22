@@ -35,6 +35,12 @@ export class Paint {
 }
 interface Buf { p: number[]; n: number[]; u: number[]; c: number[] }
 /** Frame along a wall: u metres along it, v metres into the building (left of the direction), h height. */
+/** A blue summer sky over dark ground, as an equirectangular map: what glass panes reflect. */
+let ENV: THREE.Texture | null = null;
+const skyEnv = () => { if (ENV) return ENV; const c = canvas(512, 256), g = c.getContext('2d')!, s = g.createLinearGradient(0, 0, 0, 128); s.addColorStop(0, '#2f63b0'); s.addColorStop(.55, '#6f9cd2'); s.addColorStop(.92, '#c9dced'); s.addColorStop(1, '#e8eef2'); g.fillStyle = s; g.fillRect(0, 0, 512, 128);
+  let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 46; i++) { const x = rnd() * 512, y = 50 + rnd() * 70, w = 18 + rnd() * 50, q = g.createRadialGradient(x, y, 0, x, y, w); q.addColorStop(0, 'rgba(255,255,255,.75)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(x - w, y - w, w * 2, w * 2); }
+  const d = g.createLinearGradient(0, 128, 0, 256); d.addColorStop(0, '#8d978f'); d.addColorStop(.2, '#4f5a4b'); d.addColorStop(1, '#2c302a'); g.fillStyle = d; g.fillRect(0, 128, 512, 128);
+  ENV = new THREE.CanvasTexture(c); ENV.mapping = THREE.EquirectangularReflectionMapping; ENV.colorSpace = THREE.SRGBColorSpace; return ENV; };
 export const frame = (o: P2, d: P2) => { const L = Math.hypot(...d), x = d[0] / L, y = d[1] / L; return (u: number, v: number, h: number): P3 => [o[0] + x * u - y * v, o[1] + y * u + x * v, h]; };
 export class Kit {
   group = new THREE.Group(); solid = new Mesher(); night = { value: 0 }; private b = new Map<string, Buf>(); private glow: THREE.MeshLambertMaterial[] = []; private rails: number[][] = [];
@@ -44,6 +50,8 @@ export class Kit {
   }
   /** a-b-c-d seen from outside, counterclockwise; pattern runs along a-b. */
   quad(k: string, a: P3, b: P3, c: P3, d: P3, color: string) { const D = (p: P3, q: P3) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]), x = D(a, b) || 1, ax = [(b[0] - a[0]) / x, (b[1] - a[1]) / x, (b[2] - a[2]) / x], uv = (p: P3): P2 => { const e = [p[0] - a[0], p[1] - a[1], p[2] - a[2]], u = e[0] * ax[0] + e[1] * ax[1] + e[2] * ax[2]; return [u / 2, Math.sqrt(Math.max(0, e[0] ** 2 + e[1] ** 2 + e[2] ** 2 - u * u)) / 2]; }, C = col(color); this.tri(k, a, b, c, C, [uv(a), uv(b), uv(c)]); this.tri(k, a, c, d, C, [uv(a), uv(c), uv(d)]); }
+  /** Reflective glass laid just in front of painted glazing: a-b-c-d counterclockwise from outside, tinted by color. */
+  pane(a: P3, b: P3, c: P3, d: P3, color = '#c4d6e6') { this.quad('sheen', a, b, c, d, color); }
   flat(k: string, p: P2[], h: number, color: string) { const C = col(color); for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(p.map(q => new THREE.Vector2(...q)), [])) { const A = p[a], B = p[b], D = p[c], ccw = (B[0] - A[0]) * (D[1] - A[1]) - (B[1] - A[1]) * (D[0] - A[0]) > 0; this.tri(k, [...A, h], ...(ccw ? [[...B, h], [...D, h]] : [[...D, h], [...B, h]]) as [P3, P3], C); } }
   /** Straight-sided volume on any footprint. */
   block(p: P2[], h0: number, h1: number, wall: string, wc: string, roof: string | null = wall, rc = wc) { let A = 0; p.forEach((a, i) => { const b = p[(i + 1) % p.length]; A += a[0] * b[1] - b[0] * a[1]; }); const q = A > 0 ? p : [...p].reverse(); q.forEach((a, i) => { const b = q[(i + 1) % q.length]; this.quad(wall, [...a, h0], [...b, h0], [...b, h1], [...a, h1], wc); }); if (roof) this.flat(roof, q, h1, rc); }
@@ -63,10 +71,11 @@ export class Kit {
   tube(a: P3, b: P3, r: number, c: string, r2 = r) { this.solid.tube({ x: a[0], y: a[2], z: -a[1] }, { x: b[0], y: b[2], z: -b[1] }, r, col(c), r2); }
   beam(p: P3[], l: number, r: number, b: number, t: number, c: string) { this.solid.beam(p.map(q => ({ x: q[0], y: q[2], z: -q[1] })), l, r, b, t, col(c)); }
   finish() {
-    for (const [k, B] of this.b) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(B.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(B.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(B.c, 3)); const glass = k === 'glass', m = new THREE.Mesh(g, glass ? new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, shininess: 90, specular: '#59636a' }) : new THREE.MeshLambertMaterial({ map: tile(k), vertexColors: true, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; this.group.add(m); } this.b.clear();
+    for (const [k, B] of this.b) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(B.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(B.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(B.c, 3)); if (k === 'sheen') { this.sheen = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .92, roughness: .07, envMap: skyEnv(), transparent: true, opacity: .78, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }); const m = new THREE.Mesh(g, this.sheen); m.receiveShadow = true; m.matrixAutoUpdate = false; m.renderOrder = 1; this.group.add(m); continue; }
+      const glass = k === 'glass', m = new THREE.Mesh(g, glass ? new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, shininess: 90, specular: '#59636a' }) : new THREE.MeshLambertMaterial({ map: tile(k), vertexColors: true, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; this.group.add(m); } this.b.clear();
     const s = new THREE.Mesh(this.solid.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); s.castShadow = s.receiveShadow = true; this.group.add(s);
     const c = canvas(64, 64), g = c.getContext('2d')!; g.fillStyle = 'rgba(52,56,60,1)'; for (let i = 0; i < 8; i++) g.fillRect(i * 8 + 3, 0, 2, 64); const p: number[] = [], uv: number[] = []; for (const [x, y, z, X, Y, Z, h, s0, s1] of this.rails) { p.push(x, y, z, X, Y, Z, X, Y + h, Z, x, y, z, X, Y + h, Z, x, y + h, z); uv.push(s0, 0, s1, 0, s1, 1, s0, 0, s1, 1, s0, 1); } const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); rg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); const rm = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ map: tex(c, true), transparent: true, depthWrite: false, side: THREE.DoubleSide, color: '#77797a' })); rm.renderOrder = 3; this.group.add(rm); this.railMat = rm.material as THREE.MeshBasicMaterial;
   }
-  private railMat: THREE.MeshBasicMaterial | null = null;
-  light(night: number, amb: number) { for (const m of this.glow) m.emissiveIntensity = night * .85; this.railMat?.color.setScalar(.2 + .3 * amb); }
+  private railMat: THREE.MeshBasicMaterial | null = null; private sheen: THREE.MeshStandardMaterial | null = null;
+  light(night: number, amb: number) { for (const m of this.glow) m.emissiveIntensity = night * .85; if (this.sheen) { this.sheen.opacity = .78 * (1 - .8 * night); this.sheen.envMapIntensity = .25 + .85 * amb; } this.railMat?.color.setScalar(.2 + .3 * amb); }
 }

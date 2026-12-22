@@ -1,14 +1,16 @@
 import * as THREE from 'three'; import type { Ground } from './terrain'; import { frame, Kit, P2, P3, type Paint } from './kit'; import { Foliage, leafMaterial } from './plants'; import { carGeometry } from './nature';
 import { buildDevelopments, developmentClear } from './developments';
 import { buildKuben } from './kuben';
+import { buildSentrum, SENTRUM_BUILDINGS, sentrumClear } from './sentrum';
+import { buildK13, k13Clear } from './k13';
 /** Buildings modelled by hand here instead of from the general footprint code. */
-export const HERO = new Set([300732964, 206371586, 681415635, 188693681, 188693683, 188693684, 188693685, 540256987, 690055733, 690055737, 706934034, 706934041, 706934048, 708180093, 1041658692, 1041659013, 690055736, 707085373, 707085374]);
+export const HERO = new Set([...SENTRUM_BUILDINGS, 300732964, 206371586, 681415635, 188693681, 188693683, 188693684, 188693685, 540256987, 690055733, 690055737, 706934034, 706934041, 706934048, 708180093, 1041658692, 1041659013, 690055736, 707085373, 707085374]);
 /** Bridges drawn here; the general code only keeps their deck heights. */
 export const heroBridge = (b: { name: string; k: string; p: number[] }) => /Hønefoss bru|Begna bru/.test(b.name) || (b.k === 'path' && Math.hypot(b.p[0] - 6.9, b.p[1] - 69.6) < 2);
 /** Ground that is planted and parked by hand: no automatic trees or cars. */
 const inside = (x: number, n: number, p: P2[]) => { let r = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > n) !== (p[j][1] > n) && x < (p[j][0] - p[i][0]) * (n - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) r = !r; return r; };
 const CLEAR: P2[] = [[-66, -48], [-14, -100], [6, -100], [40, -72], [92, -52], [90, -20], [60, 0], [56, 20], [26, 70], [6, 76], [-2, 100], [-40, 100], [-50, 98], [-114, 100], [-114, -48]];
-export const heroClear = (x: number, z: number) => developmentClear(x, z) || inside(x, -z, CLEAR) || (x > -100 && x < -40 && -z > 122 && -z < 156) || (x > -240 && x < -110 && -z > 100 && -z < 160);
+export const heroClear = (x: number, z: number) => k13Clear(x, z) || sentrumClear(x, z) || developmentClear(x, z) || inside(x, -z, CLEAR) || (x > -100 && x < -40 && -z > 122 && -z < 156) || (x > -240 && x < -110 && -z > 100 && -z < 160);
 const BRICK = '#d68e79', WHITE = '#e4e0d6';
 export class Centre {
   private planned = new Kit(); private existing = new Kit();
@@ -20,7 +22,7 @@ export class Centre {
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       }` });
-    this.gable(); this.south(); this.factory(); this.office(); this.small(); this.gledeshuset(); this.shops(); this.church(); this.townHall(); this.bridge(); this.river(); this.viaduct(); this.far(); this.street(carMat); this.plants(); buildKuben(this.kit); this.kit.finish(); this.lampGlow();
+    this.gable(); this.south(); this.factory(); this.office(); this.small(); this.gledeshuset(); this.shops(); this.church(); this.townHall(); this.bridge(); this.river(); this.viaduct(); this.far(); this.street(carMat); this.plants(); buildKuben(this.kit); buildSentrum(this.kit, G); buildK13(this.kit, G); this.kit.finish(); this.lampGlow();
     buildDevelopments(this.planned, G); this.planned.finish(); this.existing.finish(); this.group.add(this.planned.group, this.existing.group); this.setPhase(3);
   }
   private h(x: number, n: number) { return this.G.h(x, -n); }

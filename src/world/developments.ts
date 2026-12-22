@@ -27,7 +27,7 @@ const outline = (F: SiteFrame, x: number, n: number, w: number, d: number) =>
   [F(x, n, 0), F(x + w, n, 0), F(x + w, n + d, 0), F(x, n + d, 0)].map(xy);
 
 /** A terrain-conforming surface, subdivided so that it sits above the surveyed ground. */
-function surface(K: Kit, G: Ground, points: P2[], color: string, material = 'pavers', lift = .13) {
+export function surface(K: Kit, G: Ground, points: P2[], color: string, material = 'pavers', lift = .13) {
   const tint = new THREE.Color(color);
   const point = (p: P2): P3 => [p[0], p[1], G.h(p[0], -p[1]) + lift];
   const mid = (a: P2, b: P2): P2 => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
@@ -222,6 +222,7 @@ function lloyds(K: Kit, G: Ground, greenery: Foliage) {
       for (const f of [3.9, 8.1]) g.rect(0, f, L, .35, '#262b2e'); for (let x = 0; x < L; x += 7) if (Math.sin(x * 3.1 + side) > -.2) { g.e.fillStyle = '#e6c58c'; g.e.fillRect(x + .5, .4, 5.6, 3.2); g.e.fillRect(x + 1.2, 4.6, 4.8, 3.1); }
       for (let x = .3; x < L; x += .95) g.rect(x, 0, .2, H, FIN); }, 12);
     for (let x = .45; x < L - .2; x += 1.9) K.bx(W, x - .09, x + .09, -.45, .02, H0, H1 - .1, 'plain', FIN, null);
+    K.pane(W(0, -.05, H0 + .05), W(L, -.05, H0 + .05), W(L, -.05, H1 - .12), W(0, -.05, H1 - .12), '#62778c');
   });
   K.flat('plain', [at(hu0, hv0), at(hu1, hv0), at(hu1, hv1), at(hu0, hv1)], H1 - .05, '#3c4140');
   K.bx(F, hu0 - .7, hu1 + .7, hv0 - .7, hv1 + .7, H1 - .1, H1 + .55, 'plain', COPPER, 'plain', '#56605b');
@@ -245,6 +246,10 @@ function lloyds(K: Kit, G: Ground, greenery: Foliage) {
     for (let i = 0; i <= n; i++) { const c = i === 0 || i === n ? .45 : .32, l = Math.max(0, i * w - c), r = Math.min(L, i * w + c); K.bx(W, l, r, -.42, .02, base, TOP + .3, 'plain', TERRA, 'plain', TERRA2); }
     for (let f = 0; f <= NF; f++) { const h = H0 + f * FL; if (h < base) continue; K.bx(W, 0, L, -.3, .02, h - .1, h + .45, 'plain', TERRA, 'plain', TERRA2); }
     K.bx(W, 0, L, -.3, .02, TOP - .55, TOP + .3, 'plain', TERRA, 'plain', TERRA2);
+    const P = (x0: number, x1: number, h0: number, h1: number, c: string) => K.pane(W(x0, -.06, h0), W(x1, -.06, h0), W(x1, -.06, h1), W(x0, -.06, h1), c);
+    for (let f = 0; f < NF; f++) { const h = H0 + f * FL; if (h < base) continue;
+      for (let i = 0; i < n; i++) { const x = i * w; if (narrow) P(x + .45, x + w - .45, h + .55, h + FL - .3, '#7fa4cf'); else { const ww = (w - 1.6) / 2; for (const k of [0, 1]) P(x + .7 + k * (ww + .2), x + .7 + k * (ww + .2) + ww, h + .6, h + FL - .4, '#5f7898'); } } }
+    for (let i = 0; i < n; i++) P(i * w + .35, i * w + w - .35, TG + .4, TOP - .7, '#a3c2e6');
   });
   K.flat('plain', [at(tu0, tv0), at(tu1, tv0), at(tu1, tv1), at(tu0, tv1)], TOP - .2, '#5a5d5c');
   K.bx(F, 66, 72, 18, 25, TOP - .2, TOP + 1.2, 'plain', '#6b6e6d', 'plain', '#4f5251');
