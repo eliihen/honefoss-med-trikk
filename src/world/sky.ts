@@ -3,7 +3,7 @@ const C = (h: string) => new THREE.Color(h), mix = (a: THREE.Color, b: THREE.Col
 const ss = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Sun, sky and light for mid-May in Hønefoss (60.17° N, solar noon about 13:15 summer time). */
 export class Sky {
-  sun = new THREE.DirectionalLight(); hemi = new THREE.HemisphereLight(); dome: THREE.Mesh; dir = new THREE.Vector3(); night = 0; fog = new THREE.FogExp2(0xffffff, .00005); amb = 1; sky = new THREE.Color(); sunCol = new THREE.Color(); cloud = 1; hor = new THREE.Color();
+  sun = new THREE.DirectionalLight(); hemi = new THREE.HemisphereLight(); dome: THREE.Mesh; dir = new THREE.Vector3(); night = 0; fog = new THREE.FogExp2(0xffffff, .00005); amb = 1; sky = new THREE.Color(); sunCol = new THREE.Color(); cloud = 0; hor = new THREE.Color();
   private u = { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSun: { value: this.dir }, uGlow: { value: new THREE.Color() }, uCloud: { value: 1 }, uNight: { value: 0 }, uTime: { value: 0 }, uNoise: { value: null as THREE.Texture | null } };
   constructor(scene: THREE.Scene, noise: THREE.Texture) {
     this.u.uNoise.value = noise;

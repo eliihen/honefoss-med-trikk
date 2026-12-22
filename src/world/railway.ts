@@ -1,4 +1,4 @@
-import * as THREE from 'three'; import { col, Mesher, RPoint } from './ribbon'; import { Tiles } from './roads'; import type { Ground } from './terrain'; import type { Water } from './water';
+import * as THREE from 'three'; import { col, Mesher, RPoint } from './ribbon'; import { LIFT, Tiles } from './roads'; import type { Ground } from './terrain'; import type { Water } from './water';
 import { B, V3 } from '../actors/trams'; import { CAR, CARS_N, PLAT_Y, Rail, SEAT_L, SEAT_U, Train, TRAIN_DOORS } from '../sim/rail';
 /** Ringeriksbanen in the model: platform at the station, double track on banks and in cuttings, bridges, the Storskjæringa culvert and roads over the line. */
 export const platformWidth = (s: number) => Math.min(6.6, 1.95 + Math.max(0, s - 48) * .066);
@@ -25,7 +25,26 @@ export class Railway {
     // platform between the trams and the train
     const S0 = 48, S1 = 160, W = (s: number) => platformWidth(m0(s)), pq: RPoint[] = []; for (let s = S0; s <= S1; s += 4) pq.push(P(s, 0)); const pave = col('#bdbab2'), yellow = col('#f0d264'), glass = col('#b9d2da');
     { const M = solid.at(pq[0].x, pq[0].z), F = new Mesher(), at = (s: number, l: number, y: number, c: THREE.Color) => { const o = P(s, -l, y); return F.v(o.x, o.y, o.z, c); }; for (let s = S0; s < S1; s += 4) { const e = s + 4, k = [at(s, 1.78, PLAT_Y, pave), at(e, 1.78, PLAT_Y, pave), at(e, 1.78 + W(e), PLAT_Y, pave), at(s, 1.78 + W(s), PLAT_Y, pave)]; F.ix.push(k[0], k[2], k[1], k[0], k[3], k[2]); for (const [l0, l1] of [[1.78, 1.78], [1.78 + W(s), 1.78 + W(e)]]) { const v = [at(s, l0, -1, conc), at(e, l1, -1, conc), at(e, l1, PLAT_Y, conc), at(s, l0, PLAT_Y, conc)]; F.ix.push(v[0], v[1], v[2], v[0], v[2], v[3]); } M.beam([P(s, 0), P(e, 0)], -2.62, -2.5, PLAT_Y + .005, PLAT_Y + .015, yellow, false); }
-      for (const [s, d] of [[S0, -8.5], [S1, 9]]) { const r = [at(s, 1.78, PLAT_Y, pave), at(s, 1.78 + W(s), PLAT_Y, pave), at(s + d, 1.78 + W(s), -.1, pave), at(s + d, 1.78, -.1, pave)]; F.ix.push(r[0], r[1], r[2], r[0], r[2], r[3]); }
+      for (const [s, d] of [[S0, -8.5]]) { const r = [at(s, 1.78, PLAT_Y, pave), at(s, 1.78 + W(s), PLAT_Y, pave), at(s + d, 1.78 + W(s), -.1, pave), at(s + d, 1.78, -.1, pave)]; F.ix.push(r[0], r[1], r[2], r[0], r[2], r[3]); }
+      // west end: a long, gentle ramp down to the level of the southern tram platform, so the change between tram and train is one walk along one platform
+      const SX = 204.5, LW = 1.9, hy = (s: number) => { const k = Math.min(1, Math.max(0, (s - S1) / (SX - 4 - S1))); return PLAT_Y + (.14 - PLAT_Y) * k * k * (3 - 2 * k); };
+      for (let s = S1; s < SX; s += 2) { const e = s + 2, k = [at(s, 1.78, hy(s), pave), at(e, 1.78, hy(e), pave), at(e, 1.78 + LW, hy(e), pave), at(s, 1.78 + LW, hy(s), pave)]; F.ix.push(k[0], k[2], k[1], k[0], k[3], k[2]); for (const l of [1.78, 1.78 + LW]) { const v = [at(s, l, -1, conc), at(e, l, -1, conc), at(e, l, hy(e), conc), at(s, l, hy(s), conc)]; F.ix.push(v[0], v[1], v[2], v[0], v[2], v[3]); }
+        const a = P(s, -2.56, hy(s) + .01), b = P(e, -2.56, hy(e) + .01); M.beam([a, b], -.06, .06, 0, .01, yellow, false); }
+      // zebra crossing over the tram tracks to the northern platform
+      // the underpass: a glazed stair head on the southern tram platform and one on the south side, stairs running down along the line
+      const stairs = (sTop: number, sEnd: number, l: number, y: number) => { const a = P(sTop, 0), b = P(sEnd, 0), lift = (q: RPoint) => ({ ...q, y: y }), d = Math.sign(l), w = .72;
+        for (const o of [l - w, l + w]) M.beam([lift(a), lift(b)], o - .04, o + .04, 0, 2.35, glass); M.beam([P(sEnd - .1 * Math.sign(sEnd - sTop), 0), b].map(lift), l - w, l + w, 0, 2.35, glass);
+        M.beam([P(sTop - .4 * Math.sign(sEnd - sTop), 0), P(sEnd + .2 * Math.sign(sEnd - sTop), 0)].map(lift), l - w - .15, l + w + .15, 2.35, 2.47, dark); M.beam([a, b].map(lift), l - w + .05, l + w - .05, .005, .02, col('#2a2d31'));
+        for (const o of [l - w - .04, l + w + .04]) M.beam([lift(a), lift(P(sTop + .1 * Math.sign(sEnd - sTop), 0))], o - .05, o + .05, 0, 2.35, dark); void d; };
+      stairs(220, 209.5, -3.15, R.at(216, 0, { x: 0, y: 0, z: 0 }).y + .06);
+      { const y = R.at(209, 0, { x: 0, y: 0, z: 0 }).y - 4.35, at2 = (s: number, l: number) => ({ ...P(s, l), y }), conc2 = col('#b4b0a8');   // underpass mouth in the bank at the foot of the footpath
+        M.beam([at2(207.2, 20.25), at2(210.8, 20.25)], -.04, .04, 0, 2.6, col('#1d1f22')); M.beam([at2(206.6, 20.4), at2(211.4, 20.4)], -.25, .25, 2.6, 3.2, conc2);
+        for (const s of [206.9, 211.1]) M.beam([at2(s - .3, 20.4), at2(s + .3, 20.4)], -.25, .25, -.3, 2.6, conc2);
+        for (const s of [206.6, 211.4]) M.beam([at2(s, 20.4), at2(s, 23.2)].map((q, i) => ({ ...q, y: y + (i ? -.3 : 0) })), -.18, .18, -.3, 3.2, conc2); }
+      { const Z = new Mesher(), y = R.at(202, 0, { x: 0, y: 0, z: 0 }).y - .08; for (let i = 0; i < 7; i++) { const l = 4.4 + i * 1.0; Z.strip([P(201.2, -l, 0), P(203.4, -l, 0)].map(q => ({ ...q, y })), -.25, .25, col('#f2f2ee')); }
+        // the tram paving is drawn pulled toward the camera (LIFT), so the paint gets a slightly stronger pull to show on top of it
+        const zmat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); zmat.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', LIFT('.62')); };
+        const zm = new THREE.Mesh(Z.geometry(), zmat); zm.receiveShadow = true; this.group.add(zm); }
       const mesh = new THREE.Mesh(F.geometry(), plain); mesh.receiveShadow = true; this.group.add(mesh);
       for (let s0 = 84; s0 <= 144; s0 += 10) { const s = m0(s0), l = 1.78 + W(s) * .56; M.tube(P(s, -l, PLAT_Y), P(s, -l, PLAT_Y + 3.5), .11, dark); } const roof: RPoint[] = [], r0 = Math.min(m0(80), m0(148)); for (let s = r0; s <= r0 + 68; s += 4) roof.push(P(s, 0)); for (let i = 0; i + 1 < roof.length; i++) { const l = 1.78 + W(r0 + 2 + i * 4) * .56; M.beam([roof[i], roof[i + 1]], -l - 2.1, -l + 2.1, PLAT_Y + 3.5, PLAT_Y + 3.72, dark, i === 0 || i === roof.length - 2); M.beam([roof[i], roof[i + 1]], -l - .09, -l + .09, PLAT_Y + 3.42, PLAT_Y + 3.5, col('#fff6dc'), false); }
       for (const s0 of [92, 118, 136]) { const s = m0(s0), l = 1.78 + W(s) * .56; M.beam([P(s, 0), P(s + 3, 0)], -l - .25, -l + .25, PLAT_Y + .42, PLAT_Y + .48, col('#a57d52')); M.beam([P(s - .1, 0), P(s, 0)], -l - .9, -l + .9, PLAT_Y + .1, PLAT_Y + 2.2, glass); } }

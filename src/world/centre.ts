@@ -3,14 +3,16 @@ import { buildDevelopments, developmentClear } from './developments';
 import { buildKuben } from './kuben';
 import { buildSentrum, SENTRUM_BUILDINGS, sentrumClear } from './sentrum';
 import { buildK13, k13Clear } from './k13';
+import { buildTorv, TORV_BUILDINGS, torvClear } from './torv';
+import { buildStation, STATION_BUILDINGS, stationClear } from './station';
 /** Buildings modelled by hand here instead of from the general footprint code. */
-export const HERO = new Set([...SENTRUM_BUILDINGS, 300732964, 206371586, 681415635, 188693681, 188693683, 188693684, 188693685, 540256987, 690055733, 690055737, 706934034, 706934041, 706934048, 708180093, 1041658692, 1041659013, 690055736, 707085373, 707085374]);
+export const HERO = new Set([...TORV_BUILDINGS, ...SENTRUM_BUILDINGS, ...STATION_BUILDINGS, 300732964, 206371586, 681415635, 188693681, 188693683, 188693684, 188693685, 540256987, 690055733, 690055737, 706934034, 706934041, 706934048, 708180093, 1041658692, 1041659013, 690055736, 707085373, 707085374]);
 /** Bridges drawn here; the general code only keeps their deck heights. */
 export const heroBridge = (b: { name: string; k: string; p: number[] }) => /Hønefoss bru|Begna bru/.test(b.name) || (b.k === 'path' && Math.hypot(b.p[0] - 6.9, b.p[1] - 69.6) < 2);
 /** Ground that is planted and parked by hand: no automatic trees or cars. */
 const inside = (x: number, n: number, p: P2[]) => { let r = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > n) !== (p[j][1] > n) && x < (p[j][0] - p[i][0]) * (n - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) r = !r; return r; };
 const CLEAR: P2[] = [[-66, -48], [-14, -100], [6, -100], [40, -72], [92, -52], [90, -20], [60, 0], [56, 20], [26, 70], [6, 76], [-2, 100], [-40, 100], [-50, 98], [-114, 100], [-114, -48]];
-export const heroClear = (x: number, z: number) => k13Clear(x, z) || sentrumClear(x, z) || developmentClear(x, z) || inside(x, -z, CLEAR) || (x > -100 && x < -40 && -z > 122 && -z < 156) || (x > -240 && x < -110 && -z > 100 && -z < 160);
+export const heroClear = (x: number, z: number) => torvClear(x, z) || stationClear(x, z) || k13Clear(x, z) || sentrumClear(x, z) || developmentClear(x, z) || inside(x, -z, CLEAR) || (x > -100 && x < -40 && -z > 122 && -z < 156) || (x > -240 && x < -110 && -z > 100 && -z < 160);
 const BRICK = '#d68e79', WHITE = '#e4e0d6';
 export class Centre {
   private planned = new Kit(); private existing = new Kit();
@@ -22,7 +24,7 @@ export class Centre {
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       }` });
-    this.gable(); this.south(); this.factory(); this.office(); this.small(); this.gledeshuset(); this.shops(); this.church(); this.townHall(); this.bridge(); this.river(); this.viaduct(); this.far(); this.street(carMat); this.plants(); buildKuben(this.kit); buildSentrum(this.kit, G); buildK13(this.kit, G); this.kit.finish(); this.lampGlow();
+    buildStation(this.kit, this.existing, (x, n) => this.h(x, n)); this.gable(); this.south(); this.factory(); this.office(); this.small(); this.gledeshuset(); this.shops(); this.church(); this.townHall(); this.bridge(); this.river(); this.viaduct(); this.far(); this.street(carMat); this.plants(); buildKuben(this.kit); buildSentrum(this.kit, G); buildK13(this.kit, G); buildTorv(this.kit, G, time); this.kit.finish(); this.lampGlow();
     buildDevelopments(this.planned, G); this.planned.finish(); this.existing.finish(); this.group.add(this.planned.group, this.existing.group); this.setPhase(3);
   }
   private h(x: number, n: number) { return this.G.h(x, -n); }
@@ -135,8 +137,26 @@ export class Centre {
     K.quad('plain', F(9, 19.6, 77.4), F(62, 19.6, 77.4), F(62, 19.6, 81.6), F(9, 19.6, 81.6), '#e6e4de'); for (const [u, v] of [[18, 26], [24, 25], [30, 25.6], [36.5, 25], [42.5, 25.6], [48.5, 25]]) K.bx(F, u, u + 1.4, v, v + .9, 82.2, 82.75, 'plain', '#e9e9e5');
     const dk = '#67676a'; K.quad('plain', F(3.7, 19.6, 81.7), F(61, 19.6, 81.7), F(61, 27, 83.2), F(3.7, 27, 83.2), dk); K.quad('plain', F(3.7, 27, 83.2), F(61, 27, 83.2), F(61, 34.5, 81.9), F(3.7, 34.5, 81.9), dk); K.block([F(3.7, 34.5, 0), F(61, 34.5, 0), F(61, 50.5, 0), F(3.7, 50.5, 0)].map(p => [p[0], p[1]] as P2), 76, 82.1, 'plain', '#d9d6ce', 'plain', '#b9bbba'); K.bx(F, 52, 61, 49, 50.6, 82, 83.6, 'plain', '#e6e4de');
     // tower at the south end and the low roof beside it
-    K.wall(o, d, [[0, 74.6], [3.8, 74.6], [3.8, 89.2], [0, 89.2]], (g, h0) => { const y = (h: number) => h - h0; g.brick('#c77f6c'); g.rect(0, 0, 4, y(76.7), WHITE); g.rect(0, y(83.3), 3.8, 6, '#dcd9d1'); g.rect(.45, y(84.9), 2.9, .9, '#3b3b39'); for (let i = 0; i < 5; i++) g.rect(.45, y(84.95 + i * .18), 2.9, .05, '#8b8a85'); g.rect(.45, y(86.2), 2.9, 2.3, '#c9c8c1'); g.rect(0, y(83.2), .35, 6, '#efede6'); g.rect(3.45, y(83.2), .35, 6, '#efede6'); for (const x of [.8, 2.05]) g.win(x, y(80.3), .8, 1.2, { arch: .4, frame: WHITE }); g.win(1.4, y(78), .8, 1.2, { arch: .4, frame: WHITE }); }, 26);
-    K.bx(F, 0, 3.8, .05, 4.4, 74, 89, 'brick', '#b86e5b', 'plain', '#76777a'); K.bx(F, 3.8, 14.2, .25, 15, 74.5, 77.6, 'plain', WHITE, null); K.quad('seam', F(3.8, 0, 77.6), F(14.2, 0, 77.6), F(14.2, 16, 81.2), F(3.8, 16, 81.2), '#606165'); K.quad('plain', F(14.2, .4, 77.4), F(14.2, 19.6, 77.4), F(14.2, 19.6, 82.6), F(14.2, .4, 79), '#e6e4de'); K.quad('plain', F(3.8, 16, 80.8), F(9.8, 16, 80.8), F(9.8, 16, 83), F(3.8, 16, 83), '#a59a8b'); K.quad('plain', F(3.8, 15.9, 83), F(9.8, 15.9, 83), F(9.8, 30, 85), F(3.8, 30, 85), dk);
+    // the clock tower (after a photo): a curved gable with white coping, the clock, the "EDW. LLOYD LIMITED 1898" plaque and a tall arched window
+    { const TW = 3.8, c = TW / 2, SH = 87.3, half: [number, number][] = [[1.98, SH], [1.9, SH + .12], [1.62, SH + .32], [1.32, SH + .62], [1.12, SH + .98], [1.06, SH + 1.28], [1.0, SH + 1.55], [.78, SH + 1.8], [.52, SH + 2.02], [.28, SH + 2.2], [0, SH + 2.3]];
+      const top: P2[] = [...half.map(([w, h]) => [c + w, h] as P2), ...[...half].reverse().slice(1).map(([w, h]) => [c - w, h] as P2)], shape: P2[] = [[0, 74.6], [TW, 74.6], [TW, SH], ...top.slice(1, -1), [0, SH]];
+      K.wall(o, d, shape, (g, h0) => { const y = (h: number) => h - h0; g.brick('#b8654f', 0, 0, TW, y(SH + 2.4)); g.rect(0, 0, TW, y(76.7), WHITE); g.stain(0, y(76.7), TW, 12, .05);
+        g.stroke(top.map(([x, h]) => [x, y(h) - .2] as P2), .42, '#f2f1ec'); g.stroke(top.map(([x, h]) => [x, y(h) - .44] as P2), .05, '#c9c4b8'); g.stroke([[0, y(SH) - .1], [.12, y(SH) - .1]], .3, '#f2f1ec'); g.stroke([[TW - .12, y(SH) - .1], [TW, y(SH) - .1]], .3, '#f2f1ec');
+        // clock
+        const cy = y(88.05); g.circle(c, cy, .47, '#3c3a38'); g.circle(c, cy, .43, '#f4f2ea'); for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; g.stroke([[c + Math.cos(a) * .34, cy + Math.sin(a) * .34], [c + Math.cos(a) * .4, cy + Math.sin(a) * .4]], .035, '#2a2a2a'); }
+        g.stroke([[c, cy], [c + .2, cy + .12]], .05, '#1e1e1e'); g.stroke([[c, cy], [c - .06, cy + .33]], .035, '#1e1e1e');
+        // plaque with scrolled ends, the name in raised letters
+        const p0 = y(84.95), p1 = y(85.95); g.rect(c - 1.15, p0, 2.3, p1 - p0, '#f1efe8'); for (const s of [-1, 1]) { g.circle(c + s * 1.15, p1 - .12, .16, '#f1efe8'); g.circle(c + s * 1.15, p0 + .12, .12, '#f1efe8'); } g.poly([[c - .55, p0], [c + .55, p0], [c + .35, p0 - .35], [c - .35, p0 - .35]], '#f1efe8');
+        g.text('EDW. LLOYD', c + .02, p0 + .5, .34, '#8d877d', 2.1); g.text('EDW. LLOYD', c, p0 + .52, .34, '#5b5650', 2.1); g.text('LIMITED', c, p0 + .14, .2, '#5b5650', 1.2); g.text('1898', c, p0 - .25, .13, '#6d675f', .6);
+        // the tall window: white surround and sill, white glazing bars
+        g.path(g.g, c - .72, y(81.25), 1.44, 3.55, .72); g.g.fillStyle = '#f1efe8'; g.g.fill(); g.win(c - .55, y(81.4), 1.1, 3.3, { arch: .55, frame: 'none', cols: 4, rows: 10, glass: '#7d8c97', bar: '#f4f3ee', lit: .6 }); g.rect(c - .8, y(81.25) - .12, 1.6, .14, '#e4e1d8');
+        // low arch at the foot
+        g.path(g.g, c - .85, y(76.7), 1.7, .75, .85); g.g.fillStyle = '#9d4f3c'; g.g.fill(); g.rect(c - .7, y(76.7), 1.4, .45, '#c9c7c0'); }, 40);
+      // the body behind: brick sides to the shoulders, a matching gable at the back, and a dark roof between the two gables
+      K.bx(F, 0, TW, .05, 4.4, 74, SH, 'brick', '#b86e5b', null); const B = F(TW, 4.4, 0), A = F(0, 4.4, 0);
+      K.wall([B[0], B[1]], [A[0] - B[0], A[1] - B[1]], [[0, 74.6], [TW, 74.6], [TW, SH], ...top.slice(1, -1).map(([x, h]) => [TW - x, h] as P2).reverse(), [0, SH]].map(p => p as P2), g => { g.brick('#b86e5b'); }, 12);
+      const R = SH + 2.05, S = '#4a4b50'; K.quad('slate', F(c, .1, R), F(c, 4.35, R), F(0, 4.35, SH + .02), F(0, .1, SH + .02), S); K.quad('slate', F(c, 4.35, R), F(c, .1, R), F(TW, .1, SH + .02), F(TW, 4.35, SH + .02), S); }
+    K.bx(F, 3.8, 14.2, .25, 15, 74.5, 77.6, 'plain', WHITE, null); K.quad('seam', F(3.8, 0, 77.6), F(14.2, 0, 77.6), F(14.2, 16, 81.2), F(3.8, 16, 81.2), '#606165'); K.quad('plain', F(14.2, .4, 77.4), F(14.2, 19.6, 77.4), F(14.2, 19.6, 82.6), F(14.2, .4, 79), '#e6e4de'); K.quad('plain', F(3.8, 16, 80.8), F(9.8, 16, 80.8), F(9.8, 16, 83), F(3.8, 16, 83), '#a59a8b'); K.quad('plain', F(3.8, 15.9, 83), F(9.8, 15.9, 83), F(9.8, 30, 85), F(3.8, 30, 85), dk);
     // north wing: glazed corner, blue figures on brick
     const X = this.existing, nu = 61.2;   // the north wing as it stands today; the Lloyds plan replaces it
     X.wall(o, d, [[nu + 2.2, 73.5], [77.84, 73.5], [77.84, 82.5], [nu + 2.2, 82.5]], (g, h0) => { const y = (h: number) => h - h0; g.brick('#d78c78', nu, 0, 20); g.rect(nu, y(82.1), 20, .45, '#77716a'); g.rect(nu + 2.2, 0, 2.9, 9, '#1b1d20'); g.poly([0, 1, 2, 3, 4, 5].map(i => [nu + 3.65 + Math.cos(i * 1.0472 + .52) * .95, y(81.2) + Math.sin(i * 1.0472 + .52) * .95] as P2), '#dfeaf0'); const fig = (x: number, h: number, s: number) => { const c = '#4c86b8'; g.circle(x + .1 * s, y(h + .85 * s), .16 * s, c); g.stroke([[x, y(h + .6 * s)], [x - .1 * s, y(h)], [x + .35 * s, y(h - .6 * s)]], .24 * s, c); g.stroke([[x - .1 * s, y(h)], [x - .5 * s, y(h - .55 * s)]], .22 * s, c); g.stroke([[x - .6 * s, y(h + .75 * s)], [x, y(h + .5 * s)], [x + .6 * s, y(h + .25 * s)]], .2 * s, c); g.stroke([[x - .45 * s, y(h + .1 * s)], [x + .45 * s, y(h - .15 * s)]], .3 * s, c); }; fig(nu + 3.65, 81.1, .62); fig(71.6, 80.6, 1.25); g.win(75.2, y(77.6), 1.2, 1.3, { frame: '#c7b98a', cols: 2, rows: 2, glass: '#7d7a5e' }); g.win(nu + 2.6, y(76.6), 2.1, 2.6, { frame: 'none', cols: 2, rows: 1, glass: '#15181a', lit: 1 }); }, 26);
@@ -318,15 +338,13 @@ export class Centre {
   }
   private viaduct() {
     // deck level from the surface scan: the rail lies at 95.72 m by the eastern end, 96.42 m by the western one (the tram track in bake.py sits on it)
-    const top = (s: number) => 95.4 + .7 * s / 167.07, a: P2 = [-262, 226], b: P2 = [-405, 139.6], dir = Math.hypot(b[0] - a[0], b[1] - a[1]), d: P2 = [(b[0] - a[0]) / dir, (b[1] - a[1]) / dir], sh = new THREE.Shape(); sh.moveTo(0, 80); sh.lineTo(dir, 80); sh.lineTo(dir, top(dir)); sh.lineTo(0, top(0)); sh.closePath();
-    for (const p of [15, 39.5, 64, 88.5, 113, 137.5]) { const w = 9.2, x0 = p - w, x1 = p + w, h = new THREE.Path(); h.moveTo(x0, 80.2); h.lineTo(x1, 80.2); h.lineTo(x1, 89.2); h.absellipse(p, 89.2, w, 4.9, 0, Math.PI, false, 0); h.lineTo(x0, 80.2); sh.holes.push(h); }
+    const top = (s: number) => 95.4 + .7 * s / 167.07, a: P2 = [-262, 226], b: P2 = [-405, 139.6], dir = Math.hypot(b[0] - a[0], b[1] - a[1]), d: P2 = [(b[0] - a[0]) / dir, (b[1] - a[1]) / dir], END = 222, sh = new THREE.Shape(); sh.moveTo(0, 80); sh.lineTo(END, 80); sh.lineTo(END, top(END)); sh.lineTo(0, top(0)); sh.closePath();   // brick all the way to the west bank
+    for (const p of [15, 39.5, 64, 88.5, 113, 137.5, 162, 186.5, 211]) { const w = 9.2, x0 = p - w, x1 = p + w, h = new THREE.Path(); h.moveTo(x0, 80.2); h.lineTo(x1, 80.2); h.lineTo(x1, 89.2); h.absellipse(p, 89.2, w, 4.9, 0, Math.PI, false, 0); h.lineTo(x0, 80.2); sh.holes.push(h); }
     const g = new THREE.ExtrudeGeometry(sh, { depth: 5, bevelEnabled: false, curveSegments: 14 }), c = document.createElement('canvas'); c.width = c.height = 256; const q = c.getContext('2d')!; q.fillStyle = '#806054'; q.fillRect(0, 0, 256, 256); for (let r = 0; r < 32; r++) for (let k = -1; k < 13; k++) { const v = .7 + Math.random() * .5; q.fillStyle = `rgb(${104 * v},${84 * v},${76 * v})`; q.fillRect(k * 21 + (r % 2) * 10, r * 8, 20, 7.2); } const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(.12, .12); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: t })), B = new THREE.Matrix4().makeBasis(new THREE.Vector3(d[0], 0, -d[1]), new THREE.Vector3(0, 1, 0), new THREE.Vector3(d[1], 0, d[0])); B.setPosition(a[0] - d[1] * 2.5, 0, -(a[1] + d[0] * 2.5)); m.applyMatrix4(B); m.castShadow = m.receiveShadow = true; this.group.add(m); const K = this.kit;
-    { const q: P3[] = []; for (let s = 0; s <= dir + .01; s += dir / 12) q.push([a[0] + d[0] * s, a[1] + d[1] * s, top(s)]); K.beam(q, -2.3, 2.3, 0, .28, '#7d746b'); for (const v of [-2.6, 2.3]) { K.beam(q, v, v + .3, -.3, .7, '#6a5147'); K.beam(q, v - .1, v + .4, .7, .85, '#837a70'); } }
-    // west end: a girder span over Arnemannsveien, the footpath and Soknedalsveien, on one pier, to a concrete abutment in the bank
-    { const F = frame(a, d), g: P3[] = []; for (let s = dir - .5; s <= 220.01; s += 53.5 / 8) g.push([a[0] + d[0] * s, a[1] + d[1] * s, top(s)]); K.beam(g, -2.5, 2.5, -1.75, 0, '#5b5e60'); K.beam(g, -2.3, 2.3, 0, .28, '#7d746b'); K.beam(g, -2.65, -2.5, -1.75, -.1, '#46494b'); K.beam(g, 2.5, 2.65, -1.75, -.1, '#46494b');
-      for (const v of [-2.55, 2.45]) { K.beam(g, v, v + .1, .28, 1.3, '#3f4245'); K.beam(g, v - .02, v + .12, 1.3, 1.38, '#55585b'); }
-      K.bx(F, 196, 198.4, -2.1, 2.1, 84, top(197) - 1.75, 'plain', '#8f8c86', 'plain', '#9b9891'); K.bx(F, 214, 223, -3.2, 3.2, 86, top(218) - .02, 'plain', '#8b8882', 'plain', '#9a978f'); } for (const p of [27.2, 51.7, 76.2, 100.7, 125.2]) { const F = frame(a, d); K.bx(F, p - 3.6, p + 3.6, -3.1, 3.1, 82, 89, 'brick', '#8c685b', 'plain', '#8b7d72'); }
+    { const q: P3[] = []; for (let s = 0; s <= END + .01; s += END / 16) q.push([a[0] + d[0] * s, a[1] + d[1] * s, top(s)]); K.beam(q, -2.3, 2.3, 0, .28, '#7d746b'); for (const v of [-2.6, 2.3]) { K.beam(q, v, v + .3, -.3, .7, '#6a5147'); K.beam(q, v - .1, v + .4, .7, .85, '#837a70'); } }
+    // the last three arches span Arnemannsveien, the footpath and Soknedalsveien and end in the bank
+    for (const p of [27.2, 51.7, 76.2, 100.7, 125.2, 149.7, 174.2, 198.7]) { const F = frame(a, d); K.bx(F, p - 3.6, p + 3.6, -3.1, 3.1, 82, 89, 'brick', '#8c685b', 'plain', '#8b7d72'); }
   }
   // ---------------------------------------------------------------- what closes the view towards the station
   private far() {
@@ -361,7 +379,11 @@ export class Centre {
     f.hedge(([[41.4, -21.4], [47, -23.2], [53, -26.3], [62.9, -30.6], [74, -36]] as P2[]).map(([x, n]) => [x, y(x, n), -n]), 1.1, .75, '#3f4a30', 1.4);
     // conifer at the white corner; terrace planting by the factory
     { const x = -30.4, n = -78.6, g = y(x, n); for (let i = 0; i < 12; i++) f.crown(x, g + .7 + i * .62, -n, 1.35 * (1 - i / 13), .7, 1.35 * (1 - i / 13), 95 - i * 5, .3, '#39452c'); }
-    f.hedge([[-38, 76.4, -70], [-36.6, 76.4, -77]], 2, 3.1, '#36452b', 1.6); for (const [x, n, r, h, c] of [[-38.5, 82, 1.6, 1.6, L2], [-36.4, 86, 1.6, 1.4, L1], [-35, 88.5, 1.7, 1.6, DK], [-37, 91, 1.8, 2, L1], [-31, 74, 1.3, 1.1, L1], [-33, 71, 1.4, 1.2, L2], [-30, 68, 1.2, 1, L1], [-34, 66, 1.3, 1, L2], [-42.6, 42, 1.4, 1.6, DK], [-43.4, 45, 1.2, 1.1, L2], [-32, 91, 1.6, 1.5, L1], [-29, 87, 1.4, 1.3, BR], [-46.8, 22.5, 1.1, .9, L2], [-46, 27, 1.1, 1, L2]] as [number, number, number, number, string][]) b(x, n, r, h, c);
+    // planting in front of the Lloyds gables exists today only; the plan turns that ground into a boardwalk courtyard (developments.ts)
+    const now = new Foliage(), court = (x: number, n: number) => { const dx = x + 48, dn = n - 16.9, u = .0784 * dx + .9969 * dn, v = -.9969 * dx + .0784 * dn; return u > 12 && u < 80 && v > -12.5 && v < .5; };
+    const bt = (x: number, n: number, r: number, h: number, c: string) => court(x, n) ? now.bush(x, y(x, n), -n, r, h, c) : b(x, n, r, h, c);
+    now.hedge([[-38, 76.4, -70], [-36.6, 76.4, -77]], 2, 3.1, '#36452b', 1.6); for (const [x, n, r, h, c] of [[-38.5, 82, 1.6, 1.6, L2], [-36.4, 86, 1.6, 1.4, L1], [-35, 88.5, 1.7, 1.6, DK], [-37, 91, 1.8, 2, L1], [-31, 74, 1.3, 1.1, L1], [-33, 71, 1.4, 1.2, L2], [-30, 68, 1.2, 1, L1], [-34, 66, 1.3, 1, L2], [-42.6, 42, 1.4, 1.6, DK], [-43.4, 45, 1.2, 1.1, L2], [-32, 91, 1.6, 1.5, L1], [-29, 87, 1.4, 1.3, BR], [-46.8, 22.5, 1.1, .9, L2], [-46, 27, 1.1, 1, L2]] as [number, number, number, number, string][]) bt(x, n, r, h, c);
+    { const m = new THREE.Mesh(now.geometry(), this.leaf); m.castShadow = true; this.existing.group.add(m); }
     // birches and thickets by the pipe, dark rocks' edge, north bank
     for (const [x, n, h, r, c] of [[-150, 62, 12, 4, L1], [-143, 66, 10, 3.6, BR], [-137, 60, 8, 3.4, L1], [-168, 28, 11, 2.2, L1], [-164, 33, 10, 2, L2], [-176, 20, 7, 3, DK], [-158, 14, 8, 3, L1], [-138, -8, 13, 5, L2], [-133, -14, 12, 5, L1], [-146, -12, 9, 4, L2], [-186, 62, 9, 3.4, L1], [-198, 66, 7, 3, BR], [-120, 38, 6, 2.6, DK], [-128, 40, 6, 2.4, L1]] as [number, number, number, number, string][]) f.tree(x, y(x, n), -n, h, r, 900, { leaf: c, low: .12, clusters: 18, card: .62 });
     for (const [x, n, r, h] of [[-90, 150, 4, 5], [-98, 153, 4, 5.4], [-84, 153, 3.6, 5], [-66, 150, 3.6, 4.6], [-60, 154, 4, 5], [-106, 158, 4, 5], [-54, 150, 3, 3.4], [20, 128, 2.8, 4], [26, 127, 3, 4.4], [32, 127, 2.6, 3.6], [38, 129, 3, 4], [14, 129, 2.4, 3], [46, 131, 3, 4]] as number[][]) b(x, n, r, h, L1, .8);

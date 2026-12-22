@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { frame, Kit, type P2, type P3 } from './kit';
 import type { Ground } from './terrain';
 import { Foliage, leafMaterial } from './plants';
+import { buildModernSchool, modernSchoolClear } from './school';
 
 // Kvernberggata runs south from the tram stop towards Ringerike videregående skole.
 const terminal = frame([4.1, -366], [20.8, -76.4]);
@@ -11,10 +12,10 @@ export const sentrumClear = (x: number, z: number) => {
   const dx = x - 4.1, dn = -z + 366;
   const u = Math.cos(angle) * dx + Math.sin(angle) * dn;
   const v = -Math.sin(angle) * dx + Math.cos(angle) * dn;
-  return u > 11 && u < 79 && Math.abs(v) < 15;
+  return modernSchoolClear(x,z) || (u > 11 && u < 79 && Math.abs(v) < 15);
 };
 
-export const SENTRUM_BUILDINGS = [692309224, 663098033, 692309225, 1267509404];
+export const SENTRUM_BUILDINGS = [692309224, 692309255, 663098033, 692309225, 1267509404];
 
 function school(K: Kit) {
   const F = frame([43.4, -444.1], [-66.1, -18.3]);
@@ -72,7 +73,7 @@ function neighbours(K: Kit) {
 
 /** The bus plaza and the public-realm details are set back from the tram crossing. */
 export function buildSentrum(K: Kit, G: Ground) {
-  school(K); neighbours(K);
+  school(K); buildModernSchool(K,G); neighbours(K);
   const F=terminal, ground=(u:number,v:number)=>{const p=F(u,v,0);return G.h(p[0],-p[1]);};
   const P=(u:number,v:number,h=0):P3=>F(u,v,ground(u,v)+h);
   const pavement=(u0:number,u1:number,v0:number,v1:number,lift:number,color:string)=>{
