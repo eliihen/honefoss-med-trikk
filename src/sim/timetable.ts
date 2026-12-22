@@ -15,7 +15,7 @@ export const isRush = (t: number) => { const h = (t / 3600) % 24; return (h >= 6
 const PARTS: [number, number, Period][] = [[FIRST_TRIP, 6 * 3600, 1], [6 * 3600, 9 * 3600, 0], [9 * 3600, 14 * 3600, 1], [14 * 3600, 17 * 3600, 0], [17 * 3600, LAST_TRIP + 1, 1]];
 /** Match day at Schjongslunden: extra trams before kick-off and after the final whistle (departures from the outer end), at these minutes between departures or the rush value if that is shorter. */
 export const MATCH_WINDOWS: [number, number][] = [[16.4 * 3600, 18.4 * 3600], [19.5 * 3600, 21.4 * 3600]];
-const MATCH_EVERY: Record<LineKey, number> = { B: 7.5, RS: 5, RL: 10, RJ: 22.5, RG: 22.5 };
+const MATCH_EVERY: Record<LineKey, number> = { B: 7.5, RS: 5, RL: 11.25, RJ: 22.5, RG: 22.5 };   // RL twice per branch cycle, so the shared stretch stays evenly spaced
 /** The parts of the day, with the match windows cut in as a third period. */
 function dayParts(match: boolean): [number, number, 0 | 1 | 2][] {
   if (!match) return PARTS; const o: [number, number, 0 | 1 | 2][] = [];
@@ -74,8 +74,18 @@ export function buildServices(net: Network, phase: number, plan: Plan = defaultP
     const hold = fit(last(l), 45, 260, Math.min(220, trunk / 2), trunk); // waiting time at the station that evens out the common stretch
     for (let i = i0; i < l.dep.length; i++) l.dep[i] += hold; const D = l.dep[i0]; if (plan.RL.on) { l.t = day('RL', () => 0); out.push(l); }
     for (const [k, o, i, end] of [['RJ', 'JO', 'JI', 'jevn'], ['RG', 'GO', 'GI', 'haug']] as const) if (plan[k].on) {
-      const u = mk(`${k}+`, k, ['RU', o], 'hvervR', end), d = mk(`${k}-`, k, [i, 'RD'], end, 'hvervR'), off = D - d.dep[d.calls.findIndex(c => c.stop === 'stas')], lay = off - last(u);
-      u.t = day(k, () => 0); d.t = day(k, h => off + Math.ceil(Math.max(0, 150 - lay) / h) * h); out.push(u, d);
+      const u = mk(`${k}+`, k, ['RU', o], 'hvervR', end), d = mk(`${k}-`, k, [i, 'RD'], end, 'hvervR'), off = D - d.dep[d.calls.findIndex(c => c.stop === 'stas')];
+      const shift = (h: number) => off + Math.ceil(Math.max(0, 150 - (off - last(u))) / h) * h;
+      // A long single track on the branch: trams meet at the station before it, so the outbound tram waits there in the timetable, not on the line
+      for (const z of P[o].zones) { const back = P[i].zones.find(y => y.id === z.id && y.side !== z.side); if (!back || z.s1 - z.s0 < 2000) continue;
+        const ix = (s: ServiceDef, leg: number, f: (s: number) => boolean) => s.calls.findIndex(c => c.leg === leg && f(c.s)), ua = ix(u, 1, s => s > z.s0) - 1, ub = ix(u, 1, s => s > z.s1), da = ix(d, 0, s => s > back.s0) - 1, db = ix(d, 0, s => s > back.s1);
+        if (ua < 0 || ub < 0 || da < 0 || db < 0) continue;
+        const hs = [...new Set(parts.map(([, , p]) => H(k, p)))], gap = 45, base = u.dep.slice(), meet = (w: number) => hs.every(h => {
+          const a0 = base[ua] + w, a1 = base[ub] - DWELL + w, b0 = d.dep[da] + shift(h), b1 = d.dep[db] - DWELL + shift(h);   // shift() reads last(u), which already holds w
+          for (let n = -3; n <= 3; n++) if (a0 < b1 + n * h + gap && b0 + n * h < a1 + gap) return false; return true; });
+        for (let w = 0; w < 900; w += 15) { for (let j = ua; j < u.dep.length; j++) u.dep[j] = base[j] + w; if (meet(w)) break; if (w + 15 >= 900) for (let j = ua; j < u.dep.length; j++) u.dep[j] = base[j]; }
+      }
+      u.t = day(k, () => 0); d.t = day(k, shift); out.push(u, d);
     }
     // Where rush hour and the rest of the day meet, two branches can reach the station in the same minute: send the later one a little later.
     const into = out.filter(s => s.id === 'RL' || s.id === 'RG-' || s.id === 'RJ-').map(s => ({ s, i: s.id === 'RL' ? i0 : s.calls.findIndex(c => c.stop === 'stas') })), all = into.flatMap(({ s, i }) => s.t.map((t, k) => ({ s, k, at: t + s.dep[i] }))).sort((a, b) => a.at - b.at);

@@ -82,7 +82,56 @@ for a, b in sorted([[u - 9, u + 9] for u, _ in over]):
     if covered and a <= covered[-1][1] + 10: covered[-1][1] = max(covered[-1][1], b)
     else: covered.append([a, b])
 bridges = [OSMBR] + [[u - 12, u + 12] for u, _ in under]
-gz("rail.json", json.dumps({"step": 2, "split": SPLIT, "tunnel": s[-1], "portal": False, "side": -1, "covered": covered, "bridges": bridges, "moved": MOVED, "xyz": np.round(np.c_[q[:, 0], z, -q[:, 1]], 2).ravel().tolist(), "ground": np.round(g, 1).tolist(), "away": []}, separators=(",", ":")).encode())
+# ------------------------------------------------------------------ arrivals: from the tunnel on the line's inbound track, onto today's Randsfjordbanen
+# where the two cross by Sørumsjordet, round the loop east of the station and in at its east end, so that a train arrives heading west and
+# leaves the same way without turning. Stored from the station outwards (in[0] is the start of the line); the sim runs it backwards.
+RA = rails(); dq_ = np.gradient(q, axis=0); dq_ /= np.hypot(*dq_.T)[:, None]; lane_in = q + 2.3 * np.c_[dq_[:, 1], -dq_[:, 0]]   # the inbound track: right of the way out
+oldr = np.array([(x, y) for x, y, _ in RA.route([tuple(q[0]), (-250, -180), (-420, -470), (-1100, -700), (-1900, -1180), (-2180, -1520)])])
+oldr = even(np.r_[[q[0]], oldr[np.hypot(*(oldr - q[0]).T) > 25]])
+Xc = LineString(oldr).intersection(LineString(q)); Xc = min([g for g in getattr(Xc, "geoms", [Xc]) if g.geom_type == "Point"], key=lambda g: abs(g.y + 1430))
+sc = at([Xc.x, Xc.y]); oc = LineString(oldr).project(Xc); oi = int(np.searchsorted(np.r_[0, np.cumsum(np.hypot(*np.diff(oldr, axis=0).T))], oc - 160))
+# the turnout: a smooth curve from the old line 300 m before the crossing to the inbound track 300 m after it
+ob = int(np.searchsorted(np.r_[0, np.cumsum(np.hypot(*np.diff(oldr, axis=0).T))], oc - 300)); lb = int((sc + 300) / 2)
+A, B = oldr[ob], lane_in[lb]; tA = oldr[ob] - oldr[ob - 5]; tA /= np.hypot(*tA); tB = lane_in[lb + 5] - lane_in[lb]; tB /= np.hypot(*tB); Lh = np.hypot(*(B - A))
+u_ = np.linspace(0, 1, 200)[:, None]; h1, h2, h3, h4 = 2 * u_**3 - 3 * u_**2 + 1, u_**3 - 2 * u_**2 + u_, -2 * u_**3 + 3 * u_**2, u_**3 - u_**2
+IN = even(np.r_[oldr[:ob], h1 * A + h2 * Lh * tA + h3 * B + h4 * Lh * tB, lane_in[lb + 1:]])
+sm_ = lambda X, sg: np.c_[ndi.gaussian_filter1d(X[:, 0], sg, mode="nearest"), ndi.gaussian_filter1d(X[:, 1], sg, mode="nearest")]
+IN = sm_(IN, 4); IN = even(IN); IN[:1] = q[:1]
+ni = len(IN); pin = np.arange(ni) * 2.; jn = int(np.argmin(np.hypot(*(IN - [Xc.x, Xc.y]).T)))
+# heights: the station level at the start, the line's own heights on its track, the ground (with today's bridges spanned) on the old line, at most 20 per mille between
+on_main = cKDTree(lane_in).query(IN)[0] < 1.3; on_main[:jn] = False; zm = np.interp(cKDTree(lane_in).query(IN)[1] * 2., s, z)
+gi = z_at(*IN.T); RB_ = [np.array(way_xy(w)) for w in load("rail") if w["tags"].get("bridge") == "yes"]
+brg = np.zeros(ni, bool)
+for B in RB_: brg |= cKDTree(even(B, 1.)).query(IN)[0] < 3
+ii = np.arange(ni); gi = np.interp(ii, ii[~brg], gi[~brg]); gi = ndi.gaussian_filter1d(gi, 10, mode="nearest") + .3
+Di = np.abs(ii[:, None] - ii[None, :]) * .04; hi_, lo_ = np.full(ni, np.inf), np.full(ni, -np.inf)
+fix = on_main | (pin < 90); zfix = np.where(on_main, zm, st); hi_[fix] = lo_[fix] = zfix[fix]
+upI = lambda C: (C[None, :] + Di).min(1); loI = lambda C: (C[None, :] - Di).max(1)
+z0i = gi.copy(); z0i[fix] = zfix[fix]; zi = np.clip((upI(z0i) + loI(z0i)) / 2, loI(lo_), upI(hi_)); zi = np.clip(ndi.gaussian_filter1d(zi, 12, mode="nearest"), loI(lo_), upI(hi_)); zi[fix] = zfix[fix]
+# speed: what the curve allows, 80 km/h on the old line, 50 through the station throat, the line speed on its own track
+th = np.unwrap(np.arctan2(*np.gradient(IN, axis=0).T[::-1])); Rr = 1 / np.maximum(np.abs(ndi.gaussian_filter1d(np.gradient(th), 3)) / 2, 1e-5)
+vin = np.minimum(np.sqrt(.8 * Rr), np.where(on_main, 250 / 3.6, 80 / 3.6)); vin[pin < 250] = np.minimum(vin[pin < 250], 50 / 3.6); vin = ndi.minimum_filter1d(vin, 60)
+# track to draw: wherever the path is on neither today's rails nor the line's tracks
+osm_r = np.vstack([even(np.array(way_xy(w)), 1.) for w in load("rail") if w["tags"].get("railway") == "rail" and len(way_xy(w)) > 1])
+free = (cKDTree(osm_r).query(IN)[0] > .5) & ~on_main; spans = [[float(pin[g[0]]), float(pin[g[-1]])] for g in np.split(np.where(free)[0], np.where(np.diff(np.where(free)[0]) > 1)[0] + 1) if len(g) > 3 and pin[g[0]] > 200]   # not the station throat, where today's tracks lie close together
+print("arrivals:", round(pin[-1]), "m, leave the old line at", round(pin[jn]), "on the line's track from", round(pin[np.argmax(on_main)]), "drawn", spans, "tightest", round(Rr[20:-20].min()), "m at", round(pin[20 + int(np.argmin(Rr[20:-20]))]), "grade", round(np.abs(np.diff(zi)).max() / 2 * 1000, 1), "per mille")
+# roads over the new turnout keep their ground: the track goes under them in a concrete box, as on the line
+Li = LineString(IN); icov = []
+for w in map(moved, load("roads_*")):
+    t_, P = w["tags"], way_xy(w)
+    if len(P) < 2 or t_.get("highway") in ("footway", "path", "steps", "cycleway", "track", "service", "construction", "proposed", "platform", "bridleway"): continue
+    Xi = Li.intersection(LineString(P))
+    for p_ in [] if Xi.is_empty else getattr(Xi, "geoms", [Xi]):
+        if p_.geom_type != "Point": continue
+        u = Li.project(p_); gz_ = float(np.ravel(z_at([p_.x], [p_.y]))[0])
+        if any(a - 20 <= u <= b for a, b in spans) and gz_ - zi[int(u / 2)] > 2.5: icov.append([round(u - 9, 1), round(u + 9, 1)])
+icov.sort(); icm = []
+for a, b in icov:
+    if icm and a <= icm[-1][1] + 10: icm[-1][1] = max(icm[-1][1], b)
+    else: icm.append([a, b])
+icov = icm; print("  turnout under roads", icov)
+ARR = {"in": np.round(np.c_[IN[:, 0], zi, -IN[:, 1]], 2).ravel().tolist(), "inV": np.round(vin, 1).tolist(), "inDraw": spans, "inCovered": icov}
+gz("rail.json", json.dumps({"step": 2, "split": SPLIT, "tunnel": s[-1], "portal": False, "side": -1, "covered": covered, "bridges": bridges, "moved": MOVED, "xyz": np.round(np.c_[q[:, 0], z, -q[:, 1]], 2).ravel().tolist(), "ground": np.round(g, 1).tolist(), "away": [], **ARR}, separators=(",", ":")).encode())
 # ------------------------------------------------------------------ walking network: every road and path except the motor road
 G = Graph(load("roads_*") + load("paths"), lambda t: None if t["highway"] in ("motorway", "motorway_link", "trunk", "trunk_link", "construction", "proposed") else 1.0)
 ids, pts, ed = {}, [], []

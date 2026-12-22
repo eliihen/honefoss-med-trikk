@@ -54,7 +54,12 @@ Ttree = cKDTree(TX[:, :2]); Gtree = cKDTree(TX[ground, :2]); Gz = TX[ground, 2];
 Btr, TG = Gtree, TX[ground]; RB = json.loads(gzip.decompress(open(f"{OUT}/rail.json", "rb").read())); RP = np.array(RB["xyz"]).reshape(-1, 3)[:, [0, 2, 1]] * [1, -1, 1]; rs = np.arange(len(RP)) * 2.; rd = np.gradient(RP[:, :2], axis=0); rd /= np.hypot(*rd.T)[:, None]
 RNEAR = (rs >= 30) & (rs <= RB["tunnel"]); [RNEAR.__setitem__((rs >= a) & (rs <= b), False) for a, b in RB.get("covered", []) + RB.get("bridges", [])]   # cuttings and embankments, not culverts or bridges
 RBW = np.maximum(12, 1.6 * np.abs(RP[:, 2] - np.array(RB["ground"]))); RW = np.clip((rs - RB["split"]) / 130, 0, 1); RW = 2.3 * RW * RW * (3 - 2 * RW); RADD = np.vstack([np.c_[RP[:, :2] + sd * RW[:, None] * np.c_[rd[:, 1], -rd[:, 0]], RP[:, 2]][RNEAR] for sd in (-1, 1)])
-Gtree = cKDTree(np.vstack([TG[:, :2], RADD[:, :2]])); Gz = np.r_[Gz, RADD[:, 2]]; Gr = np.r_[Gr, np.zeros(len(RADD), bool)]; Gb = np.r_[np.full(len(TG), 12.), RBW[RNEAR], RBW[RNEAR]]   # blend width: wider for deep cuttings and high banks
+# the turnout that takes arriving trains onto today's line is new track too: level the ground under it the same way
+_ip = np.array(RB.get("in", [])).reshape(-1, 3)[:, [0, 2, 1]] * [1, -1, 1]; _ps = np.arange(len(_ip)) * 2.; _im = np.zeros(len(_ip), bool)
+for _a, _b in RB.get("inDraw", []): _im |= (_ps >= _a - 40) & (_ps <= _b)
+for _a, _b in RB.get("inCovered", []): _im &= ~((_ps >= _a) & (_ps <= _b))     # under a road: the ground stays
+_ig = DTM.at(_ip[_im, 0] + E0, _ip[_im, 1] + N0) if _im.any() else np.zeros(0); IADD = _ip[_im]; IBW = np.maximum(12, 1.6 * np.abs(IADD[:, 2] - _ig))
+Gtree = cKDTree(np.vstack([TG[:, :2], RADD[:, :2], IADD[:, :2]])); Gz = np.r_[Gz, RADD[:, 2], IADD[:, 2]]; Gr = np.r_[Gr, np.zeros(len(RADD) + len(IADD), bool)]; Gb = np.r_[np.full(len(TG), 12.), RBW[RNEAR], RBW[RNEAR], IBW]   # blend width: wider for deep cuttings and high banks
 # ------------------------------------------------------------------ water
 wat = []
 for w in load("water"):

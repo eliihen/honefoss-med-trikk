@@ -301,8 +301,8 @@ export class Sim {
     const R = this.rail; if (!R) { r.state = RS.Gone; return; }
     if (r.state === RS.TrainWait) { r.waited += dt; r.walk = 0; const v = R.train(R.nextDep(this.time), this.time), o = R.at(r.pu, 0, { x: 0, y: 0, z: 0 }), dx = o.x - r.x, dz = o.z - r.z, L = Math.hypot(dx, dz) || 1; this.face(r, dx / L, dz / L, dt * .4);
       if (v && v.state === 'stand' && v.doors >= 1 && this.time < v.dep - 34 && this.time > v.arr + 28 + r.seed * 25) { let d = 0; TRAIN_DOORS.forEach((u, i) => { if (Math.abs(v.s - u - r.pu) < Math.abs(v.s - TRAIN_DOORS[d] - r.pu)) d = i; }); const P = (l: number, y: number) => { const q = R.at(v.s - TRAIN_DOORS[d], -l, { x: 0, y: 0, z: 0 }); return [q.x, q.y + y, q.z]; }; r.door = d; r.tid = v.id; r.li = 0; r.ld = 0; r.line = [[r.x, r.y, r.z], P(2.3, PLAT_Y), P(.5, .8)]; r.state = RS.TrainBoard; } return; }
-    const v = R.train(r.tid!, this.time); if (!v) { if (r.back && this.time < R.arr(r.tid!)) { const o = R.at(R.tunnel, -2, { x: 0, y: 0, z: 0 }); [r.x, r.y, r.z] = [o.x, o.y, o.z]; } else r.state = RS.Gone; return; }
-    const s = v.s - r.u, o = R.at(s, R.lane(s, v.lane) + r.l, { x: 0, y: 0, z: 0 }); r.x = o.x; r.y = o.y + .8; r.z = o.z; const f = r.u % CAR < CAR / 2 ? 1 : -1; r.hx = o.hx * f; r.hz = o.hz * f; r.sit = 1; r.walk = 0;
+    const v = R.train(r.tid!, this.time); if (!v) { if (r.back && this.time < R.arr(r.tid!)) { const o = R.inN > 1 ? R.atIn(R.inLen, 0, { x: 0, y: 0, z: 0 }) : R.at(R.tunnel, -2, { x: 0, y: 0, z: 0 }); [r.x, r.y, r.z] = [o.x, o.y, o.z]; } else r.state = RS.Gone; return; }
+    const s = v.s - r.u, o = R.pos(v, s, r.l, { x: 0, y: 0, z: 0 }); r.x = o.x; r.y = o.y + .8; r.z = o.z; const f = r.u % CAR < CAR / 2 ? 1 : -1; r.hx = o.hx * f; r.hz = o.hz * f; r.sit = 1; r.walk = 0;
   }
   /** The traveller of the commute tool. */
   travel(o: { origin: string; dest: string; legs: Leg[]; home: number[][]; tail: number[][]; start: number; train?: number }): Rider {
