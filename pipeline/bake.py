@@ -27,6 +27,7 @@ for g_ in ("centre", "paths"):
 def gz(name, b): 
     with open(f"{OUT}/{name}", "wb") as f: f.write(gzip.compress(b, 9, mtime=0))
     log(name, f"{os.path.getsize(f'{OUT}/{name}')/1024:.0f} kB")
+EDGE = box(X0 - E0, Y0 - N0, X1 - E0, Y1 - N0).exterior     # model boundary in local metres
 def polys(w):
     """OSM way or multipolygon relation to valid shapely polygons in local metres."""
     if w["type"] == "way":
@@ -40,7 +41,8 @@ def polys(w):
         for l in o:
             for c in (l.coords[0], l.coords[-1]): k = (round(c[0], 1), round(c[1], 1)); ends[k] = ends.get(k, 0) + 1
         loose = [k for k, n in ends.items() if n % 2]
-        if len(loose) == 2 and math.dist(*loose) < 600: o.append(LineString([min((c for l in o for c in (l.coords[0], l.coords[-1])), key=lambda c: math.dist(c, k)) for k in loose]))
+        # a lake that runs out of the model (Randsfjorden past the north edge) may leave it far apart: close it there too
+        if len(loose) == 2 and (math.dist(*loose) < 600 or max(EDGE.distance(Point(k)) for k in loose) < 400): o.append(LineString([min((c for l in o for c in (l.coords[0], l.coords[-1])), key=lambda c: math.dist(c, k)) for k in loose]))
         g = unary_union(list(polygonize(unary_union(o))))
         if i and not g.is_empty: g = g.difference(unary_union(list(polygonize(unary_union(i)))))
     if not g.is_valid: g = make_valid(g)
