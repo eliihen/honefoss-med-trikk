@@ -11,6 +11,8 @@ export interface RawNetwork {
 }
 export const TRAM_LEN = 32, SECTIONS = 4, SEC = TRAM_LEN / SECTIONS;
 export const ACC = 1.1, BRK = 1.0;
+/** The chosen tram model, as far as the sim cares: its top speed caps every speed limit (m/s), and the part of it that sticks out past the 32 m slot keeps following trams further back; passengers stand on its floor. */
+export const FIT = { vmax: 99, over: 0, floor: .36 };
 
 export interface P3 { x: number; y: number; z: number }
 export interface ZoneRef { id: number; side: 0 | 1; s0: number; s1: number }
@@ -28,7 +30,7 @@ export class Path {
     this.v = v;
   }
   get stops() { return this.raw.stops; }
-  vAt(s: number) { const i = Math.max(0, Math.min(this.n - 2, Math.floor(s / this.step))); return Math.min(this.v[i], this.v[i + 1]); }
+  vAt(s: number) { const i = Math.max(0, Math.min(this.n - 2, Math.floor(s / this.step))); return Math.min(this.v[i], this.v[i + 1], FIT.vmax); }
   at(s: number, o: P3): P3 {
     const f = s / this.step, i = Math.max(0, Math.min(this.n - 2, Math.floor(f))), t = f - i, a = this.xyz, k = i * 3; // extrapolates past the ends
     o.x = a[k] + (a[k + 3] - a[k]) * t; o.y = a[k + 1] + (a[k + 4] - a[k + 1]) * t; o.z = a[k + 2] + (a[k + 5] - a[k + 2]) * t; return o;
