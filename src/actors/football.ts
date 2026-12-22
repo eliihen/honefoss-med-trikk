@@ -1,16 +1,12 @@
-import * as THREE from 'three'; import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import * as THREE from 'three';
+import { Bodies, type Look, type Pose, stand, tone } from './figure';
 import { At, BALL_R, ballAt, KICK, PILE, queue, ROUND, Shot, shot, SQUAD } from '../sim/football';
 /** Football practice at Aka Arena: shooting at both goals, a passing triangle in the centre circle and someone juggling. Local axes: x along the pitch, z across it, y up from the turf. */
-const cl = THREE.MathUtils.clamp, ss = THREE.MathUtils.smoothstep, X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
-/** Joint angles in radians: legs and arms positive forwards, knees and elbows positive bent, arms out to the side with `side`. */
-interface Pose { y: number; lean: number; roll: number; leg: [number, number]; knee: [number, number]; arm: [number, number]; side: [number, number]; elbow: [number, number] }
-interface Look { shirt: string; shorts: string; socks: string; skin: string; hair: string; hands?: string }
+const cl = THREE.MathUtils.clamp, ss = THREE.MathUtils.smoothstep;
 interface Player { x: number; z: number; face: number; stride: number; speed: number; pose: Pose }
 const HOME = { shirt: '#1f9a58', shorts: '#f3f3ee', socks: '#1f9a58' }, AWAY = { shirt: '#f4f4f0', shorts: '#1b2430', socks: '#f4f4f0' }, KEEPER = [{ shirt: '#f08a1d', shorts: '#23262b', socks: '#f08a1d', hands: '#f5f5f5' }, { shirt: '#e8d92c', shorts: '#23262b', socks: '#e8d92c', hands: '#f5f5f5' }], COACH = { shirt: '#20242b', shorts: '#20242b', socks: '#20242b' };
 const SKIN = ['#f0cdb3', '#e6b896', '#a8714d', '#f3d6c2', '#7a4c33', '#ecc3a5'], HAIR = ['#3a2a20', '#d6b57c', '#1d1a19', '#b08a55', '#6b4a2e', '#a4492a'];
 const PER_GOAL = SQUAD + 2, PLAYERS = PER_GOAL * 2 + 4, BALLS = 2 * 2 + 2 * 5 + 2;
-const tone = (g: THREE.BufferGeometry, c = '#ffffff') => { const n = g.index ? g.toNonIndexed() : g, C = new THREE.Color(c), a = new Float32Array(n.getAttribute('position').count * 3); n.deleteAttribute('uv'); for (let i = 0; i < a.length; i += 3) a.set([C.r, C.g, C.b], i); n.setAttribute('color', new THREE.BufferAttribute(a, 3)); return n; };
-const cyl = (r1: number, r2: number, h: number, y: number, z = 1, n = 8) => tone(new THREE.CylinderGeometry(r1, r2, h, n).scale(1, 1, z).translate(0, y, 0));
 /** White ball with black patches at the twelve corners of an icosahedron. */
 function ballGeometry() {
   const g = new THREE.IcosahedronGeometry(BALL_R, 4), p = g.getAttribute('position'), c = new Float32Array(p.count * 3), k = new THREE.IcosahedronGeometry(1, 0).getAttribute('position'), v = new THREE.Vector3(), m = new THREE.Vector3(), u = new THREE.Vector3(); g.deleteAttribute('uv');
@@ -18,31 +14,20 @@ function ballGeometry() {
 }
 export class Football {
   group = new THREE.Group(); flood = { value: 0 }; score = { goals: 0, saves: 0 }; onScore = () => {};
-  private time = 40; private players: Player[] = []; private parts: Record<string, THREE.InstancedMesh> = {}; private balls: THREE.InstancedMesh; private ballPos: THREE.Vector3[] = []; private spin: THREE.Quaternion[] = []; private seen = [-1, -1];
-  private M = new THREE.Matrix4(); private A = new THREE.Matrix4(); private B = new THREE.Matrix4(); private J = new THREE.Matrix4(); private v = new THREE.Vector3(); private q = new THREE.Quaternion();
+  private time = 40; private players: Player[] = []; private bodies: Bodies; private balls: THREE.InstancedMesh; private ballPos: THREE.Vector3[] = []; private spin: THREE.Quaternion[] = []; private seen = [-1, -1];
+  private J = new THREE.Matrix4(); private v = new THREE.Vector3(); private q = new THREE.Quaternion();
   constructor() {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); mat.onBeforeCompile = s => { s.uniforms.uFlood = this.flood; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFlood;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*uFlood;'); };
-    const make = (name: string, geo: THREE.BufferGeometry, n: number) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(m); return (this.parts[name] = m); }, N = PLAYERS;
-    // each part has its joint at the origin
-    make('torso', mergeGeometries([cyl(.2, .16, .34, .38, .62), cyl(.16, .165, .24, .1, .66), tone(new THREE.SphereGeometry(.195, 8, 3, 0, 6.3, 0, 1.57).scale(1, .35, .62).translate(0, .55, 0))]), N);
-    make('hips', cyl(.17, .185, .2, -.02, .7), N);
-    make('head', mergeGeometries([cyl(.05, .055, .12, .62), tone(new THREE.SphereGeometry(.105, 10, 7).scale(.92, 1.18, 1).translate(0, .755, .01)), tone(new THREE.SphereGeometry(.02, 5, 4).translate(0, .745, .115))]), N);
-    make('hair', tone(new THREE.SphereGeometry(.116, 10, 5, 0, 6.3, 0, 1.5).scale(.97, 1.12, 1.07).rotateX(-.55).translate(0, .775, -.012)), N);
-    make('shorts', cyl(.1, .115, .27, -.13), N * 2); make('thigh', cyl(.075, .058, .24, -.31), N * 2);
-    make('shin', mergeGeometries([cyl(.06, .044, .38, -.2), tone(new THREE.BoxGeometry(.09, .08, .25).translate(0, -.44, .045), '#15161a')]), N * 2);
-    make('sleeve', cyl(.058, .056, .24, -.1), N * 2); make('fore', mergeGeometries([cyl(.04, .032, .3, -.13), tone(new THREE.SphereGeometry(.05, 6, 5).translate(0, -.31, 0))]), N * 2);
-    this.balls = make('ball', ballGeometry(), BALLS); for (let i = 0; i < BALLS; i++) { this.balls.setColorAt(i, new THREE.Color('#fff')); this.ballPos.push(new THREE.Vector3()); this.spin.push(new THREE.Quaternion()); }
-    for (let i = 0; i < PLAYERS; i++) { const goal = Math.floor(i / PER_GOAL), k = i % PER_GOAL, kit = goal > 1 ? (k % 2 ? AWAY : HOME) : k === SQUAD ? KEEPER[goal] : k > SQUAD ? COACH : goal ? AWAY : HOME; this.dress(i, { ...kit, skin: SKIN[(i * 5 + 1) % 6], hair: HAIR[(i * 7 + goal) % 6] }); this.players.push({ x: NaN, z: 0, face: 0, stride: i, speed: 0, pose: this.stand() }); }
+    this.bodies = new Bodies(mat, PLAYERS); this.group.add(this.bodies.group); const m = this.balls = new THREE.InstancedMesh(ballGeometry(), mat, BALLS); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(m); for (let i = 0; i < BALLS; i++) { this.balls.setColorAt(i, new THREE.Color('#fff')); this.ballPos.push(new THREE.Vector3()); this.spin.push(new THREE.Quaternion()); }
+    for (let i = 0; i < PLAYERS; i++) { const goal = Math.floor(i / PER_GOAL), k = i % PER_GOAL, kit = goal > 1 ? (k % 2 ? AWAY : HOME) : k === SQUAD ? KEEPER[goal] : k > SQUAD ? COACH : goal ? AWAY : HOME; this.bodies.dress(i, { ...kit, track: kit === COACH, skin: SKIN[(i * 5 + 1) % 6], hair: HAIR[(i * 7 + goal) % 6] }); this.players.push({ x: NaN, z: 0, face: 0, stride: i, speed: 0, pose: stand() }); }
     this.advance(0);
   }
-  private dress(i: number, l: Look) { const set = (p: string, c: string) => { const m = this.parts[p], C = new THREE.Color(c); if (m.count === PLAYERS) m.setColorAt(i, C); else for (const s of [0, 1]) m.setColorAt(i * 2 + s, C); }; set('torso', l.shirt); set('sleeve', l.shirt); set('hips', l.shorts); set('shorts', l.shorts); set('thigh', l.shirt === COACH.shirt ? COACH.shorts : l.skin); set('shin', l.socks); set('head', l.skin); set('hair', l.hair); set('fore', l.hands ?? (l.shirt === COACH.shirt ? COACH.shirt : l.skin)); }
-  private stand(): Pose { return { y: 0, lean: 0, roll: 0, leg: [0, 0], knee: [.06, .06], arm: [.05, .05], side: [.14, .14], elbow: [.25, .25] }; }
   /** Moves player i to a place; the running legs and the direction follow from the movement. look: point to face when standing still. */
   private go(i: number, x: number, z: number, dt: number, look: [number, number], glide = false): Pose {
     const p = this.players[i], first = Number.isNaN(p.x), dx = first ? 0 : x - p.x, dz = first ? 0 : z - p.z, d = Math.hypot(dx, dz); p.x = x; p.z = z;
     if (dt > 0) { p.speed += ((glide ? 0 : Math.min(8, d / dt)) - p.speed) * Math.min(1, dt * 12); if (!glide) p.stride += d * 2.3; } const run = p.speed > .7 && !glide, want = run ? Math.atan2(dx, dz) : Math.atan2(look[0] - x, look[1] - z);
     if (!glide || first) { let turn = want - p.face; turn -= Math.round(turn / (2 * Math.PI)) * 2 * Math.PI; if (dt > 0 || first) p.face += first ? turn : turn * Math.min(1, dt * 9); }
-    const o = p.pose = this.stand(), a = cl(p.speed / 6, 0, 1.1), s = Math.sin(p.stride), c = Math.cos(p.stride); o.leg = [s * .95 * a, -s * .95 * a]; o.knee = [.06 + Math.max(0, c) * 1.5 * a, .06 + Math.max(0, -c) * 1.5 * a]; o.arm = [-s * .9 * a, s * .9 * a]; o.elbow = [.25 + 1.2 * Math.min(1, a * 1.6), .25 + 1.2 * Math.min(1, a * 1.6)]; o.lean = .2 * a; o.y = Math.abs(c) * .06 * a;
+    const o = p.pose = stand(), a = cl(p.speed / 6, 0, 1.1), s = Math.sin(p.stride), c = Math.cos(p.stride); o.leg = [s * .95 * a, -s * .95 * a]; o.knee = [.06 + Math.max(0, c) * 1.5 * a, .06 + Math.max(0, -c) * 1.5 * a]; o.arm = [-s * .9 * a, s * .9 * a]; o.elbow = [.25 + 1.2 * Math.min(1, a * 1.6), .25 + 1.2 * Math.min(1, a * 1.6)]; o.lean = .2 * a; o.y = Math.abs(c) * .06 * a;
     if (!run) o.y += Math.max(0, Math.sin(this.time * 2.1 + i * 1.7)) * .012; return o;
   }
   /** Kicking leg (the right one, index 1) t seconds after the ball is struck. */
@@ -90,12 +75,7 @@ export class Football {
     const i = PER_GOAL * 2 + 3, T = .72, n = Math.floor(this.time / T), t = this.time - n * T, f = t / T, x = 4, z = 25, o = this.go(i, x, z, dt, [x - 5, z - 12]), F = this.players[i].face, H = [.35, .35, .8, 1.95], h0 = H[n % 4], h1 = H[(n + 1) % 4], out = [.42, .42, .34, .16], R = THREE.MathUtils.lerp(out[n % 4], out[(n + 1) % 4], f); this.ball(15, x + Math.sin(F) * R, h0 + (h1 - h0) * f + 4.905 * T * T * f * (1 - f), z + Math.cos(F) * R);
     const hit = (k: number, d: number) => { const w = Math.exp(-((d / .13) ** 2)); if (k === 3) { o.lean += .12 * w; o.y += .05 * w; } else { const l = k === 1 ? 0 : 1; o.leg[l] = k === 2 ? 1.35 * w : .65 * w; o.knee[l] = .06 + (k === 2 ? 1.5 : .25) * w; } }; hit(n % 4, t); if (t > T / 2) hit((n + 1) % 4, t - T); o.side = [.7, .7]; o.elbow = [.5, .5];
   }
-  private advance(dt: number) { this.time += dt; this.drill(0, dt); this.drill(1, dt); this.triangle(dt); this.juggle(dt); this.players.forEach((p, i) => this.place(i, p)); for (const m of Object.values(this.parts)) m.instanceMatrix.needsUpdate = true; }
-  private place(i: number, p: Player) {
-    const o = p.pose, { M, A, B, J, parts } = this; M.makeTranslation(p.x, .92 + o.y, p.z).multiply(J.makeRotationY(p.face)).multiply(J.makeRotationZ(o.roll)).multiply(J.makeRotationX(o.lean)); for (const k of ['torso', 'hips', 'head', 'hair']) parts[k].setMatrixAt(i, M);
-    for (const s of [0, 1]) { const k = i * 2 + s, d = s ? -1 : 1; A.copy(M).multiply(J.makeTranslation(d * .095, -.02, 0)).multiply(J.makeRotationAxis(X, -o.leg[s] - o.lean * .6 * (Math.abs(o.lean) < .6 ? 1 : 0))); parts.shorts.setMatrixAt(k, A); parts.thigh.setMatrixAt(k, A); B.copy(A).multiply(J.makeTranslation(0, -.42, 0)).multiply(J.makeRotationAxis(X, o.knee[s])); parts.shin.setMatrixAt(k, B);
-      A.copy(M).multiply(J.makeTranslation(d * .225, .5, 0)).multiply(J.makeRotationAxis(Z, d * o.side[s])).multiply(J.makeRotationAxis(X, -o.arm[s])); parts.sleeve.setMatrixAt(k, A); B.copy(A).multiply(J.makeTranslation(0, -.25, 0)).multiply(J.makeRotationAxis(X, -o.elbow[s])); parts.fore.setMatrixAt(k, B); }
-  }
+  private advance(dt: number) { this.time += dt; this.drill(0, dt); this.drill(1, dt); this.triangle(dt); this.juggle(dt); this.players.forEach((p, i) => this.bodies.place(i, p.x, 0, p.z, p.face, p.pose)); this.bodies.touch(); this.balls.instanceMatrix.needsUpdate = true; }
   /** near: whether anyone is close enough to see them; open: whether the arena is in use at this hour. */
   update(dt: number, near: boolean, open: boolean) { this.group.visible = near && open; if (this.group.visible && dt > 0) this.advance(dt); }
 }
