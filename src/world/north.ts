@@ -1,4 +1,4 @@
-import * as THREE from 'three'; import type { People } from '../actors/people'; import type { Ground } from './terrain'; import { col, Mesher, RPoint } from './ribbon'; import { dense, flat, plain } from './roads';
+import * as THREE from 'three'; import type { Passer, People } from '../actors/people'; import type { Ground } from './terrain'; import { col, Mesher, RPoint } from './ribbon'; import { dense, flat, plain } from './roads';
 /** What comes with the green line in phase 4 apart from the track: the walking and cycling path at Hensfossen, the drive to the P+R at Hensmoen, and the ski area at Eggemoen Nord. Points are [east, north]. */
 type Q = [number, number];
 /** From the platform at Hensfossen up the slope, 8 % at most, and on to the industrial area at Follummoen. */
@@ -8,7 +8,7 @@ const DRIVE: Q[] = [[-844, 6874], [-851, 6886], [-857, 6903]], FOOT: Q[] = [[-83
 const V = (p: Q[]): RPoint[] => p.map(([x, n]) => ({ x, y: 0, z: -n }));
 interface Route { x: Float32Array; z: Float32Array; L: number; shut: boolean }
 export class North {
-  group = new THREE.Group(); private cells = new Set<string>(); private skiers: { r: Route; s: number; v: number; side: number; ph: number; seed: number }[] = []; private skis: THREE.InstancedMesh; private walkers: { r: Route; s: number; v: number; bike: boolean; ph: number; seed: number }[] = []; private M = new THREE.Matrix4();
+  group = new THREE.Group(); private cells = new Set<string>(); private skiers: { r: Route; s: number; v: number; side: number; ph: number; seed: number; who: Passer }[] = []; private skis: THREE.InstancedMesh; private walkers: { r: Route; s: number; v: number; bike: boolean; ph: number; seed: number; who: Passer }[] = []; private M = new THREE.Matrix4();
   readonly arena = { x: ARENA[0], z: -ARENA[1] };
   constructor(private G: Ground, ski: number[][]) {
     const trails = ski.map(p => { const q: Q[] = []; for (let i = 0; i < p.length; i += 2) q.push([p[i], p[i + 1]]); return dense(V(q), 4); }), path = dense(V(HENSFOSS_PATH), 3);
@@ -17,8 +17,8 @@ export class North {
     // skiers go round the arena and out and back on the trails, walkers and cyclists up and down the path
     const ring: RPoint[] = []; for (let i = 0; i <= 40; i++) { const a = i / 40 * 2 * Math.PI; ring.push({ x: ARENA[0] + Math.cos(a) * 14, y: 0, z: -(ARENA[1] + Math.sin(a) * 28) }); } const R = this.route(ring, true), link = trails[0], end = link[link.length - 1], near = (o: RPoint) => Math.hypot(o.x - end.x, o.z - end.z) < 25, out = [this.route(link, false)];
     for (const t of trails.slice(1)) out.push(this.route(near(t[t.length - 1]) ? [...link, ...[...t].reverse()] : near(t[0]) ? [...link, ...t] : t, false));
-    for (let k = 0; k < 9; k++) this.skiers.push({ r: R, s: k * R.L / 9 + (k * 37) % 11, v: 3.2 + (k * 13 % 7) * .25, side: 0, ph: k, seed: k * .137 % 1 }); for (let k = 0; k < 40; k++) { const r = out[k % out.length]; this.skiers.push({ r, s: (k * .381 % 1) * r.L * 2, v: 3.4 + (k * 7 % 9) * .25, side: 1.7, ph: k, seed: k * .173 % 1 }); }
-    const pr = this.route(path, false); for (let k = 0; k < 9; k++) this.walkers.push({ r: pr, s: (k * .618 % 1) * pr.L * 2, v: k % 3 ? 1.35 : 1.15, bike: !(k % 3), ph: k, seed: k });
+    for (let k = 0; k < 9; k++) this.skiers.push({ r: R, s: k * R.L / 9 + (k * 37) % 11, v: 3.2 + (k * 13 % 7) * .25, side: 0, ph: k, seed: k * .137 % 1, who: { seed: k * .137 % 1, does: 'skis' } }); for (let k = 0; k < 40; k++) { const r = out[k % out.length]; this.skiers.push({ r, s: (k * .381 % 1) * r.L * 2, v: 3.4 + (k * 7 % 9) * .25, side: 1.7, ph: k, seed: k * .173 % 1, who: { seed: (.05 + k * .173) % 1, does: 'skis' } }); }
+    const pr = this.route(path, false); for (let k = 0; k < 9; k++) this.walkers.push({ r: pr, s: (k * .618 % 1) * pr.L * 2, v: k % 3 ? 1.35 : 1.15, bike: !(k % 3), ph: k, seed: .1 + k * .071, who: { seed: .1 + k * .071, does: k % 3 ? 'walks' : 'cycles' } });
     const S = new Mesher(), red = col('#c62f36'), dark = col('#2c3036'); for (const s of [-1, 1]) { S.box(s * .11, 0, .05, .055, .02, 1.95, 0, red); S.tube({ x: s * .3, y: .02, z: -.35 }, { x: s * .27, y: 1.25, z: .12 }, .012, dark); } this.skis = new THREE.InstancedMesh(S.geometry(), plain, this.skiers.length); this.skis.frustumCulled = false; this.skis.count = 0; this.group.add(this.skis);
   }
   private mark(x: number, z: number, r: number) { for (let a = -r; a <= r; a += 2) for (let b = -r; b <= r; b += 2) this.cells.add(`${Math.round((x + a) / 2)},${Math.round((z + b) / 2)}`); }
@@ -66,8 +66,8 @@ export class North {
   /** Move and draw the skiers and the people on the path near the camera. */
   draw(people: People, cam: THREE.Vector3, dt: number, range: number) {
     let n = 0; if (this.group.visible) {
-      for (const k of this.skiers) { k.s += k.v * dt; k.ph += dt * 4.2; const o = this.at(k.r, k.s), x = o.x - o.dz * k.side, z = o.z + o.dx * k.side; if (Math.hypot(x - cam.x, z - cam.z) > range) continue; const y = this.h(x, z) + .14; people.put(x, y, z, o.dx, o.dz, k.ph, .8, 0, k.seed, 0, -1); this.M.set(o.dz, 0, o.dx, x, 0, 1, 0, y, -o.dx, 0, o.dz, z, 0, 0, 0, 1); this.skis.setMatrixAt(n++, this.M); }
-      for (const k of this.walkers) { k.s += k.v * dt; k.ph += dt * 5.6; const o = this.at(k.r, k.s), x = o.x - o.dz, z = o.z + o.dx; if (Math.hypot(x - cam.x, z - cam.z) < range) people.put(x, this.pathAt(o.x, o.z), z, o.dx, o.dz, k.ph, 1, 0, .1 + k.seed * .071, k.bike ? 3 : 0, -1); } }
+      for (const k of this.skiers) { k.s += k.v * dt; k.ph += dt * 4.2; const o = this.at(k.r, k.s), x = o.x - o.dz * k.side, z = o.z + o.dx * k.side; if (Math.hypot(x - cam.x, z - cam.z) > range) continue; const y = this.h(x, z) + .14; people.put(x, y, z, o.dx, o.dz, k.ph, .8, 0, k.seed, 0, -1, k.who); this.M.set(o.dz, 0, o.dx, x, 0, 1, 0, y, -o.dx, 0, o.dz, z, 0, 0, 0, 1); this.skis.setMatrixAt(n++, this.M); }
+      for (const k of this.walkers) { k.s += k.v * dt; k.ph += dt * 5.6; const o = this.at(k.r, k.s), x = o.x - o.dz, z = o.z + o.dx; if (Math.hypot(x - cam.x, z - cam.z) < range) people.put(x, this.pathAt(o.x, o.z), z, o.dx, o.dz, k.ph, 1, 0, k.seed, k.bike ? 3 : 0, -1, k.who); } }
     this.skis.count = n; this.skis.instanceMatrix.needsUpdate = true;
   }
   private pathAt(x: number, z: number) { let b = 0, best = 1e9; const q = this.pathQ; for (let i = 0; i + 1 < q.length; i++) { const p = q[i], n = q[i + 1], u = n.x - p.x, w = n.z - p.z, f = Math.max(0, Math.min(1, ((x - p.x) * u + (z - p.z) * w) / (u * u + w * w))), d = Math.hypot(p.x + u * f - x, p.z + w * f - z); if (d < best) { best = d; b = p.y + (n.y - p.y) * f; } } return b; }

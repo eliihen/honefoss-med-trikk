@@ -21,12 +21,15 @@ function stop() {
   for (const c of document.cookie.split(';')) { const n = c.split('=')[0].trim(); if (n === '_ga' || n.startsWith('_ga_')) for (const d of domains) document.cookie = `${n}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/${d}`; }
 }
 
+/** True once the visitor has said yes. YouTube players load only then; a 'consent' event on window tells of a new choice. */
+export const allowed = () => localStorage.getItem(KEY) === '1';
+
 /** Shows the banner at the bottom of the page. */
 export function askConsent() {
   document.querySelector('.ck')?.remove();
   const el = document.createElement('div'); el.className = 'ck p'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', t('cookies'));
   el.innerHTML = `<p>${t('cookietext')}</p><div><button class="no">${t('cookieno')}</button><button class="yes">${t('cookieyes')}</button></div>`;
-  const choose = (yes: boolean) => { localStorage.setItem(KEY, yes ? '1' : '0'); if (yes) load(); else stop(); el.remove(); };
+  const choose = (yes: boolean) => { localStorage.setItem(KEY, yes ? '1' : '0'); if (yes) load(); else stop(); el.remove(); dispatchEvent(new Event('consent')); };
   el.querySelector<HTMLElement>('.yes')!.onclick = () => choose(true); el.querySelector<HTMLElement>('.no')!.onclick = () => choose(false);
   document.body.append(el);
 }
