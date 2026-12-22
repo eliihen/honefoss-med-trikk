@@ -9,7 +9,7 @@ function camera(aspect: number) {
 }
 
 // A must: whoever opens the site sees a tram in the first picture, on a wide screen and on a phone held upright
-for (const phase of [1, 2, 3]) for (const match of [false, true]) test(`phase ${phase}${match ? ' on match day' : ''}: a tram is in the opening shot`, () => {
+for (const phase of [1, 2, 3, 4]) for (const match of [false, true]) test(`phase ${phase}${match ? ' on match day' : ''}: a tram is in the opening shot`, () => {
   const s = new Sim(net()); s.matchDay = match; s.reset(OPENING.hour * 3600, phase); const sb = openingS(s.net);
   const it = toCrossing(s, sb); let r = it.next(); while (!r.done) r = it.next(); expect(r.value, 'a blue tram reaches the bridge within half an hour').toBe(true);
   for (let k = 0; k < 2; k++, s.step(1), s.step(1), s.step(1)) for (const aspect of [16 / 9, 4 / 3, 375 / 812]) {   // the first frame, and three seconds on

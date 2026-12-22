@@ -1,6 +1,8 @@
 // Static network: paths (one per running direction), platforms, conflict zones. Baked by pipeline/routes.py.
 export interface RawStop { stop: string; pf: string; s: number; side: number }
-export interface RawPath { line: 'blue' | 'red'; xyz: number[]; vmax: number[]; stops: RawStop[] }
+/** The three tram lines: blue (phase 1), red (phase 2 and 3) and green, Eggemoen - station - Almemoen (phase 4). */
+export type LineColour = 'blue' | 'red' | 'green';
+export interface RawPath { line: LineColour; xyz: number[]; vmax: number[]; stops: RawStop[] }
 export interface RawNetwork {
   step: number;
   stops: Record<string, { name: string; x: number; y: number; z: number }>;
@@ -15,7 +17,8 @@ export const ACC = 1.1, BRK = 1.0;
 export const FIT = { vmax: 99, over: 0, floor: .36 };
 
 export interface P3 { x: number; y: number; z: number }
-export interface ZoneRef { id: number; side: 0 | 1; s0: number; s1: number }
+/** q: the other path through the zone. */
+export interface ZoneRef { id: number; side: 0 | 1; s0: number; s1: number; q: string }
 export interface SharedRef { s0: number; s1: number; q: Path; t0: number }
 
 export class Path {
@@ -51,7 +54,7 @@ export class Network {
     for (const [id, p] of Object.entries(raw.paths)) this.paths[id] = new Path(id, p, raw.step);
     raw.zones.forEach((z, id) => {
       if (z.a === z.b && z.b0 < z.a0) return;         // a path that meets itself is listed from both ends
-      this.paths[z.a].zones.push({ id, side: 0, s0: z.a0, s1: z.a1 }); this.paths[z.b].zones.push({ id, side: 1, s0: z.b0, s1: z.b1 });
+      this.paths[z.a].zones.push({ id, side: 0, s0: z.a0, s1: z.a1, q: z.b }); this.paths[z.b].zones.push({ id, side: 1, s0: z.b0, s1: z.b1, q: z.a });
     });
     this.nZones = raw.zones.length;
     for (const p of Object.values(this.paths)) p.zones.sort((a, b) => a.s0 - b.s0);

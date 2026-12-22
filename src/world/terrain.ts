@@ -65,6 +65,14 @@ export class Terrain {
     mt.onBeforeCompile = s => {
       s.uniforms.uNoise = noise; s.uniforms.uNight = this.night; s.uniforms.uCut = { value: this.g.patch && !hero ? this.g.patch.box() : new THREE.Vector4(1e9, 1e9, 1e9, 1e9) }; s.uniforms.uHaze = this.haze; s.uniforms.uBox = { value: new THREE.Vector4(this.g.m.x0, -(this.g.m.y0 + this.g.m.nt * this.g.m.tile), this.g.m.x0 + this.g.m.nt * this.g.m.tile, -this.g.m.y0) }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform sampler2D uNoise; uniform vec3 uHaze; uniform vec4 uBox,uCut; uniform float uNight;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif(vW.x>uCut.x&&vW.x<uCut.z&&vW.z>uCut.y&&vW.z<uCut.w) discard;').replace('#include <emissivemap_fragment>', hero ? 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.74,.45)*uNight*.34*smoothstep(.05,.02,abs(diffuseColor.r-diffuseColor.b));' : '#include <emissivemap_fragment>').replace('#include <tonemapping_fragment>', `{ vec2 e=min(vW.xz-uBox.xy,uBox.zw-vW.xz); gl_FragColor.rgb=mix(uHaze,gl_FragColor.rgb,smoothstep(20.,1500.,min(e.x,e.y))); }\n#include <tonemapping_fragment>`).replace('#include <map_fragment>', `#include <map_fragment>
+        // Eggemoen ENEG, runway 04/22. Published dimensions: 1765 x 45 m.
+        // World-space mask keeps the asphalt consistent across all terrain LODs and textures.
+        { vec2 runwayAxis=normalize(vec2(1127.65,-1359.34));
+          vec2 runwayOffset=vW.xz-vec2(3290.39,-5218.50);
+          vec2 runwayLocal=vec2(dot(runwayOffset,runwayAxis),dot(runwayOffset,vec2(-runwayAxis.y,runwayAxis.x)));
+          float edge=max(abs(runwayLocal.x)-882.5,abs(runwayLocal.y)-22.5);
+          float feather=max(fwidth(edge),.15);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.17,.18),1.-smoothstep(-feather,feather,edge)); }
         { float d=length(cameraPosition-vW), g=diffuseColor.g-max(diffuseColor.r,diffuseColor.b)*.93; float k=smoothstep(-.02,.06,g);
           float n1=texture2D(uNoise,vW.xz/2.3).r-.5, n2=texture2D(uNoise,vW.xz/19.).r-.5, n3=texture2D(uNoise,vW.xz/170.).r-.5;
           diffuseColor.rgb*=1.+(n1*(.25+.75*k)*smoothstep(160.,20.,d)*.9+n2*(${hero ? '.05' : '.12'}+.5*k)*smoothstep(1500.,150.,d)+n3*.22*k); ${hero ? '' : 'diffuseColor.rgb*=mix(vec3(1.),vec3(.37,.44,.33),k);'} }`);

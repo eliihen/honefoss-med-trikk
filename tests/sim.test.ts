@@ -15,6 +15,6 @@ test('match evening fills the trams from Schjongslunden', () => {
   expect(run(true)).toBeGreaterThan(run(false) * 3);
 });
 test('trams that change direction stay on the same rails', { timeout: 30000 }, () => {
-  const s = new Sim(net()); for (const p of [1, 2, 3]) { s.reset(15 * 3600, p); const prev = new Map<number, [number, number, number]>();
+  const s = new Sim(net()); for (const p of [1, 2, 3, 4]) { s.reset(15 * 3600, p); const prev = new Map<number, [number, number, number]>();
     for (let i = 0; i < 7200; i++) { s.step(.5); for (const t of s.trams) { const q = t.path.at(t.s - 16, { x: 0, y: 0, z: 0 }), o = prev.get(t.id); if (o && o[2] !== t.flips) expect(Math.hypot(q.x - o[0], q.z - o[1]), `${t.svc.id} ${t.path.id}`).toBeLessThan(.6); prev.set(t.id, [q.x, q.z, t.flips]); } } }
 });

@@ -3,14 +3,16 @@ const N = net();
 const order: Record<string, string> = {
   BN: 'hverv syk univ raad sent ntorg honen gummi alme', RU: 'hverv syk univ eikli bent raad schj sent stas',
   RL: 'hverv syk univ eikli bent raad schj sent stas nedre oppen hil stas sent schj raad bent eikli univ syk hverv', JO: 'stas honen hvals hade jevn', GO: 'stas honen hvals haug',
+  EN: 'eggem eind hensm hen hfoss hofs follum stas ntorg honen gummi alme',
 };
-test('20 stops with the right names', () => {
+test('27 stops with the right names', () => {
   expect(Object.values(raw.stops).map(s => s.name).sort()).toEqual(['Almemoen', 'Benterud', 'Eikli', 'Gummikrysset P+R', 'Hadeland Glassverk', 'Haugsbygd Ungdomsskole', 'Heradsbygda Omsorgssenter / HIL Stadion', 'Hvalsmoen',
-    'Hvervenmoen P+R', 'Hønefoss Sentrum', 'Hønefoss Stasjon', 'Hønengata', 'Jevnaker Sentrum', 'Nedre Heradsbygda', 'Nordre Torg', 'Oppenåsen', 'Rådhuset', 'Schjongslunden', 'Sykehuset', 'Universitetet'].sort());
+    'Hvervenmoen P+R', 'Hønefoss Sentrum', 'Hønefoss Stasjon', 'Hønengata', 'Jevnaker Sentrum', 'Nedre Heradsbygda', 'Nordre Torg', 'Oppenåsen', 'Rådhuset', 'Schjongslunden', 'Sykehuset', 'Universitetet',
+    'Follum', 'Hofsfoss', 'Hensfossen', 'Hen', 'Hensmoen P+R', 'Eggemoen Nord', 'Eggemoen teknologipark'].sort());
 });
 test('lines call in the order of the diagram, both ways', () => {
   for (const [p, o] of Object.entries(order)) expect(raw.paths[p].stops.map(s => s.stop).join(' ')).toBe(o);
-  for (const [a, b] of [['BN', 'BS'], ['RU', 'RD'], ['RU', 'RT'], ['JO', 'JI'], ['GO', 'GI']]) expect(raw.paths[b].stops.map(s => s.stop)).toEqual(raw.paths[a].stops.map(s => s.stop).reverse());
+  for (const [a, b] of [['BN', 'BS'], ['RU', 'RD'], ['RU', 'RT'], ['JO', 'JI'], ['GO', 'GI'], ['EN', 'ES']]) expect(raw.paths[b].stops.map(s => s.stop)).toEqual(raw.paths[a].stops.map(s => s.stop).reverse());
 });
 test('track is continuous, no steeper than 7.5 % and never tighter than 18 m', () => {
   for (const p of Object.values(N.paths)) for (let i = 1; i < p.n - 1; i++) {

@@ -1,6 +1,6 @@
 # Trikk i Hønefoss
 
-Hønefoss i 3D, i målestokk 1:1, med byen i dag og med det foreslåtte trikkenettet i tre faser.
+Hønefoss i 3D, i målestokk 1:1, med byen i dag og med det foreslåtte trikkenettet i fire faser.
 
 ## Kjøre
 

@@ -13,7 +13,10 @@ S = {  # id: (name, lat, lon) anchors from the brief
  "ntorg": ("Nordre Torg", 60.1705, 10.2585), "honen": ("Hønengata", 60.1764, 10.2675), "gummi": ("Gummikrysset P+R", 60.1822, 10.2721),
  "alme": ("Almemoen", 60.1884, 10.2731), "nedre": ("Nedre Heradsbygda", 60.178, 10.204), "oppen": ("Oppenåsen", 60.1851, 10.1987),
  "hil": ("Heradsbygda Omsorgssenter / HIL Stadion", 60.1765, 10.2123), "hvals": ("Hvalsmoen", 60.1886, 10.3063),
- "haug": ("Haugsbygd Ungdomsskole", 60.1756, 10.3231), "hade": ("Hadeland Glassverk", 60.2381, 10.3970), "jevn": ("Jevnaker Sentrum", 60.2399, 10.3857)}
+ "haug": ("Haugsbygd Ungdomsskole", 60.1756, 10.3231), "hade": ("Hadeland Glassverk", 60.2381, 10.3970), "jevn": ("Jevnaker Sentrum", 60.2399, 10.3857),
+ # phase 4: the green line, Eggemoen - station - Almemoen, on the railway north past Follum and Hen
+ "follum": ("Follum", 60.1825, 10.2368), "hofs": ("Hofsfoss", 60.1895, 10.2339), "hfoss": ("Hensfossen", 60.2097, 10.2375), "hen": ("Hen", 60.2186, 10.2256),
+ "hensm": ("Hensmoen P+R", 60.2313, 10.2445), "eind": ("Eggemoen Nord", 60.2237, 10.2978), "eggem": ("Eggemoen teknologipark", 60.2093, 10.3176)}
 L = lambda la, lo: tuple(a - b for a, b in zip(en(la, lo), (E0, N0)))
 ST, RA = streets(), rails(); H = Height("dtm")
 
@@ -84,8 +87,17 @@ G = lambda x, y: (1600 + x * 1.8571, 2800 - y * 1.8571)
 # Haugsbygd: off the railway at the Viulveien crossing, then on the roads the buses use: Viulveien east and north (about 4 %), and the Hvalsveien switchback up the hill
 HAUG = [("new", [(2539, 2168), (2556, 2186)]), ("street", [(2560, 2184), (2617, 2121), (2741, 2097), (2828, 2209), (2877, 2347), (2991, 2458), (3028, 2402), (3032, 2314), (2941, 2234), (2884, 2160), (2852, 2080), (2905, 2014), G(1065, 1005)])]
 rev = lambda segs: [(k, list(reversed(w))) for k, w in reversed(segs)]
+# Green line, built from Eggemoen towards Almemoen: down the Eggemoen road from the business park to Marigård, onto the railway there and west past Hensmoen,
+# round the curve at Hen, south along Ådalselva past Hensfossen and Follum into the station, then on the red tracks to Hønefoss bru and the blue tracks to Almemoen
+EGG = [("street", [(3262, 4660), (3240, 4633), (3107, 4470), (3070, 4405), (2937, 4471), (2654, 4229), (2444, 4398), (2327, 4543), (2255, 4604), (2173, 4771), (1965, 5432), (1983, 5686), (2105, 6105), (2111, 6274)]),
+       ("new", [(2111.0, 6289.0), (2106.9, 6320.1), (2094.9, 6349.0), (2075.9, 6373.9), (2051.0, 6392.9), (2040.4, 6398.4)]),          # a 120 m curve off the road and onto the railway just west of the level crossing at Marigård
+       ("rail", [(1810, 6502), (-1895, 6708), (-1192, 1342), (-681, 66)]),
+       ("new", [(-640, 64), (-560, 65), (-487, 71), (-420, 70), (-372, 68), (-330, 58), (-296, 34)]), ("street", [(-296, 34), (-228, -49), (-115, -58), (-49, -45)])]
+EGG_N = EGG + [("street", [(-49, -45), (29, 166), (104, 190), (140, 240), (166, 298), (768, 1537), (808, 2162), (876, 2318), (770, 2384)])]
+EGG_S = EGG + [("street", [(-49, -45), (29, 166), (166, 298), (768, 1537), (808, 2162), (876, 2318), (770, 2384)])]
 STOP_AT = {"syk": (-321, -2200), "univ": (28, -1735), "eikli": (-278, -1632), "bent": (-450, -1171), "raad": (-28, -1036), "schj": (146, -929), "sent": (2, -366), "stas": (-605, 65),
-           "ntorg": (100, 268), "ntorgN": (145, 252), "honen": (486, 843), "honenR": (432, 896), "gummi": (743, 1464), "nedre": (-3146, 1120), "oppen": P["oppen"], "hil": W(812, 765), "hvals": (2502, 2048), "hade": J(900, 622)}
+           "ntorg": (100, 268), "ntorgN": (145, 252), "honen": (486, 843), "honenR": (432, 896), "gummi": (743, 1464), "nedre": (-3146, 1120), "oppen": P["oppen"], "hil": W(812, 765), "hvals": (2502, 2048), "hade": J(900, 622),
+           "eggem": (3262, 4660), "eind": (2108, 6200), "hensm": (-859, 6995), "hen": (-1812, 5570), "hfoss": (-1199, 4578), "hofs": (-1318, 2325), "follum": (-1185, 1535)}
 
 def report(name, Q, z, F):
     g = np.abs(np.diff(z)) / STEP; t = np.unwrap(np.arctan2(*np.diff(Q, axis=0).T[::-1])); k = np.abs(gaussian_filter1d(np.gradient(t), 2)) / STEP
@@ -119,7 +131,8 @@ def track(l, s0, s1, offs, back=False):
 
 def main():
     blue = Line("blue", A + BLUE_MID); blueN = Line("blue north", A + BLUE_N); red = Line("red + Heradsbygda", RED_A + SCHJ + CLIMB + WEST + LOOP + rev(CLIMB) + rev(SCHJ) + rev(RED_A))
-    jev = Line("Jevnaker", ROA + JEV); hau = Line("Haugsbygd", ROA + HAUG, .065)     # street running up Hvalsveien: 6.5 % on the centreline, under 7.5 % on the inside of curves, as on the steepest tram streets in Oslo and Trondheim
+    jev = Line("Jevnaker", ROA + JEV); hau = Line("Haugsbygd", ROA + HAUG, .065)
+    eggN = Line("Eggemoen north", EGG_N); eggS = Line("Eggemoen south", EGG_S)     # street running up Hvalsveien: 6.5 % on the centreline, under 7.5 % on the inside of curves, as on the steepest tram streets in Oslo and Trondheim
     half = red.s((-605, 65), 0, 9000); half2 = red.s((-605, 65), half + 3000)      # out and back passage of the station
     up_end, dn_beg = red.s((-681, 66), half - 200, half + 200), red.s((-681, 66), half2 - 200, half2 + 200)
     END = red.Q.shape[0] * STEP - STEP
@@ -148,11 +161,18 @@ def main():
     for o, i, l in (("JO", "JI", jev), ("GO", "GI", hau)):
         e = len(l.Q) * STEP - STEP; lo = (l.s(STOP_AT["honenR"]), l.s(STOP_AT["hvals"])); lo = (lo[0], (lo[0] + lo[1]) / 2, lo[1], lo[1] + 70)     # a passing loop halfway along the 2.5 km of single track, and double track on from Hvalsmoen to the Haugsbygd junction
         T[o] = track(l, 0, e, plan(l, 0, e, 128, loops=lo)); T[i] = track(l, 0, e, plan(l, e, 0, 78, 128, loops=lo), back=True)
+    # green line: double track on the streets, single track on the railway with a passing loop at every stop there; the tram turns on its own platform
+    # at each end, at Almemoen on the far side from the blue line's
+    eN, eS = len(eggN.Q) * STEP - STEP, len(eggS.Q) * STEP - STEP
+    LOOPS = [(690, 7200), (-836, 7006), (-1790, 5549), STOP_AT["hfoss"], STOP_AT["hofs"], STOP_AT["follum"]]     # (690, 7200): halfway along the 3 km from Marigård to Hensmoen; the loop at Hen starts clear of the old goods shed
+    lpN = [eggN.s(q) for q in LOOPS]; lpS = [eggS.s(q) for q in LOOPS]
+    T["EN"] = track(eggN, 0, eN, apart(eggN, eggS, plan(eggN, 0, eN, 0, 78, loops=lpN))); T["ES"] = track(eggS, 0, eS, apart(eggS, eggN, plan(eggS, eS, 0, 0, 78, loops=lpS)), back=True)
     # ---------------------------------------------------------------- stops
     seq = {"BN": "hverv syk univ raad sent ntorg honen gummi alme", "RU": "hverv syk univ eikli bent raad schj sent stas", "RL": "hverv syk univ eikli bent raad schj sent stas nedre oppen hil stas sent schj raad bent eikli univ syk hverv",
-           "JO": "stas honen hvals hade jevn", "GO": "stas honen hvals haug"}
-    seq["BS"], seq["RD"], seq["JI"], seq["GI"] = (" ".join(reversed(seq[k].split())) for k in ("BN", "RU", "JO", "GO")); seq["RT"] = seq["RD"]
-    line = {k: "blue" if k[0] == "B" else "red" for k in T}; paths, pfs = {}, {}
+           "JO": "stas honen hvals hade jevn", "GO": "stas honen hvals haug",
+           "EN": "eggem eind hensm hen hfoss hofs follum stas ntorg honen gummi alme"}
+    seq["BS"], seq["RD"], seq["JI"], seq["GI"], seq["ES"] = (" ".join(reversed(seq[k].split())) for k in ("BN", "RU", "JO", "GO", "EN")); seq["RT"] = seq["RD"]
+    line = {k: "blue" if k[0] == "B" else "green" if k[0] == "E" else "red" for k in T}; paths, pfs = {}, {}
     # shared street platforms are per track, so the same place gets the same id whichever line stops there
     for k, (X, F) in T.items():
         n = len(X); stops = []; names = seq[k].split(); cur = 0; tr = cKDTree(X[:, :2])
@@ -160,10 +180,10 @@ def main():
             if a == 0 and st != "stas": i = int(26 / STEP)
             elif a == len(names) - 1 and st != "stas": i = n - 1 - int(26 / STEP)
             else:
-                key = "honenR" if st == "honen" and k[0] in "JG" else "ntorgN" if st == "ntorg" and k == "BN" else st
+                key = "honenR" if st == "honen" and k[0] in "JG" else "ntorgN" if st == "ntorg" and k in ("BN", "EN") else st
                 p = np.array(STOP_AT[key]); dd = np.hypot(*(X[:, :2] - p).T); dd[:cur] = 1e9
                 loc_ = np.where((dd[1:-1] <= dd[:-2]) & (dd[1:-1] <= dd[2:]) & (dd[1:-1] < 20))[0] + 1; i = int(loc_[0]) if len(loc_) else int(np.argmin(dd))
-            cur = i + 20; term = (a == 0 and k in ("RT", "BS", "RL", "RU", "JO", "JI", "GO", "GI")) or (a == len(names) - 1 and k in ("BS", "JI", "GI"))
+            cur = i + 20; term = (a == 0 and k in ("RT", "BS", "RL", "RU", "JO", "JI", "GO", "GI")) or (a == len(names) - 1 and k in ("BS", "JI", "GI", "EN", "ES"))
             side = -1 if term else 1; t = X[min(i + 1, n - 1), :2] - X[i - 1, :2]; t /= np.hypot(*t); c = X[i, :2] + np.array([t[1], -t[0]]) * side * 3
             pid = next((q for q, v in pfs.items() if v["stop"] == st and np.hypot(*(np.array(v["c"]) - c)) < 4.5), None)
             if pid is None: pid = f"{st}{sum(v['stop'] == st for v in pfs.values()) + 1}"; pfs[pid] = {"stop": st, "c": c.tolist(), "path": k, "s": i * STEP}
@@ -217,7 +237,7 @@ def main():
         from overlay import base; from PIL import ImageDraw
         for out, (cx, cy, w) in {"a": (-150, -1300, 3000), "b": (100, 200, 3000), "w": (-2700, 1000, 2400), "h": (2900, 1500, 2600), "j": (7300, 7900, 1600), "s": (-500, 0, 800), "r": (0, -1000, 800), "m": (750, 2100, 700), "hw": (100, -2500, 900), "hn": (450, 850, 600), "jj": (7250, 8050, 900)}.items():
             im, f = base(cx, cy, w); d = ImageDraw.Draw(im)
-            for k, v in paths.items(): d.line([f(*p[:2]) for p in v["X"]], fill="blue" if k[0] == "B" else {"R": "red", "J": "purple", "G": "green"}[k[0]], width=2)
+            for k, v in paths.items(): d.line([f(*p[:2]) for p in v["X"]], fill="blue" if k[0] == "B" else {"R": "red", "J": "purple", "G": "green", "E": "darkgreen"}[k[0]], width=2)
             for q, v in pfs.items(): x, y = f(*v["c"]); d.ellipse((x-5, y-5, x+5, y+5), fill="yellow", outline="black"); d.text((x+7, y-5), q, fill="black")
             im.save(f"/tmp/ov_{out}.png")
 main()

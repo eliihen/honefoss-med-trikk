@@ -1,5 +1,5 @@
 import type { RawNetwork } from './sim/network';
-export interface Meta { tile: number; nt: number; x0: number; y0: number; fine: number[]; origin: [number, number]; traffic: { p: number[]; tram: number[] }[]; track: Record<string, { rail: [number, number][]; bridge: [number, number][]; tunnel: [number, number][] }> }
+export interface Meta { tile: number; nt: number; x0: number; y0: number; fine: number[]; origin: [number, number]; traffic: { p: number[]; tram: number[] }[]; ski: number[][]; track: Record<string, { rail: [number, number][]; bridge: [number, number][]; tunnel: [number, number][] }> }
 export interface Bridge { k: 'road' | 'rail' | 'path'; w: number; name: string; p: number[] }
 export interface Lines { roads: [number, number, number[]][]; rails: [number, number[]][]; bridges: Bridge[] }
 export type RawBuilding = [id: number, cls: number, roof: number, ground: number, low: number, eave: number, ridge: number, ang: number, cx: number, cy: number, rings: number[][], name: string];

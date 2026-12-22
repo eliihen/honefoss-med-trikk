@@ -1,4 +1,4 @@
-import { ACC, BRK, FIT, Network, P3, Path, Platform, SEC, TRAM_LEN, ZoneRef } from './network';
+import { ACC, BRK, FIT, LineColour, Network, P3, Path, Platform, SEC, TRAM_LEN, ZoneRef } from './network';
 import { CAR, PLAT_Y, Rail, SEAT_L, SEAT_U, Train, TRAIN_DOORS } from './rail';
 import { buildServices, Call, defaultPlan, firstFrom, isRush, Plan, ServiceDef } from './timetable';
 
@@ -41,7 +41,7 @@ export interface Rider {
   mine?: boolean; start?: number; tail?: number[][];
 }
 export interface Tram {
-  id: number; svc: ServiceDef; k: number; line: 'blue' | 'red'; call: number; path: Path; s: number; v: number; acc: number;
+  id: number; svc: ServiceDef; k: number; line: LineColour; call: number; path: Path; s: number; v: number; acc: number;
   state: 'run' | 'dwell' | 'idle'; doors: number; side: number; doorT: number; stopT: number; sched: number[]; riders: Rider[]; free: Set<number>;
   held: Set<number>; queue: Rider[][]; gate: number[]; flips: number; idleAt: string; next: { svc: ServiceDef; k: number } | null; blocked: string; fade: number;
 }
@@ -55,8 +55,8 @@ export function local(p: Path, s: number, u: number, l: number, o: { x: number; 
 }
 
 // demand: how many journeys start (home) and end (work, school, shops, sport) at each stop
-const HOME: Record<string, number> = { hverv: 3, syk: .7, univ: 1, eikli: 1, bent: 1, raad: 1.2, schj: .5, sent: 1.6, stas: 1.6, ntorg: 1.2, honen: 1.5, gummi: 2.6, alme: 2.6, nedre: 1.6, oppen: 1.8, hil: 1, hvals: .8, haug: 2, hade: .5, jevn: 2.6 };
-const WORK: Record<string, number> = { hverv: 1.6, syk: 3, univ: 3, eikli: 1.3, bent: 1, raad: 1.4, schj: .7, sent: 5, stas: 1.6, ntorg: 1.6, honen: 1, gummi: .5, alme: .2, nedre: .4, oppen: .3, hil: .6, hvals: .5, haug: .7, hade: 1, jevn: 1 };
+const HOME: Record<string, number> = { hverv: 3, syk: .7, univ: 1, eikli: 1, bent: 1, raad: 1.2, schj: .5, sent: 1.6, stas: 1.6, ntorg: 1.2, honen: 1.5, gummi: 2.6, alme: 2.6, nedre: 1.6, oppen: 1.8, hil: 1, hvals: .8, haug: 2, hade: .5, jevn: 2.6, follum: .9, hofs: .8, hfoss: .6, hen: 1, hensm: .9, eind: .1, eggem: .1 };
+const WORK: Record<string, number> = { hverv: 1.6, syk: 3, univ: 3, eikli: 1.3, bent: 1, raad: 1.4, schj: .7, sent: 5, stas: 1.6, ntorg: 1.6, honen: 1, gummi: .5, alme: .2, nedre: .4, oppen: .3, hil: .6, hvals: .5, haug: .7, hade: 1, jevn: 1, follum: 1.4, hofs: .2, hfoss: 1.2, hen: .3, hensm: 1.4, eind: .9, eggem: 2 };
 const bell = (h: number, c: number, w: number) => Math.exp(-(((h - c) / w) ** 2));
 /** Share of the peak number of commuters towards Oslo, and back, through the day (assumed). */
 const OUT = (h: number) => .10 + bell(h, 6.9, 1.2) + .16 * bell(h, 11.5, 3) + .26 * bell(h, 16, 2), BACK = (h: number) => .10 + .22 * bell(h, 8, 1.3) + .2 * bell(h, 13, 2.5) + bell(h, 17, 1.5) + .16 * bell(h, 21.5, 1.6);
@@ -126,8 +126,20 @@ export class Sim {
     t.sched = svc.dep.map(d => svc.t[k] + d); this.grabUnder(t);
   }
   /** Driver changes ends: same place, opposite running direction. */
+  /** A tram that will change direction at a platform claims the track it leaves on against trams that follow it in on its own track (green behind a red tram turning
+   *  at the station), from when it sets off towards that platform: they wait outside instead of standing nose to nose with it once it has turned. All or nothing,
+   *  and only once nobody is left in front of it: a tram further ahead has to get through first. */
+  private reserveTurn(t: Tram, c: Call) {
+    const s = c.s + 16, zs = c.path.zones.filter(z => z.s1 > s - TRAM_LEN && z.s0 < s + 200 && t.path.shared.some(h => h.q.id === z.q));
+    // not before it is on the track they share, or one of them could still slip in ahead of it where the lines join
+    if (t.state === 'run' && zs.some(z => { const l = t.path.shared.filter(h => h.q.id === z.q); return !l.some(h => t.s >= h.s0 && h.s1 >= Math.max(...l.map(o => o.s1)) - .5); })) return false;
+    if (zs.length && t.state === 'run' && this.trams.some(o => { if (o === t) return false; const f = this.along(t.path, o); return f > t.s && f - TRAM_LEN < this.stopTarget(t, c); })) return false;
+    if (!zs.every(z => this.has(t, z) || this.clear(t, z))) return false; for (const z of zs) this.take(t, z); return true;
+  }
+  private turning(o: Tram) { const c = o.state === 'run' || o.state === 'dwell' ? o.svc.calls[o.call] : undefined; return !!c && c.leg > this.legOf(o); }
   private turn(t: Tram, c: Call) {
-    this.releaseAll(t); t.path = c.path; t.s = c.s + 16; t.side = c.side; t.flips++;
+    const keep = c.path.zones.filter(z => this.has(t, z));
+    this.releaseAll(t); t.path = c.path; t.s = c.s + 16; t.side = c.side; t.flips++; for (const z of keep) this.take(t, z);
     for (const r of t.riders) { r.u = TRAM_LEN - r.u; r.l = -r.l; for (const w of r.way) { w[0] = TRAM_LEN - w[0]; w[1] = -w[1]; } }
     t.queue.reverse(); t.gate.reverse(); this.grabUnder(t);
   }
@@ -147,7 +159,7 @@ export class Sim {
     let reach = first.s1 + TRAM_LEN + 6; const group: typeof zs = [];
     for (const z of zs) if (z.s1 > t.s - TRAM_LEN && z.s0 >= first.s0 - .01 && z.s0 < reach) { group.push(z); reach = Math.max(reach, z.s1 + TRAM_LEN + 6); }
     const free = group.every(z => this.has(t, z) || this.clear(t, z)) &&
-      !this.trams.some(o => { if (o === t || o.v >= .5 && !o.blocked) return false; const f = this.along(t.path, o); return f - TRAM_LEN < reach && f - TRAM_LEN > t.s; });
+      !this.trams.some(o => { if (o === t || o.v >= .5 && !o.blocked && !this.turning(o)) return false; const f = this.along(t.path, o); return f - TRAM_LEN < reach && f - TRAM_LEN > t.s; });   // slow, or about to come back towards us
     if (free) for (const z of group) this.take(t, z);
     else limit = first.s0 - t.s - 2;
     return limit;
@@ -161,7 +173,9 @@ export class Sim {
     if (t.s > e - hold + 4) { // already past that point: keep clear of a tram that has just changed direction at the platform
       const f = t.path.beside(t.s, 0, { x: 0, y: 0, z: 0 }); let lim = 1e9; for (const o of this.trams) if (o !== t && o.path !== t.path) for (let u = 0; u <= 32; u += 8) { o.path.at(o.s - u, tmpA); const dx = tmpA.x - f.x, dz = tmpA.z - f.z, d = dx * f.hx + dz * f.hz; if (d > 0 && d < 110 && this.lateral(t.path, Math.min(e, t.s + d), tmpA) < 2.6) lim = Math.min(lim, d - 4); } return lim; }
     const c = this.lastOf(t); const q = t.path.beside(c, 0, { x: 0, y: 0, z: 0 });
-    for (const o of this.trams) if (o !== t) for (const u of [0, 16, 32]) { o.path.at(o.s - u, tmpA); if (Math.hypot(tmpA.x - q.x, tmpA.z - q.z) < 70 && this.lateral(t.path, c, tmpA) < 2.6) return e - hold - t.s; }
+    // a tram at the other platform of the same terminus is not in the way, even where its track curves across the line of ours
+    const end = t.path.stops[t.path.stops.length - 1], other = (p: Path) => [p.stops[0], p.stops[p.stops.length - 1]].some(x => x.stop === end.stop && x.pf !== end.pf);
+    for (const o of this.trams) if (o !== t && (o.path === t.path || !other(o.path))) for (const u of [0, 16, 32]) { o.path.at(o.s - u, tmpA); if (Math.hypot(tmpA.x - q.x, tmpA.z - q.z) < 70 && this.lateral(t.path, c, tmpA) < 2.6) return e - hold - t.s; }
     return 1e9;
   }
   /** Distance to the rear of the tram ahead, also when it runs on another line sharing the track. */
@@ -182,7 +196,7 @@ export class Sim {
   private moveTram(t: Tram, dt: number) {
     const v0 = t.v;
     if (t.state === 'run') {
-      const c = t.svc.calls[t.call], target = this.stopTarget(t, c), toStop = target - t.s;
+      const c = t.svc.calls[t.call], target = this.stopTarget(t, c), toStop = target - t.s; if (c.leg > this.legOf(t)) this.reserveTurn(t, c);
       const hz = Math.min(t.v * t.v / (2 * BRK) + 25, toStop + 1);
       const zl = this.zoneLimit(t, hz), al = this.ahead(t, t.v * t.v / (2 * BRK) + 60);
       const tl = this.terminusLimit(t, toStop), free = Math.max(0, Math.min(toStop, zl, al, tl)); t.blocked = free === toStop ? '' : Math.min(zl, tl) < al ? 'signal' : 'tram';
@@ -240,7 +254,7 @@ export class Sim {
     else t.doors = Math.max(0, t.doors - dt / 1.6);
     if (t.doors > 0 || t.stopT < 6 || busy) return;
     if (end) { t.state = 'idle'; t.stopT = 0; t.idleAt = t.svc.to; return; }
-    if (c.leg > this.legOf(t)) { this.turn(t, c); return; }
+    if (c.leg > this.legOf(t)) { if (this.reserveTurn(t, c)) this.turn(t, c); return; }
     if (this.time < leave || this.hold) return;
     this.departures.push({ tram: t.id, pf, stop: c.stop, line: t.line, t: this.time }); if (this.departures.length > 4000) this.departures.splice(0, 1000);
     t.call++; t.state = 'run'; void terminal;
@@ -262,8 +276,8 @@ export class Sim {
   // ---------------------------------------------------------------- riders
   private demand(dt: number) {
     const h = (this.time / 3600) % 24; if (!this.phase || h < 5.2 || h > 23.4) return;
-    const rate = [0, 700, 1000, 1600][this.phase] * (.16 + bell(h, 7.6, 1.1) + .95 * bell(h, 15.8, 1.3) + .42 * bell(h, 12, 3) + .22 * bell(h, 19, 2.2)) * (this.matchDay && h > 16.3 && h < 22 ? 2.2 : 1);
-    if (this.trainsRun) { this.oslo += [0, 0, 190, 300][this.phase] * OUT(h) * dt / 3600; while (this.oslo > 1) { this.oslo--; this.spawnOslo(h); } }
+    const rate = [0, 700, 1000, 1600, 1900][this.phase] * (.16 + bell(h, 7.6, 1.1) + .95 * bell(h, 15.8, 1.3) + .42 * bell(h, 12, 3) + .22 * bell(h, 19, 2.2)) * (this.matchDay && h > 16.3 && h < 22 ? 2.2 : 1);
+    if (this.trainsRun) { this.oslo += [0, 0, 190, 300, 310][this.phase] * OUT(h) * dt / 3600; while (this.oslo > 1) { this.oslo--; this.spawnOslo(h); } }
     this.acc += rate * dt / 3600; while (this.acc > 1) { this.acc--; this.spawn(h); }
   }
   private pick(w: (s: string) => number) { let t = 0; for (const s of this.stopIds) t += w(s); t *= this.rnd(); for (const s of this.stopIds) { t -= w(s); if (t <= 0) return s; } return this.stopIds[0]; }
@@ -303,7 +317,7 @@ export class Sim {
   /** People off the train from Oslo: some live nearby, most walk over to a tram. */
   private meetTrain() {
     const R = this.rail!, k = R.nextArr(this.time - 60), t = R.train(k, this.time), h = (this.time / 3600) % 24;
-    if (t && t.state === 'stand' && t.doors > .95 && this.met < k) { this.met = k; const n = Math.round([0, 0, 95, 150][this.phase] * BACK(h)); for (let i = 0; i < n; i++) this.trainOut.push({ t: this.time + 1 + Math.floor(i / 10) * 1.3 + this.rnd(), k, door: i % 10 }); for (const r of this.riders) if (r.back && r.tid === k) this.offTrain(r, t, Math.floor(this.rnd() * 10)); }
+    if (t && t.state === 'stand' && t.doors > .95 && this.met < k) { this.met = k; const n = Math.round([0, 0, 95, 150, 155][this.phase] * BACK(h)); for (let i = 0; i < n; i++) this.trainOut.push({ t: this.time + 1 + Math.floor(i / 10) * 1.3 + this.rnd(), k, door: i % 10 }); for (const r of this.riders) if (r.back && r.tid === k) this.offTrain(r, t, Math.floor(this.rnd() * 10)); }
     if (this.trainOut.length) { const now = this.trainOut.filter(o => o.t <= this.time); this.trainOut = this.trainOut.filter(o => o.t > this.time); const am = 1 / (1 + Math.exp((h - 11.5) * 1.1)); for (const o of now) { const v = R.train(o.k, this.time); if (!v || v.state !== 'stand') continue; const d = this.pick(s => (HOME[s] * (1 - am) + WORK[s] * am) * (s === 'stas' ? 1.6 : 1)), legs = d === 'stas' ? [] : this.route('stas', d); if (!legs) continue; const r = this.person('oslo', d, legs); this.riders.push(r); this.offTrain(r, v, o.door); } }
   }
   private offTrain(r: Rider, t: Train, door: number) {

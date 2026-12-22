@@ -1,5 +1,5 @@
 import * as THREE from 'three'; import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { PLACES, SEATS, Sim, Tram } from '../sim/sim'; import type { Kit } from '../trams/kit'; import { leaves } from '../trams/kit'; import { boardTexture, halfAt, profile } from '../trams/build'; import { P3, SEC } from '../sim/network'; import { BLUE, RED } from '../world/tramway';
+import { PLACES, SEATS, Sim, Tram } from '../sim/sim'; import type { Kit } from '../trams/kit'; import { leaves } from '../trams/kit'; import { boardTexture, halfAt, profile } from '../trams/build'; import { P3, SEC } from '../sim/network'; import { BLUE, GREEN_LINE, RED } from '../world/tramway';
 const HW = 1.325, DX = [-1.5, 0], MAX = 48;
 export type V3 = [number, number, number]; type V = V3;
 export class B { p: number[] = []; c: number[] = [];
@@ -43,10 +43,10 @@ export function legacyTram(): [THREE.BufferGeometry, 'body' | 'inner' | 'glass' 
   return o;
 }
 const nextFrame = { a: { x: 0, y: 0, z: 0 } as P3, b: { x: 0, y: 0, z: 0 } as P3 };
-const DEST = ['hverv', 'alme', 'stas', 'oppen', 'jevn', 'haug'];
+const DEST = ['hverv', 'alme', 'stas', 'oppen', 'jevn', 'haug', 'eggem'];
 export class TramView {
   group = new THREE.Group(); lit = { value: 0 }; private m: Record<string, THREE.InstancedMesh> = {}; private rows: THREE.InstancedBufferAttribute; private cnt: Record<string, number> = {}; markers: THREE.Points; private tmp = new THREE.Matrix4(); private X = new THREE.Vector3(); private Y = new THREE.Vector3(); private Z = new THREE.Vector3();
-  colours = { blue: new THREE.Color(BLUE), red: new THREE.Color(RED) }; private uFade = { value: 0 }; frames: { t: Tram; m: THREE.Matrix4[] }[] = [];
+  colours = { blue: new THREE.Color(BLUE), red: new THREE.Color(RED), green: new THREE.Color(GREEN_LINE) }; private uFade = { value: 0 }; frames: { t: Tram; m: THREE.Matrix4[] }[] = [];
   private mat!: { opaque: THREE.Material; glass: THREE.Material; inn: THREE.Material }; private dm!: THREE.MeshBasicMaterial; private gen = new THREE.Group(); private gm: Record<string, THREE.InstancedMesh> = {}; private grow: Record<string, THREE.InstancedBufferAttribute> = {}; kit: Kit | null = null; private doorZ = 0; private lampMat = new THREE.MeshBasicMaterial(); private boardMat: THREE.MeshLambertMaterial | null = null;
   constructor(names: Record<string, string>) {
     const opaque = new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, shininess: 60, specular: '#333333' }), glass = new THREE.MeshPhongMaterial({ color: '#141b22', transparent: true, opacity: .4, shininess: 120, specular: '#8899aa', depthWrite: false }), inn = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), lit = this.lit;
@@ -61,7 +61,7 @@ export class TramView {
     add('pn', mergeGeometries([pn.geo(), bar([.4, 3.65, 0], [-.75, 4.5, 0], .05), bar([-.75, 4.5, 0], [.35, 5.5, 0], .035), bar([.35, 5.52, -.75], [.35, 5.52, .75], .035), bar([.2, 5.52, -.6], [.2, 5.52, .6], .02)]), opaque, 1, true);
     const lampG = new B(); for (const s of [-1, 1]) lampG.box(3.80, 3.88, .8, .92, s * .82 - .16, s * .82 + .16, white); add('la', strip(lampG.geo()), new THREE.MeshBasicMaterial(), 2);
     // destination displays share one picture with a row per destination
-    const c = document.createElement('canvas'); c.width = 512; c.height = 64 * 8; const x = c.getContext('2d')!; x.fillStyle = '#07090c'; x.fillRect(0, 0, 512, 512); x.font = '700 44px "PT Sans","Source Sans 3",sans-serif'; x.textBaseline = 'middle'; const label: Record<string, string> = { hverv: names.hverv, alme: names.alme, stas: names.stas, oppen: 'Heradsbygda', jevn: names.jevn, haug: 'Haugsbygd' }; DEST.forEach((d, i) => { x.fillStyle = '#ffb43a'; x.fillText(label[d], 74, i * 64 + 34, 430); });
+    const c = document.createElement('canvas'); c.width = 512; c.height = 64 * 8; const x = c.getContext('2d')!; x.fillStyle = '#07090c'; x.fillRect(0, 0, 512, 512); x.font = '700 44px "PT Sans","Source Sans 3",sans-serif'; x.textBaseline = 'middle'; const label: Record<string, string> = { hverv: names.hverv, alme: names.alme, stas: names.stas, oppen: 'Heradsbygda', jevn: names.jevn, haug: 'Haugsbygd', eggem: names.eggem }; DEST.forEach((d, i) => { x.fillStyle = '#ffb43a'; x.fillText(label[d], 74, i * 64 + 34, 430); });
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const pg = new THREE.PlaneGeometry(1.5, .3).rotateY(Math.PI / 2).rotateZ(.5).translate(3.4, 2.67, 0), sg = [-1, 1].map(s => new THREE.PlaneGeometry(1.3, .17).rotateY(s > 0 ? 0 : Math.PI).translate(.9, 2.43, s * (HW - .02))), dgeo = mergeGeometries([pg, ...sg]); this.rows = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 2 * 4), 4); dgeo.setAttribute('aRow', this.rows);
     const dm = this.dm = new THREE.MeshBasicMaterial({ map: t }); dm.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aRow; varying vec4 vR; varying vec2 vQ;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvR=aRow; vQ=uv; vMapUv=vec2(uv.x,1.-(aRow.x+1.-uv.y)/8.);'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vR; varying vec2 vQ;').replace('#include <map_fragment>', '#include <map_fragment>\nif(vQ.x<.115) diffuseColor.rgb=vR.yzw;'); }; add('di', dgeo, dm, 2);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAX * 3), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(MAX * 3), 3));

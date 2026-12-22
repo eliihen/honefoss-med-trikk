@@ -13,7 +13,9 @@ export const rush = (phase: number) => describe(`phase ${phase}`, () => {
     // from one hour into the rush: the common stretch keeps its 7.5 minutes
     const by = new Map<string, number[]>(); for (const d of s.departures) if (d.t > 15.75 * 3600) { const k = `${d.line} ${d.pf}`; by.set(k, [...by.get(k) ?? [], d.t]); }
     const branch = /stas|nedre|oppen|hil|hvals|haug|hade|jevn|honen[34]/;
-    for (const [k, v] of by) if (!branch.test(k)) { expect(v.length, k).toBeGreaterThan(6); v.slice(1).forEach((t, i) => expect(Math.abs(t - v[i] - 450), `${k} at ${(t / 3600).toFixed(2)}`).toBeLessThan(75)); }
+    // green, Eggemoen - Almemoen: every 15 minutes in the rush, with some waiting at the station and for meets on the single track
+    for (const [k, v] of by) if (k.startsWith('green')) { expect(v.length, k).toBeGreaterThan(2); v.slice(1).forEach((t, i) => expect(Math.abs(t - v[i] - 900), `${k} at ${(t / 3600).toFixed(2)}`).toBeLessThan(200)); }
+      else if (!branch.test(k)) { expect(v.length, k).toBeGreaterThan(6); v.slice(1).forEach((t, i) => expect(Math.abs(t - v[i] - 450), `${k} at ${(t / 3600).toFixed(2)}`).toBeLessThan(75)); }
       else if (/nedre|oppen|hil|haug|hade|jevn/.test(k)) v.slice(1).forEach((t, i) => expect(Math.abs(t - v[i] - 1350), `${k} at ${(t / 3600).toFixed(2)}`).toBeLessThan(460));
   });
 });

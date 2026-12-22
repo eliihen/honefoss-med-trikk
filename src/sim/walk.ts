@@ -1,10 +1,15 @@
 /** The network people can walk on: every road and path except the motor road. Shortest ways from one point to all others. */
 export const WALK = 1.35;
 export interface Tree { dist: Float32Array; prev: Int32Array; root: number; x: number; z: number; off: number }
+/** Add a path [east, north] that is not on today's map, tied to the nearest existing way wherever it comes within 12 m of one. */
+function join(p: Int32Array, e: Uint32Array, extra: [number, number][]): [number, number, Int32Array<ArrayBuffer>, Uint32Array<ArrayBuffer>] {
+  const n = p.length / 2, P = Array.from(p), E = Array.from(e); extra.forEach(([x, y], i) => { P.push(Math.round(x * 10), Math.round(y * 10)); if (i) E.push(n + i - 1, n + i); let b = -1, bd = i && i < extra.length - 1 ? 12 : 40; for (let j = 0; j < n; j++) { const d = Math.hypot(p[j * 2] / 10 - x, p[j * 2 + 1] / 10 - y); if (d < bd) { bd = d; b = j; } } if (b >= 0) E.push(b, n + i); });
+  return [P.length / 2, E.length / 2, new Int32Array(P), new Uint32Array(E)];
+}
 export class WalkNet {
   n: number; x: Float32Array; z: Float32Array; private head: Uint32Array; private to: Uint32Array; private len: Float32Array; private grid = new Map<number, number[]>();
-  constructor(b: ArrayBuffer) {
-    const [n, m] = new Uint32Array(b, 0, 2), p = new Int32Array(b, 8, n * 2), e = new Uint32Array(b, 8 + n * 8, m * 2); this.n = n; this.x = new Float32Array(n); this.z = new Float32Array(n);
+  constructor(b: ArrayBuffer, extra: [number, number][] = []) {
+    let [n, m] = new Uint32Array(b, 0, 2), p = new Int32Array(b, 8, n * 2), e = new Uint32Array(b, 8 + n * 8, m * 2); if (extra.length) [n, m, p, e] = join(p, e, extra); this.n = n; this.x = new Float32Array(n); this.z = new Float32Array(n);
     for (let i = 0; i < n; i++) { this.x[i] = p[i * 2] / 10; this.z[i] = -p[i * 2 + 1] / 10; const k = this.key(this.x[i], this.z[i]), l = this.grid.get(k); l ? l.push(i) : this.grid.set(k, [i]); }
     this.head = new Uint32Array(n + 1); for (const v of e) this.head[v + 1]++; for (let i = 0; i < n; i++) this.head[i + 1] += this.head[i]; const at = this.head.slice(); this.to = new Uint32Array(m * 2); this.len = new Float32Array(m * 2);
     for (let i = 0; i < m; i++) { const a = e[i * 2], c = e[i * 2 + 1], d = Math.hypot(this.x[a] - this.x[c], this.z[a] - this.z[c]); this.to[at[a]] = c; this.len[at[a]++] = d; this.to[at[c]] = a; this.len[at[c]++] = d; }

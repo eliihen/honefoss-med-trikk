@@ -53,7 +53,7 @@ C = {k: (np.array(v["X"]), np.array(v["F"])) for k, v in R["centre"].items()}
 TX = np.vstack([x for x, _ in C.values()]); TF = np.vstack([f for _, f in C.values()]); ground = ~(TF[:, 1] | TF[:, 2]).astype(bool)
 Ttree = cKDTree(TX[:, :2]); Gtree = cKDTree(TX[ground, :2]); Gz = TX[ground, 2]; Gr = TF[ground, 0].astype(bool)
 # Ringeriksbanen (rail.py): ground levelled where the line runs near it; the houses in its way are listed, not removed, so that they can stand in today's town
-Btr, TG = Gtree, TX[ground]; RB = json.loads(gzip.decompress(open(f"{OUT}/rail.json", "rb").read())); RP = np.array(RB["xyz"]).reshape(-1, 3)[:, [0, 2, 1]] * [1, -1, 1]; rs = np.arange(len(RP)) * 2.; rd = np.gradient(RP[:, :2], axis=0); rd /= np.hypot(*rd.T)[:, None]
+Btr, TG, TGR = Gtree, TX[ground], TF[ground][:, 0].astype(bool); RB = json.loads(gzip.decompress(open(f"{OUT}/rail.json", "rb").read())); RP = np.array(RB["xyz"]).reshape(-1, 3)[:, [0, 2, 1]] * [1, -1, 1]; rs = np.arange(len(RP)) * 2.; rd = np.gradient(RP[:, :2], axis=0); rd /= np.hypot(*rd.T)[:, None]
 RNEAR = (rs >= 30) & (rs <= RB["tunnel"]); [RNEAR.__setitem__((rs >= a) & (rs <= b), False) for a, b in RB.get("covered", []) + RB.get("bridges", [])]   # cuttings and embankments, not culverts or bridges
 RBW = np.maximum(12, 1.6 * np.abs(RP[:, 2] - np.array(RB["ground"]))); RW = np.clip((rs - RB["split"]) / 130, 0, 1); RW = 2.3 * RW * RW * (3 - 2 * RW); RADD = np.vstack([np.c_[RP[:, :2] + sd * RW[:, None] * np.c_[rd[:, 1], -rd[:, 0]], RP[:, 2]][RNEAR] for sd in (-1, 1)])
 # the turnout that takes arriving trains onto today's line is new track too: level the ground under it the same way
@@ -197,14 +197,15 @@ log(len(near), "footprints"); Bpoly = []; inside = {}
 hit = 0
 def on_track(q):
     from shapely import contains_xy
-    c = q.centroid; b = q.bounds; j = Btr.query_ball_point([c.x, c.y], math.hypot(b[2] - b[0], b[3] - b[1]) + 3); g = q.buffer(1.8); return bool(j) and bool(contains_xy(g, TG[j, 0], TG[j, 1]).any())
+    c = q.centroid; b = q.bounds; j = Btr.query_ball_point([c.x, c.y], math.hypot(b[2] - b[0], b[3] - b[1]) + 3); j = np.array(j, int); new = j[~TGR[j]]; old = j[TGR[j]]
+    return bool(contains_xy(q.buffer(1.8), TG[new, 0], TG[new, 1]).any() or contains_xy(q.buffer(1.7), TG[old, 0], TG[old, 1]).any())      # sheds and factories already stand close to the existing railway: they stay as long as a tram gets past
 for q, t, bid in near:
     if t.get("building") in ("roof", "ruins", "no"): 
         if t.get("building") != "roof": continue
     d, _ = Ttree.query(np.array(q.exterior.coords)); 
     q = q.simplify(.35); 
     if q.is_empty or q.geom_type != "Polygon" or len(q.exterior.coords) < 4: continue
-    if ground.any() and LineString([(0,0),(1,1)]) and (Btr.query(np.array(q.exterior.coords))[0].min() < 3.6 or on_track(q)):
+    if ground.any() and LineString([(0,0),(1,1)]) and ((lambda d, j: (d < np.where(TGR[np.minimum(j, len(TGR) - 1)], 1.7, 3.6)).any())(*Btr.query(np.array(q.exterior.coords))) or on_track(q)):
         hit += 1; continue        # stands in the way of new track: reported at the end
     b = q.bounds; s = max(1., math.sqrt(q.area) / 14); gx, gy = np.meshgrid(np.arange(b[0] + s / 2, b[2], s), np.arange(b[1] + s / 2, b[3], s)); gx, gy = gx.ravel(), gy.ravel()
     from shapely import contains_xy
@@ -369,4 +370,8 @@ json_meta.update({"origin": [E0, N0], "traffic": routes, "track": {k: {"rail": i
 import centre
 from shapely import to_wkb
 _n = 257; _x, _y = np.meshgrid(np.arange(_n) * 4. - 512, 512 - np.arange(_n) * 4.); np.savez(f"{CACHE}/centre_in.npz", Z=G(_x.ravel(), _y.ravel()).reshape(_n, _n), wat=np.array([to_wkb(g) for g in wat if g.intersects(box(-520, -520, 520, 520))], dtype=object), allow_pickle=True); centre.make(wat, G, log)
+# ------------------------------------------------------------------ cross-country ski trails at Eggemoen: the marked ones in OpenStreetMap, and a proposed link along the forest track from Eggemoen Nord (first line)
+LINK = [(2140, 6256), (2164, 6243), (2190, 6212), (2221, 6171), (2279, 6107), (2371, 6014), (2464, 5893), (2550, 5764), (2600, 5693), (2645, 5610), (2679, 5550), (2650, 5510), (2621, 5478)]
+ski = [np.array(way_xy(w)) for w in load("paths") if w.get("tags", {}).get("piste:type") == "nordic" and w.get("geometry")]
+json_meta["ski"] = [np.round(p, 1).ravel().tolist() for p in [np.array(LINK, float)] + [p for p in ski if (p[:, 0] > 2050).all() and (p[:, 0] < 3350).all() and (p[:, 1] > 4700).all() and (p[:, 1] < 6000).all()]]; log("ski trails", len(json_meta["ski"]))
 gz("meta.json", json.dumps(json_meta, separators=(",", ":")).encode()); log("done; total", sum(os.path.getsize(f"{OUT}/{f}") for f in os.listdir(OUT)) // 1024, "kB")
