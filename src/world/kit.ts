@@ -11,6 +11,8 @@ function tile(kind: string) {
   if (kind === 'slate') for (let r = 0; r < 8; r++) for (let k = -1; k < 8; k++) { const v = 196 + rnd() * 50; g.fillStyle = `rgb(${v},${v},${v + 4})`; g.fillRect(k * 32 + (r % 2 ? 16 : 0), r * 32, 31, 30.5); }
   if (kind === 'cobbles') { g.fillStyle = '#a3a19a'; g.fillRect(0, 0, 256, 256); for (let r = 0; r < 16; r++) for (let k = -1; k < 13; k++) { const v = 194 + rnd() * 48; g.fillStyle = `rgb(${v},${v - 1},${v - 4})`; g.fillRect(k * 22 + (r % 2 ? 11 : 0) + 1, r * 16 + 1, 20, 14); } }
   if (kind === 'seam') { g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, 256, 256); for (let k = 0; k < 4; k++) { g.fillStyle = 'rgba(0,0,0,.34)'; g.fillRect(k * 64, 0, 4, 256); g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(k * 64 + 4, 0, 4, 256); } }
+  // exposed aggregate: pebbles of all shades in a grey ground
+  if (kind === 'concrete') for (let i = 0; i < 2600; i++) { const v = rnd() < .16 ? 70 + rnd() * 60 : 165 + rnd() * 90, r = .8 + rnd() * rnd() * 3.6; g.fillStyle = `rgba(${v},${v - 3},${v - 8},.75)`; g.beginPath(); g.ellipse(rnd() * 256, rnd() * 256, r, r * (.6 + rnd() * .4), rnd() * 3, 0, 7); g.fill(); }
   for (let i = 0; i < (kind === 'plain' ? 2600 : 700); i++) { g.fillStyle = rnd() < .5 ? 'rgba(0,0,0,.05)' : 'rgba(255,255,255,.07)'; const s = 1 + rnd() * 5; g.fillRect(rnd() * 256, rnd() * 256, s, s); } return tex(c, true);
 }
 /** Draws a facade in metres, y up from the foot of the wall. */
