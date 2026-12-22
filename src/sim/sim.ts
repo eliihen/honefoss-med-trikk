@@ -63,7 +63,7 @@ export class Sim {
     this.phase = phase; this.trams = []; this.riders = []; this.acc = 0; this.routes.clear(); this.departures = []; this.seed = 7; this.due.clear();
     this.counts = { boarded: 0, alighted: 0, carried: 0, toTrain: 0, fromTrain: 0 }; this.met = -1e9; this.trainOut = [];
     this.zone = Array.from({ length: this.net.nZones }, () => [new Set<Tram>(), new Set<Tram>()]);
-    this.services = phase ? buildServices(this.net, phase, this.plan) : [];
+    this.services = phase ? buildServices(this.net, phase, this.plan, this.matchDay) : [];
     this.stopIds = [...new Set(this.services.flatMap(s => s.calls.map(c => c.stop)))];
     this.goal = time; this.time = phase ? time - warm : time; for (const s of this.services) this.due.set(s.id, firstFrom(s, this.time));
   }
@@ -248,13 +248,13 @@ export class Sim {
   // ---------------------------------------------------------------- riders
   private demand(dt: number) {
     const h = (this.time / 3600) % 24; if (!this.phase || h < 5.2 || h > 23.4) return;
-    const rate = [0, 700, 1000, 1600][this.phase] * (.16 + bell(h, 7.6, 1.1) + .95 * bell(h, 15.8, 1.3) + .42 * bell(h, 12, 3) + .22 * bell(h, 19, 2.2)) * (this.matchDay && h > 16.5 && h < 22 ? 1.5 : 1);
+    const rate = [0, 700, 1000, 1600][this.phase] * (.16 + bell(h, 7.6, 1.1) + .95 * bell(h, 15.8, 1.3) + .42 * bell(h, 12, 3) + .22 * bell(h, 19, 2.2)) * (this.matchDay && h > 16.3 && h < 22 ? 2.2 : 1);
     if (this.trainsRun) { this.oslo += [0, 0, 190, 300][this.phase] * OUT(h) * dt / 3600; while (this.oslo > 1) { this.oslo--; this.spawnOslo(h); } }
     this.acc += rate * dt / 3600; while (this.acc > 1) { this.acc--; this.spawn(h); }
   }
   private pick(w: (s: string) => number) { let t = 0; for (const s of this.stopIds) t += w(s); t *= this.rnd(); for (const s of this.stopIds) { t -= w(s); if (t <= 0) return s; } return this.stopIds[0]; }
   private spawn(h: number) {
-    const am = 1 / (1 + Math.exp((h - 11.5) * 1.1)), before = this.matchDay ? 9 * bell(h, 17.5, .7) : 0, after = this.matchDay ? 14 * bell(h, 20.2, .5) : 0;
+    const am = 1 / (1 + Math.exp((h - 11.5) * 1.1)), before = this.matchDay ? 34 * bell(h, 17.5, .85) : 0, after = this.matchDay ? 52 * bell(h, 20.2, .6) : 0;   // match-day crowds to and from Schjongslunden
     const o = this.pick(s => HOME[s] * am + WORK[s] * (1 - am) + (s === 'schj' ? after : 0));
     let d = o; for (let i = 0; i < 8 && d === o; i++) d = this.pick(s => WORK[s] * am + HOME[s] * (1 - am) + (s === 'schj' ? before : 0));
     const legs = d === o ? null : this.route(o, d); if (!legs) return;

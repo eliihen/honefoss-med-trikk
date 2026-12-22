@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; 
 const file = (n: string) => gunzipSync(readFileSync(new URL('../public/data/' + n, import.meta.url))), rail = new Rail(JSON.parse(file('rail.json').toString())), b = file('walk.bin'), walk = new WalkNet(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer);
 test('trains run smoothly, keep apart and never touch a tram', () => {
   const n = net(), pts: [number, number, number][] = []; for (const p of Object.values(n.paths)) for (let i = 0; i < p.n; i++) pts.push([p.xyz[i * 3], p.xyz[i * 3 + 1], p.xyz[i * 3 + 2]]); let last = new Map<number, number>(), near = 99;
-  for (let t = 15 * 3600; t < 16.2 * 3600; t += .5) { const v = rail.all(t), m = new Map(v.map(x => [x.id, x.s])); for (const [k, s] of m) if (last.has(k)) expect(Math.abs(s - last.get(k)!)).toBeLessThan(17); last = m; expect(v.filter(x => x.s < rail.split + TRAIN_LEN).length).toBeLessThan(2); }
+  // at most 250 km/h: 34.7 m per half second
+  for (let t = 15 * 3600; t < 16.2 * 3600; t += .5) { const v = rail.all(t), m = new Map(v.map(x => [x.id, x.s])); for (const [k, s] of m) if (last.has(k)) expect(Math.abs(s - last.get(k)!)).toBeLessThan(36); last = m; expect(v.filter(x => x.s < rail.split + TRAIN_LEN).length).toBeLessThan(2); }
   for (let s = 156 - TRAIN_LEN; s < rail.length; s += 2) { const o = rail.at(s, 0, { x: 0, y: 0, z: 0 }); for (const p of pts) if (Math.abs(p[1] - o.y) < 4) near = Math.min(near, Math.hypot(p[0] - o.x, p[2] - o.z)); } expect(near).toBeGreaterThan(1.6 + 1.33 + 1.2);
 });
 test('commuters change from tram to train, and from train to tram', { timeout: 60000 }, () => {

@@ -11,3 +11,7 @@ for (const [name, plan, phase] of [['all lines as often as allowed', every([5, 5
     for (let i = 0; i < 2 * 5400; i++) { s.step(.5); if (i % 4 === 0) { const c = closest(s); if (c.d < min) { min = c.d; who = c.who; } } n = Math.max(n, s.trams.length); for (const t of s.trams) { const o = still.get(t.id); if (!o || t.state !== 'run' || o[0] !== t.s) still.set(t.id, [t.s, s.time]); else if (s.time - o[1] > stuck) stuck = s.time - o[1]; if (t.state === 'dwell' && t.stopT < 1) { const d = s.time - t.sched[t.call]; if (d > late) { late = d; wl = `${t.svc.id} ${t.svc.calls[t.call].stop}`; } } } }
     console.log(name, 'closest', min.toFixed(2), who, '| latest', (late / 60).toFixed(1), 'min', wl, '| longest halt', stuck.toFixed(0), 's | trams', n); expect(min, who).toBeGreaterThan(2.75); expect(stuck, name).toBeLessThan(480); expect(late, wl).toBeLessThan(720); expect(n).toBeLessThan(48);
   });
+test('match day adds trams through Schjongslunden before and after the match', () => {
+  const via = (ph: number, m: boolean, a: number, b: number) => buildServices(net(), ph, undefined, m).filter(s => s.calls.some(c => c.stop === 'schj')).reduce((n, s) => n + s.t.filter(t => t >= a * 3600 && t < b * 3600).length, 0);
+  for (const ph of [2, 3]) { expect(via(ph, true, 16.5, 18.3)).toBeGreaterThan(via(ph, false, 16.5, 18.3)); expect(via(ph, true, 19.5, 21.3)).toBeGreaterThan(via(ph, false, 19.5, 21.3) * 1.5); expect(via(ph, true, 7, 9)).toBe(via(ph, false, 7, 9)); }
+});

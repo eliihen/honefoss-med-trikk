@@ -185,7 +185,7 @@ function oya(K: Kit, G: Ground, greenery: Foliage) {
 function lloyds(K: Kit, G: Ground, greenery: Foliage) {
   const F = frame([-48, 16.9], [6.1, 77.6]), at = (u: number, v: number) => xy(F(u, v, 0));
   const TERRA = '#9b5139', TERRA2 = '#8a4532', BRICK = '#7f4331', COPPER = '#6f9c88', FIN = '#2f2a27';
-  const T0 = 77.0, A1 = 80.6, H0 = 81.2, H1 = 92.0, TOP = 128.5;   // terrace at street level, arcade top, hall floor (just behind the gable roofs) and roof, tower top (kote 128.5 in the plan)
+  const T0 = 77.0, A1 = 80.6, H0 = 81.2, H1 = 89.6, TOP = 121.5;   // terrace at street level, arcade top, hall floor (just behind the gable roofs) and roof, tower top (lowered from kote 128.5 in the plan)
   /** One painted face of a box in F, from (u0,v0) to (u1,v1), outward to the right. Returns the face's own frame (v < 0 is outside). */
   const face = (u0: number, v0: number, u1: number, v1: number, h0: number, h1: number, draw: (g: Paint, L: number) => void, s = 14) => {
     const a = at(u0, v0), b = at(u1, v1), d: P2 = [b[0] - a[0], b[1] - a[1]], L = Math.hypot(...d);

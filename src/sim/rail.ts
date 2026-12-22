@@ -8,7 +8,8 @@ export const CAR = 21.1, CARS_N = 5, TRAIN_LEN = CAR * CARS_N, RIDE = 1800, PLAT
 export const TRAIN_DOORS = Array.from({ length: CARS_N * 2 }, (_, i) => Math.floor(i / 2) * CAR + (i % 2 ? 15.6 : 5.5));
 /** Seat rows (metres behind the front of a carriage) and their sideways positions. */
 export const SEAT_U = Array.from({ length: 21 }, (_, i) => 1.35 + i * .92).filter(u => ![5.5, 15.6].some(d => Math.abs(d - u) < 1.1)), SEAT_L = [-1.12, -.62, .62, 1.12];
-const DEP0 = 600, FRONT = 156, VMAX = 33, ACC = .85, FIRST = 5 * 3600, LAST = 23.8 * 3600;
+const DEP0 = 600, FRONT = 156, VMAX = 250 / 3.6, ACC = .85,   // design speed of Ringeriksbanen: 250 km/h
+  FIRST = 5 * 3600, LAST = 23.8 * 3600;
 export interface Train { id: number; s: number; lane: number; state: 'in' | 'stand' | 'out'; dep: number; arr: number; doors: number; v: number }
 export class Rail {
   xyz: Float32Array; n: number; length: number; private run: Float32Array; tunnel: number; split: number; side: number;

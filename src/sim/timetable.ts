@@ -13,6 +13,15 @@ export const FIRST_TRIP = 5.25 * 3600, LAST_TRIP = 23.75 * 3600;
 /** Peak departures from the outer end. They start 45 minutes ahead, so that the whole network is up to speed when the rush begins. */
 export const isRush = (t: number) => { const h = (t / 3600) % 24; return (h >= 6 && h < 9) || (h >= 14 && h < 17); };
 const PARTS: [number, number, Period][] = [[FIRST_TRIP, 6 * 3600, 1], [6 * 3600, 9 * 3600, 0], [9 * 3600, 14 * 3600, 1], [14 * 3600, 17 * 3600, 0], [17 * 3600, LAST_TRIP + 1, 1]];
+/** Match day at Schjongslunden: extra trams before kick-off and after the final whistle (departures from the outer end), at these minutes between departures or the rush value if that is shorter. */
+export const MATCH_WINDOWS: [number, number][] = [[16.4 * 3600, 18.4 * 3600], [19.5 * 3600, 21.4 * 3600]];
+const MATCH_EVERY: Record<LineKey, number> = { B: 7.5, RS: 5, RL: 10, RJ: 22.5, RG: 22.5 };
+/** The parts of the day, with the match windows cut in as a third period. */
+function dayParts(match: boolean): [number, number, 0 | 1 | 2][] {
+  if (!match) return PARTS; const o: [number, number, 0 | 1 | 2][] = [];
+  for (const [a, b, p] of PARTS) { let x = a; for (const [c, d] of MATCH_WINDOWS) { if (d <= x || c >= b) continue; if (c > x) o.push([x, c, p]); x = Math.max(x, d); } if (x < b) o.push([x, b, p]); }
+  return [...o, ...MATCH_WINDOWS.map(([c, d]) => [c, d, 2] as [number, number, 2])].sort((m, n) => m[0] - n[0]);
+}
 /** Where in its cycle each line departs, so that departures from the shared terminus are spread as evenly as they can be. */
 export function phases(every: number[]): number[] {
   const W = 10800, ev = (h: number, p: number) => { const o: number[] = []; for (let t = p; t < W; t += h) o.push(t); return o; }, score = (l: number[]) => { l.sort((a, b) => a - b); let m = 1e9, q = 0; for (let i = 1; i < l.length; i++) { const d = l[i] - l[i - 1]; m = Math.min(m, d); q += d * d; } return m * 1e6 - q / 1e3; };
@@ -34,7 +43,7 @@ export function runTime(p: Path, a: number, b: number) {
 }
 const DWELL = 27, SLACK = 1.05, REV = 50;
 
-export function buildServices(net: Network, phase: number, plan: Plan = defaultPlan()): ServiceDef[] {
+export function buildServices(net: Network, phase: number, plan: Plan = defaultPlan(), match = false): ServiceDef[] {
   const P = net.paths, mk = (id: Service, key: LineKey, legs: string[], from: string, to: string): ServiceDef => {
     const line = key === 'B' ? 'blue' : 'red';
     const calls: Call[] = [], dep: number[] = []; let t = 0;
@@ -48,12 +57,12 @@ export function buildServices(net: Network, phase: number, plan: Plan = defaultP
     });
     return { id, line, legs: legs.map(l => P[l]), from, to, calls, dep, t: [], key };
   };
-  const reds = LINES[phase].filter(k => k !== 'B' && plan[k].on), H = (k: LineKey, p: Period) => plan[k].every[p] * 60;
-  const at = ([0, 1] as Period[]).map(p => { const r = phases(reds.map(k => H(k, p))), o: Partial<Record<LineKey, number>> = {}; reds.forEach((k, i) => (o[k] = r[i]));
+  const reds = LINES[phase].filter(k => k !== 'B' && plan[k].on), H = (k: LineKey, p: 0 | 1 | 2) => (p === 2 ? Math.min(plan[k].every[0], MATCH_EVERY[k]) : plan[k].every[p]) * 60, parts = dayParts(match);
+  const at = ([0, 1, 2] as const).map(p => { const r = phases(reds.map(k => H(k, p))), o: Partial<Record<LineKey, number>> = {}; reds.forEach((k, i) => (o[k] = r[i]));
     // blue goes where it is furthest from the red departures it shares the first stretch with
     let best = -1; const h = H('B', p); for (let x = 0; x < h; x += 75) { let m = 1e9; for (let t = x; t < 10800; t += h) for (const k of reds) { const d = (((t - o[k]!) % H(k, p)) + H(k, p)) % H(k, p); m = Math.min(m, d, H(k, p) - d); } if (m > best && m < 1e9) { best = m; o.B = x; } } o.B ??= h / 2; return o; });
   /** Trip starts through the day; shift: how long after the outbound departure this direction sets off, for a given headway. */
-  const day = (k: LineKey, shift: (h: number) => number) => { const o: number[] = []; for (const [a, b, p] of PARTS) { const h = H(k, p), f = at[p][k]!; for (let t = f + Math.ceil((a - f) / h) * h; t < b; t += h) o.push(t + shift(h)); } return o.sort((a, b) => a - b); };
+  const day = (k: LineKey, shift: (h: number) => number) => { const o: number[] = []; for (const [a, b, p] of parts) { const h = H(k, p), f = at[p][k]!; for (let t = f + Math.ceil((a - f) / h) * h; t < b; t += h) o.push(t + shift(h)); } return o.sort((a, b) => a - b); };
   const out: ServiceDef[] = [], last = (s: ServiceDef) => s.dep[s.dep.length - 1];
   /** Pick a layover at the far end so that the layover at Hvervenmoen lands near its target. */
   const fit = (trip: number, lo: number, hi: number, target: number, h: number) => { let best = lo, e = 1e9; for (let x = lo; x <= Math.max(lo, hi); x += 5) { const d = Math.abs((((-(trip + x)) % h) + h) % h - target); if (d < e) { e = d; best = x; } } return best; };
