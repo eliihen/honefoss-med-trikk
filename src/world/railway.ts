@@ -1,10 +1,11 @@
 import * as THREE from 'three'; import { col, Mesher, RPoint } from './ribbon'; import { LIFT, Tiles } from './roads'; import type { Ground } from './terrain'; import type { Water } from './water';
+import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js'; import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js'; import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { B, V3 } from '../actors/trams'; import { CAR, CARS_N, PLAT_Y, Rail, SEAT_L, SEAT_U, Train, TRAIN_DOORS } from '../sim/rail';
 /** Ringeriksbanen in the model: platform at the station, double track on banks and in cuttings, bridges, the Storskjæringa culvert and roads over the line. */
 export const platformWidth = (s: number) => Math.min(6.6, 1.95 + Math.max(0, s - 48) * .066);
 export class Railway {
   group = new THREE.Group(); private tiles: Tiles[] = [];
-  constructor(R: Rail, G: Ground, water: Water) {
+  constructor(R: Rail, G: Ground, water: Water) { this.overlay(R);
     const flat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), plain = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     const track = new Tiles(1700, flat), solid = new Tiles(6000, plain, false, true), poles = new Tiles(1600, plain, false, true, false), wires = new Tiles(800, plain, false, false, false), conc = col('#b9b5ab'), edge = col('#cbc7bd'), bal = col('#8b8178'), sl = col('#8e8c86'), steel = col('#b9bcbe'), pole = col('#7a8084'), wire = col('#2b2d30'), dark = col('#33383f');
     const P = (s: number, l: number, y = 0): RPoint => { const o = R.at(s, l, { x: 0, y: 0, z: 0 }); return { x: o.x, y: o.y + y, z: o.z }; }, line = (a: number, b: number, l: (s: number) => number, st = 4) => { const q: RPoint[] = []; for (let s = a; s <= b + .01; s += st) q.push(P(s, l(s))); return q; };
@@ -51,7 +52,19 @@ export class Railway {
     for (const t of [track, solid, poles, wires]) { t.finish(); this.tiles.push(t); this.group.add(t.group); }
   }
   signs(R: Rail, draw: (g: CanvasRenderingContext2D) => string) { const c = document.createElement('canvas'); c.width = 512; c.height = 192; const g = c.getContext('2d')!, t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.MeshBasicMaterial({ map: t }); for (const s0 of [70, 112]) for (const f of [1, -1]) { const s = R.side > 0 ? s0 : 208 - s0, o = R.at(s, -(1.78 + platformWidth(s0) * .5), { x: 0, y: 0, z: 0 }), p = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 1.01), m); p.position.set(o.x + o.hx * f * .05, o.y + PLAT_Y + 2.75, o.z + o.hz * f * .05); p.lookAt(p.position.x + o.hx * f, p.position.y, p.position.z + o.hz * f); this.group.add(p); } let last = ''; return () => { const k = draw(g); if (k !== last) { last = k; t.needsUpdate = true; } }; }
-  update(cam: THREE.Vector3, f: number) { if (this.group.visible) for (const t of this.tiles) t.update(cam, f); }
+  /** Seen from far away, Ringeriksbanen is drawn as a line like the tram lines: a dark band with white dashes, the usual map sign for a railway. */
+  over = new THREE.Group(); mats: LineMaterial[] = [];
+  private overlay(R: Rail) {   // no depth test: the line runs in cuttings below the ground
+    const pos: number[] = [], a = { x: 0, y: 0, z: 0 }, b = { x: 0, y: 0, z: 0 }; for (let s = 0; s + 12 <= R.length; s += 12) { R.at(s, 0, a); R.at(s + 12, 0, b); pos.push(a.x, a.y + 5, a.z, b.x, b.y + 5, b.z); }
+    for (const [colr, w, dash, order] of [['#2b2f36', 7, false, 4], ['#f4f4f0', 2.6, true, 5]] as const) {
+      const mat = new LineMaterial({ color: colr, linewidth: w, transparent: true, depthWrite: false, depthTest: false, dashed: dash, dashSize: 60, gapSize: 60 }), o = new LineSegments2(new LineSegmentsGeometry().setPositions(pos), mat);
+      if (dash) o.computeLineDistances(); o.renderOrder = order; o.frustumCulled = false; this.mats.push(mat); this.over.add(o);
+    }
+  }
+  update(cam: THREE.Vector3, f: number, dist = 0) {
+    if (this.group.visible) for (const t of this.tiles) t.update(cam, f);
+    const a = THREE.MathUtils.smoothstep(dist, 700, 1800); for (const m of this.mats) m.opacity = a * .95; this.over.visible = this.group.visible && a > .01;
+  }
 }
 
 const HW = 1.6, GREEN = '#1f5a4c', PALE = '#eceeea', DARK = '#1a2024';

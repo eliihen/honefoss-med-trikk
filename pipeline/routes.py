@@ -67,6 +67,8 @@ def s_of(Q, p, lo=0, hi=None):
 P = {k: L(v[1], v[2]) for k, v in S.items()}
 A = [("street", [(44, -2661), (9, -2638), (-319, -2219), (-343, -2114), (-278, -1943), (26, -1664)])]
 BLUE_MID = [("street", [(26, -1664), (-11, -912), (18, -795), (8, -697), (-75, -388), (4, -366), (61, -339), (-49, -45), (29, 166), (166, 298), (768, 1537), (808, 2162), (876, 2318), (770, 2384)])]
+# north of Hønefoss bru the blue line runs as a one-way pair around the block, like the streets: towards Almemoen by Strandgata, towards the centre by Torvgata
+BLUE_N = [("street", [(26, -1664), (-11, -912), (18, -795), (8, -697), (-75, -388), (4, -366), (61, -339), (-49, -45), (29, 166), (104, 190), (140, 240), (166, 298), (768, 1537), (808, 2162), (876, 2318), (770, 2384)])]
 Z = lambda x, y: (-400 + x * .5714, -600 - y * .5714)
 RED_A = [("street", [(44, -2661), (9, -2638), (-319, -2219), (-343, -2114), (-278, -1943), (-337, -1610), (-407, -1346), (-418, -1085), (-364, -1021), Z(464, 812)]), ("new", [Z(492, 845), Z(520, 872), Z(560, 864), Z(600, 862), Z(626, 848), Z(640, 826)]), ("blue", [-1072, -1000]), ("new", [Z(664, 676), Z(674, 648), Z(692, 622), Z(720, 612), Z(752, 625)])]
 SCHJ = [("new", [(*Z(780, 640), 1), (64, -979, 1), (167, -1028, 1), (225, -1047), (262, -1028), (272, -995), (246, -972), (200, -974)]), ("street", [(190, -975), (4, -366)])]
@@ -83,7 +85,7 @@ G = lambda x, y: (1600 + x * 1.8571, 2800 - y * 1.8571)
 HAUG = [("new", [(2539, 2168), (2556, 2186)]), ("street", [(2560, 2184), (2617, 2121), (2741, 2097), (2828, 2209), (2877, 2347), (2991, 2458), (3028, 2402), (3032, 2314), (2941, 2234), (2884, 2160), (2852, 2080), (2905, 2014), G(1065, 1005)])]
 rev = lambda segs: [(k, list(reversed(w))) for k, w in reversed(segs)]
 STOP_AT = {"syk": (-321, -2200), "univ": (28, -1735), "eikli": (-278, -1632), "bent": (-450, -1171), "raad": (-28, -1036), "schj": (146, -929), "sent": (2, -366), "stas": (-605, 65),
-           "ntorg": (100, 268), "honen": (486, 843), "honenR": (432, 896), "gummi": (743, 1464), "nedre": (-3146, 1120), "oppen": P["oppen"], "hil": W(812, 765), "hvals": (2502, 2048), "hade": J(900, 622)}
+           "ntorg": (100, 268), "ntorgN": (145, 252), "honen": (486, 843), "honenR": (432, 896), "gummi": (743, 1464), "nedre": (-3146, 1120), "oppen": P["oppen"], "hil": W(812, 765), "hvals": (2502, 2048), "hade": J(900, 622)}
 
 def report(name, Q, z, F):
     g = np.abs(np.diff(z)) / STEP; t = np.unwrap(np.arctan2(*np.diff(Q, axis=0).T[::-1])); k = np.abs(gaussian_filter1d(np.gradient(t), 2)) / STEP
@@ -116,7 +118,7 @@ def track(l, s0, s1, offs, back=False):
     return np.c_[np.interp(g, d, X[:, 0]), np.interp(g, d, X[:, 1]), gaussian_filter1d(np.interp(g, d, z), 4, mode="nearest")], F[k]
 
 def main():
-    blue = Line("blue", A + BLUE_MID); red = Line("red + Heradsbygda", RED_A + SCHJ + CLIMB + WEST + LOOP + rev(CLIMB) + rev(SCHJ) + rev(RED_A))
+    blue = Line("blue", A + BLUE_MID); blueN = Line("blue north", A + BLUE_N); red = Line("red + Heradsbygda", RED_A + SCHJ + CLIMB + WEST + LOOP + rev(CLIMB) + rev(SCHJ) + rev(RED_A))
     jev = Line("Jevnaker", ROA + JEV); hau = Line("Haugsbygd", ROA + HAUG, .065)     # street running up Hvalsveien: 6.5 % on the centreline, under 7.5 % on the inside of curves, as on the steepest tram streets in Oslo and Trondheim
     half = red.s((-605, 65), 0, 9000); half2 = red.s((-605, 65), half + 3000)      # out and back passage of the station
     up_end, dn_beg = red.s((-681, 66), half - 200, half + 200), red.s((-681, 66), half2 - 200, half2 + 200)
@@ -133,7 +135,12 @@ def main():
         return f
     T = {}
     bL = len(blue.Q) * STEP - STEP
-    T["BN"] = track(blue, 0, bL, plan(blue, 0, bL)); T["BS"] = track(blue, bL, 0, None) if False else track(blue, 0, bL, plan(blue, bL, 0, 78, 78), back=True)
+    nL = len(blueN.Q) * STEP - STEP
+    def apart(a, b, f):          # one-way streets: each direction on its own street, on the middle of it, where the two centrelines are more than 6 m apart
+        d = cKDTree(b.Q).query(a.Q)[0]; far = d > 6
+        def g(s): o = f(s); o[far[np.clip((s / STEP).astype(int), 0, len(far) - 1)]] = 0; return o
+        return g
+    T["BN"] = track(blueN, 0, nL, apart(blueN, blue, plan(blueN, 0, nL))); T["BS"] = track(blue, 0, bL, apart(blue, blueN, plan(blue, bL, 0, 78, 78)), back=True)
     lp = (red.s(W(560, 785), up_end), red.s(W(945, 1221), up_end + 2500))
     f_up = plan(red, 0, up_end, 78, loops=(half,), single=(lp,)); f_all = plan(red, 0, END, 78, loops=(half, half2), single=((up_end + 40, dn_beg - 40),))
     T["RL"] = track(red, 0, END, f_all); T["RU"] = track(red, 0, up_end, f_all); T["RD"] = track(red, dn_beg, END, f_all)
@@ -153,7 +160,7 @@ def main():
             if a == 0 and st != "stas": i = int(26 / STEP)
             elif a == len(names) - 1 and st != "stas": i = n - 1 - int(26 / STEP)
             else:
-                key = "honenR" if st == "honen" and k[0] in "JG" else st
+                key = "honenR" if st == "honen" and k[0] in "JG" else "ntorgN" if st == "ntorg" and k == "BN" else st
                 p = np.array(STOP_AT[key]); dd = np.hypot(*(X[:, :2] - p).T); dd[:cur] = 1e9
                 loc_ = np.where((dd[1:-1] <= dd[:-2]) & (dd[1:-1] <= dd[2:]) & (dd[1:-1] < 20))[0] + 1; i = int(loc_[0]) if len(loc_) else int(np.argmin(dd))
             cur = i + 20; term = (a == 0 and k in ("RT", "BS", "RL", "RU", "JO", "JI", "GO", "GI")) or (a == len(names) - 1 and k in ("BS", "JI", "GI"))
