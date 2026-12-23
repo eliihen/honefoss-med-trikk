@@ -11,6 +11,14 @@ export class Patch {
   has(x: number, z: number) { return x >= this.x0 && x <= this.x0 + this.w - 1 && z >= this.z0 && z <= this.z0 + this.n - 1; }
   at(a: Float32Array, x: number, z: number) { const u = Math.min(this.w - 1.001, Math.max(0, x - this.x0)), v = Math.min(this.n - 1.001, Math.max(0, z - this.z0)), c = Math.floor(u), r = Math.floor(v), p = u - c, q = v - r, k = r * this.w + c, nw = a[k], ne = a[k + 1], sw = a[k + this.w], se = a[k + this.w + 1]; return p + q < 1 ? nw + (ne - nw) * p + (sw - nw) * q : se + (sw - se) * (1 - p) + (ne - se) * (1 - q); }
   level(x: number, z: number) { const c = Math.round(x - this.x0), r = Math.round(z - this.z0), v = this.wy[r * this.w + c]; return v > 1 ? v : null; }
+  /** Fill the ground up to `top` inside a polygon of [east, north] points, where the scan saw an open drop; higher ground is kept. */
+  fill(p: [number, number][], top: (e: number, n: number) => number) {
+    const es = p.map(q => q[0]), ns = p.map(q => q[1]);
+    for (let n = Math.ceil(Math.min(...ns)); n <= Math.max(...ns); n++) for (let e = Math.ceil(Math.min(...es)); e <= Math.max(...es); e++) {
+      let hit = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > n) !== (p[j][1] > n) && e < (p[j][0] - p[i][0]) * (n - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) hit = !hit;
+      const k = Math.round(-n - this.z0) * this.w + Math.round(e - this.x0); if (hit) this.y[k] = Math.max(this.y[k], top(e, n));
+    }
+  }
   box() { return new THREE.Vector4(this.x0, this.z0, this.x0 + this.w - 1, this.z0 + this.n - 1); }
 }
 export class Ground {
