@@ -3,13 +3,13 @@ import { armour, BAGS, bag, BLAST, CAUGHT, CLANG, COUGH, CROWNED, DRIP, FACE_DOW
 import { Bodies, type Pose, stand, tone } from './figure'; import { box, cloth, rod, Scene, shout, show, solid, Stars, stride, track, wear } from './gags'; import { carGeometry } from '../world/nature'; import type { Ground } from '../world/terrain'; import type { EN } from '../sim/gags';
 /** The accident-prone people at Riddergården, the schools, USN, Klækken, Follum and Eggemoen; what happens when is in sim/pranks.ts. */
 const ss = THREE.MathUtils.smoothstep, mix = THREE.MathUtils.lerp, PI = Math.PI, SKIN = '#ecc3a5', DARK = '#a56c48', PALE = '#f3d2b8', CHILD = .74, UP = new THREE.Vector3(0, 1, 0);
-const ball = (r: number, x: number, y: number, z: number, c: string, sx = 1, sy = 1, sz = 1) => tone(new THREE.SphereGeometry(r, 12, 8).scale(sx, sy, sz).translate(x, y, z), c), bump = (t: number, a: number, b: number, k = .15) => ss(t, a, a + k) * (1 - ss(t, b - k, b));
+export const ball = (r: number, x: number, y: number, z: number, c: string, sx = 1, sy = 1, sz = 1) => tone(new THREE.SphereGeometry(r, 12, 8).scale(sx, sy, sz).translate(x, y, z), c), bump = (t: number, a: number, b: number, k = .15) => ss(t, a, a + k) * (1 - ss(t, b - k, b));
 /** The trunk's angle without the legs' own answer to a slight lean. */
-const fixed = (o: Pose, lean: number, leg: [number, number]) => { o.lean = lean; const k = Math.abs(lean) < .6 ? lean * .6 : 0; o.leg = [leg[0] - k, leg[1] - k]; };
+export const fixed = (o: Pose, lean: number, leg: [number, number]) => { o.lean = lean; const k = Math.abs(lean) < .6 ? lean * .6 : 0; o.leg = [leg[0] - k, leg[1] - k]; };
 /** Flat out: 1 on the face, -1 on the back. */
-const flop = (o: Pose, k: number, way: number) => { fixed(o, way * 1.5 * k, [0, 0]); o.y = -.77 * k; if (way > 0) { o.arm = [mix(o.arm[0], 2.7, k), mix(o.arm[1], 2.7, k)]; o.side = [.14 + .3 * k, .14 + .3 * k]; } else o.side = [.14 + 1.2 * k, .14 + 1.2 * k]; };
+export const flop = (o: Pose, k: number, way: number) => { fixed(o, way * 1.5 * k, [0, 0]); o.y = -.77 * k; if (way > 0) { o.arm = [mix(o.arm[0], 2.7, k), mix(o.arm[1], 2.7, k)]; o.side = [.14 + .3 * k, .14 + .3 * k]; } else o.side = [.14 + 1.2 * k, .14 + 1.2 * k]; };
 /** A scene with axes of its own: x to the left, z ahead, the ground at the origin at y 0. */
-abstract class Stage extends Scene {
+export abstract class Stage extends Scene {
   protected stage = new THREE.Group(); protected mat = cloth(); private f: number; private y0: number;
   constructor(protected G: Ground, private spot: EN, ahead: EN) { super((x, n, out = new THREE.Vector3()) => out.set(x, G.h(x, -n), -n), 0); this.f = Math.atan2(ahead[0], -ahead[1]); this.y0 = G.h(spot[0], -spot[1]); this.stage.position.set(spot[0], this.y0, -spot[1]); this.stage.rotation.y = this.f; this.group.add(this.stage); }
   /** For a stage on paving that lies a little above the ground. */
@@ -23,7 +23,7 @@ const recolour = (b: Bodies) => { for (const m of Object.values(b.parts)) if (m.
 const puffs = (n: number, c: string, o = .7) => { const m = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshLambertMaterial({ color: c, transparent: true, opacity: o, depthWrite: false }), n); m.frustumCulled = false; return m; };
 const Q = new THREE.Quaternion(), M = new THREE.Matrix4(), S = new THREE.Vector3(), P = new THREE.Vector3(), E = new THREE.Euler(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const dot = (m: THREE.InstancedMesh, i: number, x: number, y: number, z: number, r: number) => m.setMatrixAt(i, M.makeScale(Math.max(1e-4, r), Math.max(1e-4, r), Math.max(1e-4, r)).setPosition(x, y, z));
-const facing = (dx: number, dz: number) => Math.atan2(dx, dz);
+export const facing = (dx: number, dz: number) => Math.atan2(dx, dz);
 
 /** Riddergården: the headless armour after the guide who got its helmet. */
 export class Armour extends Stage {
@@ -67,7 +67,7 @@ const board = (s: string, w: number, h: number, bg: string, fg: string) => { con
 export class Garage extends Stage {
   private car = new THREE.Group(); private pupil: Bodies; private teacher: Bodies; private lid: THREE.Group; private clip: THREE.Mesh; private smoke = puffs(22, '#2b2826', .62); private toot = shout('TUUT!', '#d8362a', 330); private halt = shout('STOPP!', '#23408a', 380); private cough = shout('HOST!', '#4a4644', 330); private stars = new Stars(); private sooty: boolean | null = null;
   constructor(G: Ground, spot: EN, ahead: EN) {
-    super(G, spot, ahead); const { mat, car } = this; motor(car, '#e8b52a'); this.lid = new THREE.Group(); this.lid.position.set(1.08, .98, 0); solid([box(1, .03, 1.42, .5, .02, 0, '#d9a51f'), box(.96, .01, 1.36, .5, 0, 0, '#3a3a3a')], this.lid, mat); car.add(this.lid); solid([box(.86, .02, 1.2, 1.56, .87, 0, '#17181a'), box(.4, .08, .5, 1.5, .9, .1, '#6f767b'), rod(.09, .09, .08, 1.7, .92, -.35, '#c23a2c')], car, mat); const sign = board('SKOLEBIL', 1.2, .3, '#ffffff', '#c22a34'); sign.position.set(-.35, 1.68, 0); car.add(sign);
+    super(G, spot, ahead); const { mat, car } = this; motor(car, '#a9b4bb'); this.lid = new THREE.Group(); this.lid.position.set(1.08, .98, 0); solid([box(1, .03, 1.42, .5, .02, 0, '#a9b4bb'), box(.96, .01, 1.36, .5, 0, 0, '#3a3a3a')], this.lid, mat); car.add(this.lid); solid([box(.86, .02, 1.2, 1.56, .87, 0, '#17181a'), box(.4, .08, .5, 1.5, .9, .1, '#6f767b'), rod(.09, .09, .08, 1.7, .92, -.35, '#c23a2c')], car, mat);
     this.pupil = new Bodies(mat, 1); car.add(this.pupil.group, this.smoke); this.teacher = new Bodies(mat, 1); this.teacher.dress(0, track('#8f979c', '#3a4148', SKIN, '#d5d2c8')); this.clip = solid([box(.24, .32, .02, 0, .32, .33, '#8a5a34'), box(.2, .26, .01, 0, .32, .345, '#f7f5ee')], this.stage, mat);
     // tool chest, tyres and an oil drum by the workshop
     this.prop(box(.9, .95, .5, 3, .48, -2.1, '#b52a2a'), ...[0, 1, 2, 3].map(i => box(.8, .02, .02, 3, .2 + i * .2, -1.84, '#e6e6e6')), ...[0, 1, 2].map(i => tone(new THREE.TorusGeometry(.26, .1, 8, 16).rotateX(PI / 2).translate(1.7, .1 + i * .2, -2.2), '#1d1e20')), rod(.29, .29, .85, 4.2, .43, -2.2, '#2f5f8f')); this.put(car, this.teacher, this.toot, this.halt, this.cough, this.stars); this.draw();
