@@ -49,6 +49,16 @@ def build(segs):
     k = np.clip(np.round(np.interp(s, d, np.arange(len(d)))).astype(int), 0, len(fl) - 1)
     return np.c_[np.interp(s, d, Q[:, 0]), np.interp(s, d, Q[:, 1])], fl[k]
 
+def fillet(P, st=4.):
+    """Straight lines between corners (x, y, radius), with an arc in every corner; a point about every st metres."""
+    o = [np.array(P[0][:2], float)]
+    for a, (x, y, R), b in zip(P, P[1:], P[2:]):
+        c = np.array([x, y], float); u, v = c - a[:2], np.array(b[:2]) - c; u /= np.hypot(*u); v /= np.hypot(*v); t = math.atan2(u[0] * v[1] - u[1] * v[0], u @ v); T = R * math.tan(abs(t) / 2); n = np.array([-u[1], u[0]]) * math.copysign(1, t); s = c - u * T; m = s + n * R
+        for k in np.linspace(0, 1, max(2, int(R * abs(t) / st) + 1)): w = k * t; q = s - m; o.append(m + [q[0] * math.cos(w) - q[1] * math.sin(w), q[0] * math.sin(w) + q[1] * math.cos(w)])
+    o.append(np.array(P[-1][:2], float)); r = [o[0]]
+    for q in o[1:]: L = math.dist(r[-1], q); k = max(1, round(L / st)); r += [r[-1] + (q - r[-1]) * j / k for j in range(1, k + 1)] if L > .5 else []
+    return [(float(x), float(y)) for x, y in r]
+
 def profile(Q, F, zfix=None, grade=.062):
     """Track height: terrain under the line, bridges and tunnels spanned from their ends, smoothed, and limited to 6.5 % (2.5 % is typical on rail)."""
     z = H.at(Q[:, 0] + E0, Q[:, 1] + N0); bad = F[:, 1] | F[:, 2]
@@ -73,8 +83,15 @@ BLUE_MID = [("street", [(26, -1664), (-11, -912), (18, -795), (8, -697), (-75, -
 # north of Hønefoss bru the blue line runs as a one-way pair around the block, like the streets: towards Almemoen by Strandgata, towards the centre by Torvgata
 BLUE_N = [("street", [(26, -1664), (-11, -912), (18, -795), (8, -697), (-75, -388), (4, -366), (61, -339), (-49, -45), (29, 166), (104, 190), (140, 240), (166, 298), (768, 1537), (808, 2162), (876, 2318), (770, 2384)])]
 Z = lambda x, y: (-400 + x * .5714, -600 - y * .5714)
-RED_A = [("street", [(44, -2661), (9, -2638), (-319, -2219), (-343, -2114), (-278, -1943), (-337, -1610), (-407, -1346), (-418, -1085), (-364, -1021), Z(464, 812)]), ("new", [Z(492, 845), Z(520, 872), Z(560, 864), Z(600, 862), Z(626, 848), Z(640, 826)]), ("blue", [-1072, -1000]), ("new", [Z(664, 676), Z(674, 648), Z(692, 622), Z(720, 612), Z(752, 625)])]
-SCHJ = [("new", [(*Z(780, 640), 1), (64, -979, 1), (167, -1028, 1), (225, -1047), (262, -1028), (272, -995), (246, -972), (200, -974)]), ("street", [(190, -975), (4, -366)])]
+# Eiklibrua, B4 in Byplan 431: one bridge for trams and people on the plan's corridor. The tram takes the southern part of the deck, 1.7 m right of the middle; the path is on the north side.
+EK_U = np.array([192, 62]) / math.hypot(192, 62); EK = lambda s, v=1.7: tuple(np.array([-20., -1040.]) + EK_U * s + np.array([EK_U[1], -EK_U[0]]) * v)
+EK_0, EK_1 = 68, 203                              # the abutments, metres from Osloveien
+# In Schjongslunden the tracks turn right off the bridge, stop beside the athletics ground, on the side towards the football stadium, and come back over their own tracks at the end of the bridge
+SCHJ_LOOP = (166, -946)
+EIKLI = [q + ((1,) if EK_0 < (np.array(q) - EK(0)) @ EK_U < EK_1 and abs((np.array(q) - EK(0)) @ [EK_U[1], -EK_U[0]]) < 1 else ()) for q in
+         fillet([(-76, -1093.6), (-42, -1090.5, 26), (*EK(5), 28), (*EK(231.5), 34), (283.5, -1016, 30), (310.5, -1107.7, 26), (266, -1111.3, 26), (*SCHJ_LOOP, 60), (156, -924)])]
+RED_A = [("street", [(44, -2661), (9, -2638), (-319, -2219), (-343, -2114), (-278, -1943), (-337, -1610), (-407, -1346), (-418, -1085), (-364, -1021), Z(464, 812)]), ("new", [Z(492, 845), Z(520, 872), Z(560, 864)] + EIKLI)]
+SCHJ = [("street", [(156, -917), (4, -366)])]
 CLIMB = [("street", [(4, -366), (61, -339), (-115, -58), (-228, -49), (-296, 34)]), ("new", [(-296, 34), (-330, 58), (-372, 68), (-420, 70), (-487, 71), (-560, 65), (-640, 64), (-681, 66)])]
 WEST = [("rail", [(-681, 66), (-2254, 83)])]   # Bergensbanen
 W = lambda x, y: (-3900 + x * 1.7143, 2200 - y * 1.7143)
@@ -95,7 +112,9 @@ EGG = [("street", [(3262, 4660), (3240, 4633), (3107, 4470), (3070, 4405), (2937
        ("new", [(-640, 64), (-560, 65), (-487, 71), (-420, 70), (-372, 68), (-330, 58), (-296, 34)]), ("street", [(-296, 34), (-228, -49), (-115, -58), (-49, -45)])]
 EGG_N = EGG + [("street", [(-49, -45), (29, 166), (104, 190), (140, 240), (166, 298), (768, 1537), (808, 2162), (876, 2318), (770, 2384)])]
 EGG_S = EGG + [("street", [(-49, -45), (29, 166), (166, 298), (768, 1537), (808, 2162), (876, 2318), (770, 2384)])]
-STOP_AT = {"syk": (-321, -2200), "univ": (28, -1735), "eikli": (-278, -1632), "bent": (-450, -1171), "raad": (-28, -1036), "schj": (146, -929), "sent": (2, -366), "stas": (-605, 65),
+def meet(a, b, c, d): a, b, c, d = (np.array(q, float) for q in (a, b, c, d)); u, v, w = b - a, d - c, c - a; return a + u * (w[0] * v[1] - w[1] * v[0]) / (u[0] * v[1] - u[1] * v[0])
+CROSS = meet(EK(0), EK(200), (266, -1111.3), SCHJ_LOOP)
+STOP_AT = {"syk": (-321, -2200), "univ": (28, -1735), "eikli": (-278, -1632), "bent": (-450, -1171), "raad": (-25, -1010), "raadR": EK(38), "schj": (294.5, -1053.5), "sent": (2, -366), "stas": (-605, 65),
            "ntorg": (100, 268), "ntorgN": (145, 252), "honen": (486, 843), "honenR": (432, 896), "gummi": (743, 1464), "nedre": (-3146, 1120), "oppen": P["oppen"], "hil": W(812, 765), "hvals": (2502, 2048), "hade": J(900, 622),
            "eggem": (3262, 4660), "eind": (2108, 6200), "hensm": (-859, 6995), "hen": (-1812, 5570), "hfoss": (-1199, 4578), "hofs": (-1318, 2325), "follum": (-1185, 1535)}
 
@@ -106,8 +125,12 @@ def report(name, Q, z, F):
 class Line:
     """One centreline with heights. Later lines copy the height of earlier ones wherever they share track."""
     done = []
-    def __init__(s, name, segs, grade=.062):
-        s.name = name; s.Q, s.F = build(segs); s.z = profile(s.Q, s.F, grade=grade); fix = np.full(len(s.z), np.nan)
+    def __init__(s, name, segs, grade=.062, cross=None):
+        s.name = name; s.Q, s.F = build(segs); s.z = profile(s.Q, s.F, grade=grade)
+        if cross is not None:                                  # where the line runs over its own tracks: both at the same height
+            d = np.hypot(*(s.Q - cross).T); m = d < 6; f = np.clip(1 - (d - 8) / 40, 0, 1); g = np.split(np.where(d < 48)[0], np.where(np.diff(np.where(d < 48)[0]) > 1)[0] + 1); z0 = float(s.z[m].mean())
+            for a in g: k = a[np.argmin(d[a])]; print("   crossing itself at", s.Q[k].round(), "height", s.z[k].round(2), "->", round(z0, 2)); s.z[a] += (z0 - s.z[k]) * f[a] * f[a] * (3 - 2 * f[a])
+        fix = np.full(len(s.z), np.nan)
         for o in Line.done:
             d, i = cKDTree(o.Q).query(s.Q); m = (d < 1.2) & np.isnan(fix) & (np.abs(o.z[i] - s.z) < 2); fix[m] = o.z[i][m]
         if (~np.isnan(fix)).any():
@@ -130,7 +153,7 @@ def track(l, s0, s1, offs, back=False):
     return np.c_[np.interp(g, d, X[:, 0]), np.interp(g, d, X[:, 1]), gaussian_filter1d(np.interp(g, d, z), 4, mode="nearest")], F[k]
 
 def main():
-    blue = Line("blue", A + BLUE_MID); blueN = Line("blue north", A + BLUE_N); red = Line("red + Heradsbygda", RED_A + SCHJ + CLIMB + WEST + LOOP + rev(CLIMB) + rev(SCHJ) + rev(RED_A))
+    blue = Line("blue", A + BLUE_MID); blueN = Line("blue north", A + BLUE_N); red = Line("red + Heradsbygda", RED_A + SCHJ + CLIMB + WEST + LOOP + rev(CLIMB) + rev(SCHJ) + rev(RED_A), cross=CROSS)
     jev = Line("Jevnaker", ROA + JEV); hau = Line("Haugsbygd", ROA + HAUG, .065)
     eggN = Line("Eggemoen north", EGG_N); eggS = Line("Eggemoen south", EGG_S)     # street running up Hvalsveien: 6.5 % on the centreline, under 7.5 % on the inside of curves, as on the steepest tram streets in Oslo and Trondheim
     half = red.s((-605, 65), 0, 9000); half2 = red.s((-605, 65), half + 3000)      # out and back passage of the station
@@ -180,12 +203,12 @@ def main():
             if a == 0 and st != "stas": i = int(26 / STEP)
             elif a == len(names) - 1 and st != "stas": i = n - 1 - int(26 / STEP)
             else:
-                key = "honenR" if st == "honen" and k[0] in "JG" else "ntorgN" if st == "ntorg" and k in ("BN", "EN") else st
+                key = "honenR" if st == "honen" and k[0] in "JG" else "ntorgN" if st == "ntorg" and k in ("BN", "EN") else "raadR" if st == "raad" and k[0] == "R" else st
                 p = np.array(STOP_AT[key]); dd = np.hypot(*(X[:, :2] - p).T); dd[:cur] = 1e9
                 loc_ = np.where((dd[1:-1] <= dd[:-2]) & (dd[1:-1] <= dd[2:]) & (dd[1:-1] < 20))[0] + 1; i = int(loc_[0]) if len(loc_) else int(np.argmin(dd))
             cur = i + 20; term = (a == 0 and k in ("RT", "BS", "RL", "RU", "JO", "JI", "GO", "GI")) or (a == len(names) - 1 and k in ("BS", "JI", "GI", "EN", "ES"))
             side = -1 if term else 1; t = X[min(i + 1, n - 1), :2] - X[i - 1, :2]; t /= np.hypot(*t); c = X[i, :2] + np.array([t[1], -t[0]]) * side * 3
-            pid = next((q for q, v in pfs.items() if v["stop"] == st and np.hypot(*(np.array(v["c"]) - c)) < 4.5), None)
+            pid = next((q for q, v in pfs.items() if v["stop"] == st and np.hypot(*(np.array(v["c"]) - c)) < 6), None)
             if pid is None: pid = f"{st}{sum(v['stop'] == st for v in pfs.values()) + 1}"; pfs[pid] = {"stop": st, "c": c.tolist(), "path": k, "s": i * STEP}
             else:                 # line up exactly with the tram that already uses this platform
                 q = pfs[pid]; o = T[q["path"]][0][int(q["s"] / STEP), :2]; frac = float((o - X[i, :2]) @ t) if abs((o - X[i, :2]) @ t) < 8 else 0

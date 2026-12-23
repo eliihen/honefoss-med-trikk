@@ -12,16 +12,23 @@ function shapes() {
   const pineN = mergeGeometries([paint(new THREE.CylinderGeometry(.012, .02, .2, 5).translate(0, .1, 0), '#5d4b3c'), ...[[.17, .36, .30], [.14, .34, .5], [.10, .32, .68], [.06, .24, .87]].map(([r, h, y]) => paint(new THREE.ConeGeometry(r, h, 7).translate(0, y, 0), '#3f5b3c', .32))]);
   const pineF = paint(new THREE.ConeGeometry(.155, .92, 5).translate(0, .54, 0), '#34482f', .34); return { leafN, leafF, pineN, pineF };
 }
+/** Sorts the trees into sets in one pass, so that the ground checks run once per tree: set() gives the number of the set, or -1 for no tree. */
+export function sortTrees(buf: ArrayBuffer, G: Ground, sets: number, set: (x: number, z: number, today: boolean) => number): ArrayBuffer[] {
+  const dv = new DataView(buf), src = new Uint8Array(buf), N = Math.floor(buf.byteLength / 6), to = new Int8Array(N), n = new Array<number>(sets).fill(0);
+  for (let i = 0; i < N; i++) { const o = i * 6, k = set(dv.getUint16(o, true) / 4 + G.m.x0, -(dv.getUint16(o + 2, true) / 4 + G.m.y0), dv.getUint8(o + 5) > 1); to[i] = k; if (k >= 0) n[k]++; }
+  const out = n.map(k => new Uint8Array(k * 6)), at = n.map(() => 0); for (let i = 0; i < N; i++) { const k = to[i]; if (k >= 0) { out[k].set(src.subarray(i * 6, i * 6 + 6), at[k]); at[k] += 6; } }
+  return out.map(o => o.buffer as ArrayBuffer);
+}
 export class Trees {
   group = new THREE.Group(); private tiles: { c: THREE.Vector3; r: number; near: THREE.InstancedMesh[]; far: THREE.InstancedMesh[]; n: number[] }[] = [];
-  constructor(buf: ArrayBuffer, G: Ground, clear: (x: number, z: number) => boolean, noise: THREE.Texture) {
+  constructor(buf: ArrayBuffer, G: Ground, /** today: the tree makes way for the tram, so it stands in today's town only. */ clear: (x: number, z: number, today: boolean) => boolean, noise: THREE.Texture) {
     // up close the crowns get leafy: mottled colour, and an outline eaten away by noise
     const leafy = new THREE.MeshLambertMaterial({ vertexColors: true }); leafy.onBeforeCompile = s => { s.uniforms.uN = { value: noise }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW,vO;').replace('#include <project_vertex>', '#include <project_vertex>\nvW=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz; vO=color;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW,vO; uniform sampler2D uN;').replace('#include <color_fragment>', `#include <color_fragment>
         if(vO.g>vO.r*1.02){ vec3 w=abs(normalize(vNormal)); float d=length(cameraPosition-vW), k=smoothstep(170.,60.,d); float a=texture2D(uN,vW.xy/9.+vW.z*.03).r, b=texture2D(uN,vW.zy/9.+vW.x*.03).r, c=texture2D(uN,vW.xz/31.).r, m=(a+b)*.5;
           float rim=abs(dot(normalize(vNormal),normalize(vViewPosition))); if(rim<(m-.36)*2.2*k) discard; diffuseColor.rgb*=mix(1.,clamp(.35+(m-.5)*3.2+c*1.15,.35,1.6),k); }`); };
     const s = shapes(), cards = leafMaterial(), cardG = cardTree(), mat = new THREE.MeshLambertMaterial({ vertexColors: true }), dv = new DataView(buf), T = 384, by = new Map<string, number[][]>(); let a = 12345; const rnd = () => ((a = (a * 16807) % 2147483647) / 2147483647);
-    for (let o = 0; o + 6 <= buf.byteLength; o += 6) { const x = dv.getUint16(o, true) / 4 + G.m.x0, z = -(dv.getUint16(o + 2, true) / 4 + G.m.y0), h = dv.getUint8(o + 4) / 6, c = dv.getUint8(o + 5); if (clear(x, z)) continue; const k = `${Math.floor(x / T)},${Math.floor(z / T)}`; if (!by.has(k)) by.set(k, []); by.get(k)!.push([x, z, h, c]); }
+    for (let o = 0; o + 6 <= buf.byteLength; o += 6) { const x = dv.getUint16(o, true) / 4 + G.m.x0, z = -(dv.getUint16(o + 2, true) / 4 + G.m.y0), h = dv.getUint8(o + 4) / 6, code = dv.getUint8(o + 5), c = code & 1; if (clear(x, z, code > 1)) continue; const k = `${Math.floor(x / T)},${Math.floor(z / T)}`; if (!by.has(k)) by.set(k, []); by.get(k)!.push([x, z, h, c]); }
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), cl = new THREE.Color();
     for (const [k, l] of by) {
       const [i, j] = k.split(',').map(Number), c = new THREE.Vector3((i + .5) * T, 0, (j + .5) * T); c.y = G.h(c.x, c.z); l.sort(() => rnd() - .5); const near: THREE.InstancedMesh[] = [], far: THREE.InstancedMesh[] = [], n: number[] = [];
@@ -45,9 +52,9 @@ export function carGeometry() {
 export const CARS = ['#d9dadb', '#f0f0ee', '#34383d', '#1f2226', '#85898d', '#6b2b2a', '#2f4a6b', '#5b6b62', '#a9a294', '#3c5568', '#c2c5c7', '#7f1f1f'].map(c => new THREE.Color(c));
 export class Parked {
   group = new THREE.Group(); lots: THREE.InstancedMesh[] = []; street: THREE.InstancedMesh[] = [];
-  constructor(buf: ArrayBuffer, G: Ground, net: Network, mat: THREE.Material, blocked: (x: number, z: number) => boolean, omit: (x: number, z: number) => boolean = () => false, noKerb: (x: number, z: number) => boolean = () => false) {
+  constructor(buf: ArrayBuffer, G: Ground, net: Network, mat: THREE.Material, blocked: (x: number, z: number) => boolean, omit: (x: number, z: number) => boolean = () => false, noKerb: (x: number, z: number) => boolean = () => false, /** Gone from phase 1, and from phase 2. */ first: (x: number, z: number) => boolean = () => false, second: (x: number, z: number) => boolean = () => false) {
     const dv = new DataView(buf), geo = carGeometry(), sets = new Map<string, number[][]>(), near = (ids: string[], x: number, z: number) => ids.some(id => { const a = net.paths[id].xyz; for (let i = 0; i < a.length; i += 9) if (Math.hypot(a[i] - x, a[i + 2] - z) < 8.5) return true; return false; });
-    for (let o = 0; o + 12 <= buf.byteLength; o += 12) { const x = dv.getInt32(o, true) / 20, z = -dv.getInt32(o + 4, true) / 20, a = dv.getInt16(o + 8, true) / 1000, k = dv.getInt16(o + 10, true); if (omit(x, z) || (k && noKerb(x, z))) continue; const g = k ? (near(['BN'], x, z) ? 's1' : 's2') : blocked(x, z) ? 's1' : `l${Math.floor(x / 700)},${Math.floor(z / 700)}`; if (!sets.has(g)) sets.set(g, []); sets.get(g)!.push([x, z, a]); }
+    for (let o = 0; o + 12 <= buf.byteLength; o += 12) { const x = dv.getInt32(o, true) / 20, z = -dv.getInt32(o + 4, true) / 20, a = dv.getInt16(o + 8, true) / 1000, k = dv.getInt16(o + 10, true); if (omit(x, z) || (k && noKerb(x, z))) continue; const g = first(x, z) ? 's1' : k ? (near(['BN'], x, z) ? 's1' : 's2') : blocked(x, z) ? 's1' : second(x, z) ? 's2' : `l${Math.floor(x / 700)},${Math.floor(z / 700)}`; if (!sets.has(g)) sets.set(g, []); sets.get(g)!.push([x, z, a]); }
     const M = new THREE.Matrix4(); let s = 1; for (const [k, l] of sets) { const m = new THREE.InstancedMesh(geo, mat, l.length); l.forEach(([x, z, a], i) => { M.makeRotationY(a).setPosition(x, G.h(x, z) + .07, z); m.setMatrixAt(i, M); m.setColorAt(i, CARS[(s = (s * 7919 + 13) % 10007) % CARS.length]); }); m.castShadow = true; m.computeBoundingSphere(); m.userData.k = k; this.group.add(m); (k[0] === 's' ? this.street : this.lots).push(m); }
   }
   phase = 0; update(cam: THREE.Vector3, f: number) { for (const m of this.group.children as THREE.InstancedMesh[]) { const s = m.boundingSphere!, k = m.userData.k as string; m.visible = s.center.distanceTo(cam) - s.radius < 1500 * f && !(k === 's1' && this.phase > 0) && !(k === 's2' && this.phase > 1); } }

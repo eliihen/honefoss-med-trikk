@@ -65,6 +65,16 @@ npm run data                         # rebuild public/data from open map data (n
   - Ground kept free of automatic trees and parked cars is defined by `heroClear` (and `developmentClear`), plus the `plots` list in `main.ts`.
 - **Landmarks with their own file:** `twist`, `glassverk`, `verkevika`, `fengselet`, `hoka` and `ringkollen` in `world/`. Each has a gag: the timing is a pure, tested loop in `sim/gags.ts` or `sim/snow.ts`, drawn by a `Scene` in `actors/gags.ts` or `actors/snow.ts` (`at(t)` jumps to a moment).
 - **Landmarks built on approach:** Riddergården, the schools, USN, Klækken, Follum and Eggemoen are subclasses of `Place` (`world/place.ts`), listed in `world/places.ts` and built the first time the camera comes within about 5 km. Their gags are timed in `sim/pranks.ts` and drawn in `actors/pranks.ts`, each on a `Stage` with its own axes (x left, z ahead). The Eggemoen runway and its paint are in the terrain shader (`world/terrain.ts`).
+- **Byplan 431:** cycle tracks, river paths, bridges, squares and the bus street from the city plan.
+  - S1 north of Nordre Torg, along Hønengata to Gummikrysset, is our own extension. It passes under the railway bridge, so there is no rail crossing there. Part kinds: `t` track, `x` tram crossing (cyclists wait for trams), `s` side street.
+  - `sim/byplanData.ts` holds the traced lines, `sim/byplan.ts` the heights, the bridges (`SPANS`) and the cyclists.
+  - `world/byplan.ts` draws it and `actors/cyclists.ts` draws the people on bikes.
+  - Shown from phase 1 with its own checkbox. Buildings in `CLEARED` are hidden while it is on.
+  - Eiklibrua (B4) is one bridge for trams and people, from phase 2 and independent of the checkbox. The track and the loop in Schjongslunden come from `EIKLI` in `pipeline/routes.py`, `sim/eikli.ts` holds the deck's cross-section and the paths, `world/tramway.ts` draws the deck and `world/eikli.ts` the path, railings and square. The deck axes in `routes.py` (`EK`) and `sim/eikli.ts` (`at`) must agree. The old school and a house (`EIKLI_CLEARED`) are hidden from phase 2.
+  - Nordre tangent (B6) continues from its bridge into a tunnel to Hønengata: `sim/tangent.ts` (line, depth, mouths) and `world/tangent.ts`. The terrain is not cut, since it is shared with phase 0; earth is laid over the mouths instead.
+  - `sim/eikliSite.ts` and `world/eikliSite.ts` hold the housing, courtyard and trees on the Eikli side, plus the school's north wing, which stays. They come with the bridge.
+  - Nothing from the plan may show in phase 0 ("I dag"). Trees and parked cars the plan removes must be hidden by phase, not left out: see `treesToday` and `treesEikli` in `main.ts` and `first`/`second` in `Parked`. A tree code of 2 or more in `trees.bin` means today only.
+  - `tests/byplan.test.ts` checks clearance to trams, buildings and water; run it after moving a line.
 - **Phases:**
   - `Centre` has a `kit` shown in every phase, an `existing` kit shown only in phase 0 (today) and a `planned` kit shown from phase 1.
   - Planned developments (Øya, Lloyds) live in `world/developments.ts`. They are built into `planned`.

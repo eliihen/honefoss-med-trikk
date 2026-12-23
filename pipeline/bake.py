@@ -111,7 +111,10 @@ for c in chains:
     if c["k"] != "path": deck = np.where(on, TX[it, 2] - (.75 if c["k"] == "rail" else .16), deck)
     bridges.append({"k": c["k"], "w": round(c["w"], 1), "name": c["name"], "p": np.round(np.c_[Q, deck], 2).ravel().tolist()})
 Bpts = np.vstack([np.array(b["p"]).reshape(-1, 3) for b in bridges])
-Btree = cKDTree(Bpts[:, :2]); Bw = np.concatenate([np.full(len(b["p"]) // 3, b["w"] / 2) for b in bridges])
+Bw = np.concatenate([np.full(len(b["p"]) // 3, b["w"] / 2) for b in bridges])
+# Eiklibrua is new, but its deck needs the same: the bank must not show through at the ends. The middle of the deck is 2.6 m left of the tracks' centreline, 6 m to each edge
+_q, _f = C["red + Heradsbygda"]; _i = np.where(_f[:, 1].astype(bool) & (_q[:, 0] > 30) & (_q[:, 0] < 190) & (_q[:, 1] < -970) & (_q[:, 1] > -1040))[0]; _u = np.array([192, 62]) / math.hypot(192, 62); Dpts = np.c_[_q[_i, :2] + 2.6 * np.array([-_u[1], _u[0]]), _q[_i, 2] - .1]
+Dtree = cKDTree(np.vstack([Bpts, Dpts])[:, :2]); Dz = np.r_[Bpts[:, 2], Dpts[:, 2]]; Dw = np.r_[Bw, np.full(len(Dpts), 3.6)]; Btree = cKDTree(Bpts[:, :2])
 # ------------------------------------------------------------------ terrain tiles: 4 m where people look closely, 16 m elsewhere
 fine = np.zeros((NT, NT), bool)
 for i in range(NT):
@@ -134,7 +137,7 @@ def ground_z(x, y, r):
     for q in range(1, 24):
         m = np.isfinite(D[:, q]); j = I[m, q]; low = Gz[j] < Gz[i[m]] - .4; z[m] = np.where(low, np.minimum(z[m], Gz[j] - .16 + np.maximum(0, D[m, q] - 4.4) * 1.1), z[m])
     # and the ground stays below bridge decks
-    d, i = Btree.query(np.c_[x, y], distance_upper_bound=16); m = np.isfinite(d); i = np.where(m, i, 0); dz = z - Bpts[i, 2]; return np.where(m & (d < Bw[i] + 3) & (dz > -.3) & (dz < 3), Bpts[i, 2] - .3, z)
+    d, i = Dtree.query(np.c_[x, y], distance_upper_bound=16); m = np.isfinite(d); i = np.where(m, i, 0); dz = z - Dz[i]; return np.where(m & (d < Dw[i] + 3) & (dz > -.3) & (dz < 3), Dz[i] - .3, z)
 def water_mask(x0, y1, res, w, h): 
     q = Wtree.query(box(x0, y1 - h * res, x0 + w * res, y1))
     return rasterize([(wat[a], 1) for a in q], (h, w), transform=from_origin(x0, y1, res, res), all_touched=False).astype(bool) if len(q) else np.zeros((h, w), bool)
@@ -195,7 +198,7 @@ log("buildings"); B = []; seen = []
 raw = [(q, w["tags"], w["id"]) for w in load("buildings") for q in polys(w) if q.area > 9]
 near = [(q, t, i) for q, t, i in raw if LX < q.centroid.x < LX + SPAN and LY < q.centroid.y < LY + SPAN]
 log(len(near), "footprints"); Bpoly = []; inside = {}
-hit = 0
+hit = 0; TODAY = {681415634, 1041655019}     # Gamle Eikli skole and a house: they stand in today's town, and are hidden by the site when the bridge opens (EIKLI_CLEARED in sim/eikli.ts)
 def on_track(q):
     from shapely import contains_xy
     c = q.centroid; b = q.bounds; j = Btr.query_ball_point([c.x, c.y], math.hypot(b[2] - b[0], b[3] - b[1]) + 3); j = np.array(j, int); new = j[~TGR[j]]; old = j[TGR[j]]
@@ -207,7 +210,7 @@ for q, t, bid in near:
     q = q.simplify(.35); 
     if q.is_empty or q.geom_type != "Polygon" or len(q.exterior.coords) < 4: continue
     if ground.any() and LineString([(0,0),(1,1)]) and ((lambda d, j: (d < np.where(TGR[np.minimum(j, len(TGR) - 1)], 1.7, 3.6)).any())(*Btr.query(np.array(q.exterior.coords))) or on_track(q)):
-        hit += 1; continue        # stands in the way of new track: reported at the end
+        if bid not in TODAY: hit += 1; continue        # stands in the way of new track: reported at the end
     b = q.bounds; s = max(1., math.sqrt(q.area) / 14); gx, gy = np.meshgrid(np.arange(b[0] + s / 2, b[2], s), np.arange(b[1] + s / 2, b[3], s)); gx, gy = gx.ravel(), gy.ravel()
     from shapely import contains_xy
     m = contains_xy(q.buffer(-.7) if q.area > 40 else q, gx, gy); 
@@ -294,7 +297,7 @@ def gt(ij): paint(LX + ij[0] * TILE, LY + (ij[1] + 1) * TILE, 1, 512, True).save
 for ij in jobs: gt(ij)
 log(len(jobs), "detail textures", sum(os.path.getsize(f"{OUT}/g_{i}_{j}.webp") for i, j in jobs) // 1024, "kB")
 # ------------------------------------------------------------------ trees: local maxima of the canopy
-log("trees"); TR = []
+log("trees"); TR, TD = [], []
 Rbuf = [g.buffer(w / 2 + 1.2) for g, c, w in RL if c < 5]; 
 for i, j in [(i, j) for j in range(NT) for i in range(NT)]:
     f = town[j, i]; x0, y1 = LX + i * TILE, LY + (j + 1) * TILE
@@ -304,7 +307,9 @@ for i, j in [(i, j) for j in range(NT) for i in range(NT)]:
     # thin out dense forest, keep every garden and street tree
     dens = ndi.uniform_filter((h > 4).astype(np.float32), 41 if f else 11)[r, c]; keep = rng.random(len(x)) < np.where(dens > .75, .9 if c_ else .42 if f else .6, np.where(dens > .4, .7, 1)); x, y, hh, dens = x[keep], y[keep], hh[keep], dens[keep]
     if not len(x): continue
-    pts = [Point(a, b) for a, b in zip(x, y)]; bad = np.zeros(len(x), bool); bad[BT.query(pts, predicate="dwithin", distance=1.2)[0]] = True; bad[RLt.query(pts, predicate="dwithin", distance=2.2)[0]] = True; bad[Wtree.query(pts, predicate="intersects")[0]] = True; bad |= Ttree.query(np.c_[x, y])[0] < 7.5
+    pts = [Point(a, b) for a, b in zip(x, y)]; bad = np.zeros(len(x), bool); bad[BT.query(pts, predicate="dwithin", distance=1.2)[0]] = True; bad[RLt.query(pts, predicate="dwithin", distance=2.2)[0]] = True; bad[Wtree.query(pts, predicate="intersects")[0]] = True; tram = Ttree.query(np.c_[x, y])[0] < 7.5
+    # trees that make way for Eiklibrua and the loop still stand in today's town: 2 is added to their code
+    now = tram & ~bad & (x > -30) & (x < 340) & (y > -1130) & (y < -930); TD.append(np.c_[x - LX, y - LY, hh, 2 + (dens > .75)][now]); bad |= tram
     x, y, hh, dens = x[~bad], y[~bad], hh[~bad], dens[~bad]; con = (rng.random(len(x)) < np.where(hh > 9, .3 + .5 * dens, .2)).astype(int)
     TR.append(np.c_[x - LX, y - LY, hh, con])
 # the ridge from Haugsbygd up to Ringkollen and on across Krokskogen, from the 4 m scan; its own random numbers leave the trees above where they are
@@ -321,7 +326,7 @@ for i, j in [(i, j) for j in range(1, 15) for i in range(12, NT)]:
 EX = cKDTree(np.vstack(TR)[:, :2] + [LX, LY]); area = unary_union(SNOW + [Point(7240, -70)]).buffer(170); x0, y0, x1, y1 = area.bounds; X, Y = np.meshgrid(np.arange(x0, x1, 7), np.arange(y0, y1, 7)); x, y = [(a.ravel() + rr.uniform(-2.8, 2.8, a.size)) for a in (X, Y)]; hh = (DOM.at(x + E0, y + N0) - DTM.at(x + E0, y + N0)); ok = (hh > 4) & (hh < 38) & (EX.query(np.c_[x, y])[0] > 4); x, y, hh = x[ok], y[ok], hh[ok]
 pts = [Point(a, b) for a, b in zip(x, y)]; ok = np.array([area.contains(p) and all(g.distance(p) > 1.5 for g in SNOW) for p in pts]); ok[BT.query(pts, predicate="dwithin", distance=2.2)[0]] = False; ok[RLt.query(pts, predicate="dwithin", distance=3.5)[0]] = False; ok[Wtree.query(pts, predicate="intersects")[0]] = False
 TR.append(np.c_[x - LX, y - LY, hh, rr.random(len(x)) < .88][ok])
-TR = np.vstack(TR); log(len(TR), "trees"); q = np.zeros(len(TR), dtype=[("x", "<u2"), ("y", "<u2"), ("h", "u1"), ("c", "u1")]); q["x"] = np.round(TR[:, 0] * 4); q["y"] = np.round(TR[:, 1] * 4); q["h"] = np.clip(TR[:, 2] * 6, 0, 255); q["c"] = TR[:, 3]; gz("trees.bin", q.tobytes())
+TR = np.vstack(TR + TD); log(len(TR), "trees", sum(map(len, TD)), "of them today only"); q = np.zeros(len(TR), dtype=[("x", "<u2"), ("y", "<u2"), ("h", "u1"), ("c", "u1")]); q["x"] = np.round(TR[:, 0] * 4); q["y"] = np.round(TR[:, 1] * 4); q["h"] = np.clip(TR[:, 2] * 6, 0, 255); q["c"] = TR[:, 3]; gz("trees.bin", q.tobytes())
 # ------------------------------------------------------------------ parked cars: rows inside real parking areas, plus kerbside along the tram streets
 log("parking"); CA = []
 for g in PK:
