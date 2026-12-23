@@ -32,6 +32,8 @@ export class Ground {
       this.tiles.push(z); this.res.push(res);
     }
   }
+  /** Lowers the ground within r of a point [east, north] to what `top` says there; null leaves it alone. Only before the terrain is drawn. */
+  carve(e: number, n: number, r: number, top: (e: number, n: number) => number | null) { const m = this.m; this.tiles.forEach((a, t) => { const res = this.res[t], k = m.tile / res + 1, x0 = m.x0 + (t % m.nt) * m.tile, y1 = m.y0 + (Math.floor(t / m.nt) + 1) * m.tile; if (e + r < x0 || e - r > x0 + m.tile || n - r > y1 || n + r < y1 - m.tile) return; for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) { const x = x0 + j * res, y = y1 - i * res; if (Math.hypot(x - e, y - n) > r) continue; const h = top(x, y); if (h !== null) a[i * k + j] = Math.min(a[i * k + j], h); } }); }
   /** Exact height of the drawn surface (same triangle split as the mesh). */
   h(x: number, z: number) {
     if (this.patch?.has(x, z)) return this.patch.at(this.patch.y, x, z); const m = this.m, fx = x - m.x0, fy = -z - m.y0; const i = Math.max(0, Math.min(m.nt - 1, Math.floor(fx / m.tile))), j = Math.max(0, Math.min(m.nt - 1, Math.floor(fy / m.tile))), t = j * m.nt + i, res = this.res[t], n = m.tile / res + 1, a = this.tiles[t];
