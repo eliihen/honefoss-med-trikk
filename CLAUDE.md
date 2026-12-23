@@ -63,6 +63,7 @@ npm run data                         # rebuild public/data from open map data (n
   - `world/centre.ts` holds the landmarks (bridges, the Lloyds factory gables, Gledeshuset, the church, the city hall, …).
   - Any OSM building id listed in `HERO` there is skipped by the generic building code.
   - Ground kept free of automatic trees and parked cars is defined by `heroClear` (and `developmentClear`), plus the `plots` list in `main.ts`.
+- **Landmarks with their own file:** `twist`, `glassverk`, `verkevika`, `fengselet`, `hoka` and `ringkollen` in `world/`. Each has a gag: the timing is a pure, tested loop in `sim/gags.ts` or `sim/snow.ts`, drawn by a `Scene` in `actors/gags.ts` or `actors/snow.ts` (`at(t)` jumps to a moment).
 - **Phases:**
   - `Centre` has a `kit` shown in every phase, an `existing` kit shown only in phase 0 (today) and a `planned` kit shown from phase 1.
   - Planned developments (Øya, Lloyds) live in `world/developments.ts`. They are built into `planned`.

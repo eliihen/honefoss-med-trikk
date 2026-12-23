@@ -83,7 +83,8 @@ export class Terrain {
           float edge=max(abs(runwayLocal.x)-882.5,abs(runwayLocal.y)-22.5);
           float feather=max(fwidth(edge),.15);
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.17,.18),1.-smoothstep(-feather,feather,edge)); }
-        { float d=length(cameraPosition-vW), g=diffuseColor.g-max(diffuseColor.r,diffuseColor.b)*.93; float k=smoothstep(-.02,.06,g);
+        { float d=length(cameraPosition-vW), g=diffuseColor.g-max(diffuseColor.r,diffuseColor.b)*.93; // green ground is grass; snow is not
+          float k=smoothstep(-.02,.06,g)*(1.-smoothstep(.45,.65,min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b))));
           float n1=texture2D(uNoise,vW.xz/2.3).r-.5, n2=texture2D(uNoise,vW.xz/19.).r-.5, n3=texture2D(uNoise,vW.xz/170.).r-.5;
           diffuseColor.rgb*=1.+(n1*(.25+.75*k)*smoothstep(160.,20.,d)*.9+n2*(${hero ? '.05' : '.12'}+.5*k)*smoothstep(1500.,150.,d)+n3*.22*k); ${hero ? '' : 'diffuseColor.rgb*=mix(vec3(1.),vec3(.37,.44,.33),k);'} }`);
     };

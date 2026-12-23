@@ -121,6 +121,7 @@ for i in range(NT):
 for x, y in np.vstack([TX[::10, :2], RP[::20, :2]]):
     for dx in (-90, 90):
         for dy in (-90, 90): fine[int((y + dy - LY) // TILE), int((x + dx - LX) // TILE)] = True
+town = fine.copy(); fine[7:9, 22:24] = True     # and at Ringkollen: ski jumps, slope and lodge
 log(int(fine.sum()), "fine tiles of", NT * NT)
 def ground_z(x, y, r):
     z = DTM.at(x + E0, y + N0)
@@ -239,7 +240,9 @@ for w in RD:
     if len(P) < 2 or t.get("tunnel") or t.get("bridge") not in (None, "no") or t.get("area") == "yes": continue
     c = CL[t["highway"]]; m = np.mean(P, 0); f = fine[int((m[1] - LY) // TILE), int((m[0] - LX) // TILE)]
     if not f and c > 1: continue
-    roads.append([c, round(wid(t) * 10), [round(v * 10) for p in LineString(P).simplify(.15).coords for v in p]])
+    # one-way streets carry their number of lanes and run in the direction of travel, so the site can tell carriageways apart when it paints the lines
+    one = t.get("oneway") in ("yes", "-1") or t.get("junction") == "roundabout"; P = P[::-1] if t.get("oneway") == "-1" else P; n_ = t.get("lanes", "1")
+    roads.append([c, round(wid(t) * 10), [round(v * 10) for p in LineString(P).simplify(.15).coords for v in p]] + ([int(n_) if n_.isdigit() else 1] if one and c < 2 else []))
 RL_ = LineString(RP[(rs >= RB["split"]) & (rs <= RB["tunnel"]), :2]).buffer(7.5); RB["away"] = [b[0] for b in B if Polygon(np.array(b[10][0], float).reshape(-1, 2) / 10).buffer(0).intersects(RL_)]; log(len(RB["away"]), "buildings under Ringeriksbanen"); gz("rail.json", json.dumps(RB, separators=(",", ":")).encode())
 rails = []
 for w in load("rail"):
@@ -250,14 +253,15 @@ for w in load("rail"):
 gz("lines.json", json.dumps({"roads": roads, "rails": rails, "bridges": bridges}, separators=(",", ":"), ensure_ascii=False).encode()); [log("  bridge", b["name"], b["k"], "deck", min(b["p"][2::3]), "-", max(b["p"][2::3])) for b in bridges if b["name"]]; log(len(roads), "roads", len(rails), "rails", len(bridges), "bridges")
 # ------------------------------------------------------------------ ground colour
 log("ground colour")
-PAL = {"field": (172, 168, 122), "meadow": (132, 146, 98), "forest": (74, 95, 63), "town": (146, 154, 122), "industry": (150, 147, 139), "retail": (152, 148, 141), "grass": (120, 144, 88), "pitch": (112, 158, 84), "track": (176, 98, 78), "sand": (206, 192, 160), "grave": (140, 164, 110), "parking": (132, 132, 134), "road": (112, 113, 118), "path": (178, 168, 146), "rail": (122, 113, 104), "water": (92, 116, 118), "square": (190, 178, 164), "cons": (182, 160, 130)}
+PAL = {"field": (172, 168, 122), "meadow": (132, 146, 98), "forest": (74, 95, 63), "town": (146, 154, 122), "industry": (150, 147, 139), "retail": (152, 148, 141), "grass": (120, 144, 88), "pitch": (112, 158, 84), "track": (176, 98, 78), "sand": (206, 192, 160), "grave": (140, 164, 110), "parking": (132, 132, 134), "road": (112, 113, 118), "path": (178, 168, 146), "rail": (122, 113, 104), "water": (92, 116, 118), "square": (190, 178, 164), "cons": (182, 160, 130), "snow": (238, 243, 247)}
 def cat(t):
     l, n, e = t.get("landuse"), t.get("natural"), t.get("leisure")
     return {"farmland": "field", "meadow": "meadow", "forest": "forest", "residential": "town", "industrial": "industry", "commercial": "retail", "retail": "retail", "grass": "grass", "cemetery": "grave", "construction": "cons", "quarry": "sand", "railway": "rail", "farmyard": "town", "recreation_ground": "grass", "military": "town", "religious": "grass", "education": "town"}.get(l) or {"wood": "forest", "scrub": "meadow", "grassland": "grass", "sand": "sand"}.get(n) or {"pitch": "pitch", "park": "grass", "track": "track", "garden": "grass"}.get(e)
 LU = sorted(((g, cat(w["tags"])) for w in load("landuse") if cat(w["tags"]) for g in polys(w)), key=lambda a: -a[0].area + (1e12 if a[1] in ("town", "industry", "retail", "field", "meadow") else 0) * -1)
 PK = [g for w in load("parking") if w["tags"].get("parking") not in ("underground", "multi-storey") for g in polys(w)]
 LUt, PKt = STRtree([g for g, _ in LU]), STRtree(PK); RL = [(LineString(np.array(r[2]).reshape(-1, 2) / 10), r[0], r[1] / 10) for r in roads]; RLt = STRtree([r[0] for r in RL]); RRl = [LineString(np.array(r[1]).reshape(-1, 2) / 10) for r in rails if r[0] == 0]; RRt = STRtree(RRl)
-rng = np.random.default_rng(3); noise = ndi.gaussian_filter(rng.normal(size=(512, 512)), 6, mode="wrap") * 12 + ndi.gaussian_filter(rng.normal(size=(512, 512)), 1.2, mode="wrap") * 2.2; noise /= noise.std()
+SNOW = [q for w in load("landuse") if w["id"] in (16471283, 16471584) for g in polys(w) for q in getattr(g.buffer(-1), "geoms", [g.buffer(-1)])]     # Ringkollen hoppanlegg and alpinbakke, snow all year round like the trails at Eggemoen
+SNOWS = unary_union(SNOW); rng = np.random.default_rng(3); noise = ndi.gaussian_filter(rng.normal(size=(512, 512)), 6, mode="wrap") * 12 + ndi.gaussian_filter(rng.normal(size=(512, 512)), 1.2, mode="wrap") * 2.2; noise /= noise.std()
 def canopy(x0, y1, res, n):
     c = np.arange(n) * res + res / 2; X, Y = np.meshgrid(x0 + c, y1 - c); return (DOM.at(X.ravel() + E0, Y.ravel() + N0) - DTM.at(X.ravel() + E0, Y.ravel() + N0)).reshape(n, n)
 def paint(x0, y1, res, n, detail):
@@ -272,11 +276,14 @@ def paint(x0, y1, res, n, detail):
     f = np.clip((ndi.gaussian_filter((h > 3).astype(np.float32), 5 / res) - .35) * 2.4, 0, 1)      # real canopy from the laser scan
     im = Image.fromarray(a.astype(np.uint8)); a = a * (1 - f[..., None]) + np.array(PAL["forest"]) * f[..., None]
     im = Image.fromarray(a.clip(0, 255).astype(np.uint8)).resize((m, m), Image.NEAREST); d = ImageDraw.Draw(im)
+    for g in SNOW:
+        if g.intersects(bb): fill(g, PAL["snow"])
     for i in PKt.query(bb): fill(PK[i], PAL["parking"])
     for i in sorted(RLt.query(bb), key=lambda i: -RL[i][1]):
         g, c, w = RL[i]; 
         if not detail and c > 1: continue
-        d.line(xy(g.coords), fill=PAL["road" if c < 3 else "square" if c == 3 else "path"], width=max(1, round(w * k)), joint="curve")
+        if c > 3 and g.intersects(SNOWS): g = g.difference(SNOWS)     # footpaths are under the snow on the slopes
+        for g in getattr(g, "geoms", [g]): d.line(xy(g.coords), fill=PAL["road" if c < 3 else "square" if c == 3 else "path"], width=max(1, round(w * k)), joint="curve")
     for i in RRt.query(bb): d.line(xy(RRl[i].coords), fill=PAL["rail"], width=max(1, round(4.4 * k)), joint="curve")
     for i in Wtree.query(bb): fill(wat[i], PAL["water"])
     a = np.asarray(im.resize((n, n), Image.BOX) if ss > 1 else im).astype(np.float32); N_ = np.tile(noise, (n // 512 + 1, n // 512 + 1))[:n, :n]
@@ -290,8 +297,8 @@ log(len(jobs), "detail textures", sum(os.path.getsize(f"{OUT}/g_{i}_{j}.webp") f
 log("trees"); TR = []
 Rbuf = [g.buffer(w / 2 + 1.2) for g, c, w in RL if c < 5]; 
 for i, j in [(i, j) for j in range(NT) for i in range(NT)]:
-    f = fine[j, i]; x0, y1 = LX + i * TILE, LY + (j + 1) * TILE
-    if not f and not fine[max(0, j - 1):j + 2, max(0, i - 1):i + 2].any(): continue
+    f = town[j, i]; x0, y1 = LX + i * TILE, LY + (j + 1) * TILE
+    if not f and not town[max(0, j - 1):j + 2, max(0, i - 1):i + 2].any(): continue
     res = 1 if f else 4; n = TILE // res; h = canopy(x0, y1, res, n); hs = ndi.gaussian_filter(h, .9 / res if f else .1); c_ = f and -400 < x0 + 256 < 400 and -400 < y1 - 256 < 400; w = 5 if c_ else 7 if f else 5
     mk = (hs == ndi.maximum_filter(hs, w)) & (hs > 3.2) & (hs < 38); r, c = np.where(mk); x = x0 + (c + .5) * res; y = y1 - (r + .5) * res; hh = hs[r, c]
     # thin out dense forest, keep every garden and street tree
@@ -300,6 +307,20 @@ for i, j in [(i, j) for j in range(NT) for i in range(NT)]:
     pts = [Point(a, b) for a, b in zip(x, y)]; bad = np.zeros(len(x), bool); bad[BT.query(pts, predicate="dwithin", distance=1.2)[0]] = True; bad[RLt.query(pts, predicate="dwithin", distance=2.2)[0]] = True; bad[Wtree.query(pts, predicate="intersects")[0]] = True; bad |= Ttree.query(np.c_[x, y])[0] < 7.5
     x, y, hh, dens = x[~bad], y[~bad], hh[~bad], dens[~bad]; con = (rng.random(len(x)) < np.where(hh > 9, .3 + .5 * dens, .2)).astype(int)
     TR.append(np.c_[x - LX, y - LY, hh, con])
+# the ridge from Haugsbygd up to Ringkollen and on across Krokskogen, from the 4 m scan; its own random numbers leave the trees above where they are
+rr = np.random.default_rng(11)
+for i, j in [(i, j) for j in range(1, 15) for i in range(12, NT)]:
+    if town[max(0, j - 1):j + 2, max(0, i - 1):i + 2].any(): continue
+    x0, y1 = LX + i * TILE, LY + (j + 1) * TILE; near = 20 <= i <= 25 and 5 <= j <= 10; h = canopy(x0, y1, 4, 128); hs = ndi.gaussian_filter(h, .1); mk = (hs == ndi.maximum_filter(hs, 3)) & (hs > 3.2) & (hs < 38); r, c = np.where(mk)
+    x = x0 + (c + rr.random(len(c))) * 4; y = y1 - (r + rr.random(len(r))) * 4; hh = hs[r, c]; dens = ndi.uniform_filter((h > 4).astype(np.float32), 11)[r, c]; keep = rr.random(len(x)) < (.95 if near else .3); x, y, hh, dens = x[keep], y[keep], hh[keep], dens[keep]
+    if not len(x): continue
+    pts = [Point(a, b) for a, b in zip(x, y)]; bad = np.zeros(len(x), bool); bad[BT.query(pts, predicate="dwithin", distance=1.8)[0]] = True; bad[RLt.query(pts, predicate="dwithin", distance=3)[0]] = True; bad[Wtree.query(pts, predicate="intersects")[0]] = True
+    for g in SNOW: bad |= np.array([g.distance(q) < 1 for q in pts])
+    x, y, hh, dens = x[~bad], y[~bad], hh[~bad], dens[~bad]; TR.append(np.c_[x - LX, y - LY, hh, (rr.random(len(x)) < np.where(hh > 7, .55 + .4 * dens, .35)).astype(int)])     # mostly spruce up here
+# close to the slopes and the lodge the spruces stand shoulder to shoulder: one for every 7 m of canopy
+EX = cKDTree(np.vstack(TR)[:, :2] + [LX, LY]); area = unary_union(SNOW + [Point(7240, -70)]).buffer(170); x0, y0, x1, y1 = area.bounds; X, Y = np.meshgrid(np.arange(x0, x1, 7), np.arange(y0, y1, 7)); x, y = [(a.ravel() + rr.uniform(-2.8, 2.8, a.size)) for a in (X, Y)]; hh = (DOM.at(x + E0, y + N0) - DTM.at(x + E0, y + N0)); ok = (hh > 4) & (hh < 38) & (EX.query(np.c_[x, y])[0] > 4); x, y, hh = x[ok], y[ok], hh[ok]
+pts = [Point(a, b) for a, b in zip(x, y)]; ok = np.array([area.contains(p) and all(g.distance(p) > 1.5 for g in SNOW) for p in pts]); ok[BT.query(pts, predicate="dwithin", distance=2.2)[0]] = False; ok[RLt.query(pts, predicate="dwithin", distance=3.5)[0]] = False; ok[Wtree.query(pts, predicate="intersects")[0]] = False
+TR.append(np.c_[x - LX, y - LY, hh, rr.random(len(x)) < .88][ok])
 TR = np.vstack(TR); log(len(TR), "trees"); q = np.zeros(len(TR), dtype=[("x", "<u2"), ("y", "<u2"), ("h", "u1"), ("c", "u1")]); q["x"] = np.round(TR[:, 0] * 4); q["y"] = np.round(TR[:, 1] * 4); q["h"] = np.clip(TR[:, 2] * 6, 0, 255); q["c"] = TR[:, 3]; gz("trees.bin", q.tobytes())
 # ------------------------------------------------------------------ parked cars: rows inside real parking areas, plus kerbside along the tram streets
 log("parking"); CA = []

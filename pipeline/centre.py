@@ -63,12 +63,12 @@ def make(wat, base, log=print):
     poly([(-108, 100), (-160, 98), (-190, 78), (-160, 50), (-118, 40), (-108, 40)], "yard"); poly([(-150, -60), (-60, -48), (-36, -60), (-80, -160), (-160, -160)], "yard")
     poly([(-42, -13), (-37, 18), (-26, 20), (-6, 72), (6, 72), (15, 66), (31, 40), (40, 24), (41.6, 14), (41, -14), (45, -21), (64, -31), (80, -40), (92, -52), (70, -66), (36, -78), (10, -84), (-6, -76), (-13, -66), (-24, -58), (-34, -46), (-35, -20)], "lot"); poly([(90, -40), (140, -60), (140, -80), (92, -72)], "lot")
     poly([(60, 200), (90, 185), (115, 178), (116, 150), (60, 140), (40, 140), (30, 150), (40, 195)], "yard"); poly([(-60, 262), (140, 262), (140, 205), (60, 205), (-40, 200), (-90, 215), (-110, 262)], "yard")
-    for c, wd_, p in sorted(L["roads"], key=lambda r: -r[0]):
+    for c, wd_, p, *_ in sorted(L["roads"], key=lambda r: -r[0]):
         q = np.array(p).reshape(-1, 2) / 10
         if ((q[:, 0] > CX0 - 30) & (q[:, 0] < CX1 + 30) & (q[:, 1] > CY0 - 30) & (q[:, 1] < CY1 + 30)).any() and c > 1:
             if c == 2 and ((q[:, 0] > -40) & (q[:, 0] < 95) & (q[:, 1] > -80) & (q[:, 1] < 72)).any(): continue
             line(q, max(1.8, wd_ / 10), "lot" if c == 2 else "side")
-    car = [LineString(np.array(p).reshape(-1, 2) / 10).buffer(wd_ / 20 + .35) for c, wd_, p in L["roads"] if c <= 1]; deck = LineString([(-62, -22), (-50, 6)]).buffer(6.6); U = unary_union(car + [deck]).buffer(4).buffer(-4); shape(U.buffer(1.9), "side"); shape(U, "road")
+    car = [LineString(np.array(p).reshape(-1, 2) / 10).buffer(wd_ / 20 + .35) for c, wd_, p, *_ in L["roads"] if c <= 1]; deck = LineString([(-62, -22), (-50, 6)]).buffer(6.6); U = unary_union(car + [deck]).buffer(4).buffer(-4); shape(U.buffer(1.9), "side"); shape(U, "road")
     # car park markings, measured from the photo
     def bays(x0, x1, y0, y1, st=2.72, mid=None):
         n = round((y1 - y0) / st); [line([(x0, y0 + i * (y1 - y0) / n), (x1, y0 + i * (y1 - y0) / n)], .13, "white") for i in range(n + 1)]

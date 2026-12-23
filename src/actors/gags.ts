@@ -4,20 +4,20 @@ import { Bodies, Look, Pose, stand, tone } from './figure';
 /** The accident-prone people at The Twist, Hadeland Glassverk, Fengselet and the HØKA depot, in the scene's own coordinates. */
 type Place = (x: number, n: number, out?: THREE.Vector3) => THREE.Vector3;
 const ss = THREE.MathUtils.smoothstep, mix = THREE.MathUtils.lerp, PI = Math.PI, SKIN = '#ecc3a5', DARK = '#a56c48';
-const cloth = () => new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-const solid = (g: THREE.BufferGeometry[], to: THREE.Object3D, mat: THREE.Material) => { const m = new THREE.Mesh(mergeGeometries(g), mat); m.castShadow = m.receiveShadow = true; to.add(m); return m; };
-const rod = (a: number, b: number, h: number, x: number, y: number, z: number, c: string, n = 12) => tone(new THREE.CylinderGeometry(a, b, h, n).translate(x, y, z), c), box = (w: number, h: number, d: number, x: number, y: number, z: number, c: string) => tone(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c);
+export const cloth = () => new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+export const solid = (g: THREE.BufferGeometry[], to: THREE.Object3D, mat: THREE.Material) => { const m = new THREE.Mesh(mergeGeometries(g), mat); m.castShadow = m.receiveShadow = true; to.add(m); return m; };
+export const rod = (a: number, b: number, h: number, x: number, y: number, z: number, c: string, n = 12) => tone(new THREE.CylinderGeometry(a, b, h, n).translate(x, y, z), c), box = (w: number, h: number, d: number, x: number, y: number, z: number, c: string) => tone(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c);
 /** Sprite with a word or a sign, as in a comic strip. */
-const shout = (s: string, c: string, w = 128) => { const e = document.createElement('canvas'); e.width = w; e.height = 128; const g = e.getContext('2d')!; g.font = '900 100px "PT Sans", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 16; g.lineJoin = 'round'; g.strokeStyle = '#fff'; g.fillStyle = c; g.strokeText(s, w / 2, 68, w - 20); g.fillText(s, w / 2, 68, w - 20); const t = new THREE.CanvasTexture(e); t.colorSpace = THREE.SRGBColorSpace; const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); o.userData.w = w / 128; o.visible = false; return o; };
-const show = (o: THREE.Sprite, k: number, x: number, y: number, z: number, s = .55) => { o.visible = k > .02; const h = s * Math.max(.01, k); o.scale.set(h * o.userData.w, h, 1); o.position.set(x, y, z); };
+export const shout = (s: string, c: string, w = 128) => { const e = document.createElement('canvas'); e.width = w; e.height = 128; const g = e.getContext('2d')!; g.font = '900 100px "PT Sans", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 16; g.lineJoin = 'round'; g.strokeStyle = '#fff'; g.fillStyle = c; g.strokeText(s, w / 2, 68, w - 20); g.fillText(s, w / 2, 68, w - 20); const t = new THREE.CanvasTexture(e); t.colorSpace = THREE.SRGBColorSpace; const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); o.userData.w = w / 128; o.visible = false; return o; };
+export const show = (o: THREE.Sprite, k: number, x: number, y: number, z: number, s = .55) => { o.visible = k > .02; const h = s * Math.max(.01, k); o.scale.set(h * o.userData.w, h, 1); o.position.set(x, y, z); };
 /** Stars circling over a sore head. */
-class Stars { group = new THREE.Group(); private s = Array.from({ length: 4 }, () => shout('★', '#f2b01e')); constructor() { this.group.add(...this.s); } set(on: number, x: number, y: number, z: number, t: number) { this.s.forEach((o, i) => { const a = t * 4.5 + i * PI / 2; show(o, on, x + Math.cos(a) * .34, y + .05 * Math.sin(a * 2), z + Math.sin(a) * .34, .24); }); } }
-const track = (shirt: string, legs: string, skin = SKIN, hair = '#4a3426'): Look => ({ shirt, shorts: legs, socks: legs, skin, hair, hands: skin, track: true });
+export class Stars { group = new THREE.Group(); private s = Array.from({ length: 4 }, () => shout('★', '#f2b01e')); constructor() { this.group.add(...this.s); } set(on: number, x: number, y: number, z: number, t: number) { this.s.forEach((o, i) => { const a = t * 4.5 + i * PI / 2; show(o, on, x + Math.cos(a) * .34, y + .05 * Math.sin(a * 2), z + Math.sin(a) * .34, .24); }); } }
+export const track = (shirt: string, legs: string, skin = SKIN, hair = '#4a3426'): Look => ({ shirt, shorts: legs, socks: legs, skin, hair, hands: skin, track: true });
 /** Walking or running legs and arms. a: size of the stride. */
-const stride = (o: Pose, phase: number, a: number, arms = true) => { const s = Math.sin(phase), c = Math.cos(phase); o.leg = [s * a, -s * a]; o.knee = [.06 + Math.max(0, c) * 1.4 * a, .06 + Math.max(0, -c) * 1.4 * a]; if (arms) { o.arm = [-s * a * .9, s * a * .9]; o.elbow = [.25 + a, .25 + a]; } o.y = Math.abs(c) * .055 * a; };
+export const stride = (o: Pose, phase: number, a: number, arms = true) => { const s = Math.sin(phase), c = Math.cos(phase); o.leg = [s * a, -s * a]; o.knee = [.06 + Math.max(0, c) * 1.4 * a, .06 + Math.max(0, -c) * 1.4 * a]; if (arms) { o.arm = [-s * a * .9, s * a * .9]; o.elbow = [.25 + a, .25 + a]; } o.y = Math.abs(c) * .055 * a; };
 /** Puts a figure down leaning sideways over the soles of its feet instead of round its hips. */
 const lean = (men: Bodies, i: number, p: THREE.Vector3, face: number, roll: number, o: Pose) => { const s = Math.sin(roll) * .92; o.roll = roll; o.y += .92 * (Math.cos(roll) - 1) + .17 * Math.abs(Math.sin(roll)); men.place(i, p.x - s * Math.cos(face), p.y, p.z + s * Math.sin(face), face, o); };
-abstract class Scene {
+export abstract class Scene {
   group = new THREE.Group(); protected time = 0; private from: number;
   constructor(protected place: Place, start = 0) { this.time = start; this.from = start; }
   protected abstract draw(): void;
@@ -27,7 +27,7 @@ abstract class Scene {
   update(dt: number, near: boolean) { this.group.visible = near; if (near && dt > 0) { this.time += Math.min(dt, .1); this.draw(); } }
 }
 /** Hangs an accessory on a figure's trunk. */
-const wear = (m: THREE.Object3D, men: Bodies, i: number) => { m.matrixAutoUpdate = false; men.parts.torso.getMatrixAt(i, m.matrix); m.matrixWorldNeedsUpdate = true; };
+export const wear = (m: THREE.Object3D, men: Bodies, i: number) => { m.matrixAutoUpdate = false; men.parts.torso.getMatrixAt(i, m.matrix); m.matrixWorldNeedsUpdate = true; };
 
 /** Three visitors on the bank try to see The Twist the right way up. */
 export class Tilters extends Scene {
