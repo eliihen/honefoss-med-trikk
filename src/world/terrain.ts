@@ -82,7 +82,17 @@ export class Terrain {
           vec2 runwayLocal=vec2(dot(runwayOffset,runwayAxis),dot(runwayOffset,vec2(-runwayAxis.y,runwayAxis.x)));
           float edge=max(abs(runwayLocal.x)-882.5,abs(runwayLocal.y)-22.5);
           float feather=max(fwidth(edge),.15);
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.17,.18),1.-smoothstep(-feather,feather,edge)); }
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.17,.18),1.-smoothstep(-feather,feather,edge));
+          // white paint: edge lines, centre dashes, piano keys and the numbers 04 and 22, each read by a pilot coming in
+          if(edge<0.){ vec2 q=runwayLocal; float side=q.x<0.?1.:-1.; vec2 a=vec2(q.x*side+882.5,q.y*side); float w=max(fwidth(q.x),fwidth(q.y))*.7+.02;
+            #define BOX(cx,cy,hx,hy) (1.-smoothstep(-w,w,max(abs(a.x-(cx))-(hx),abs(a.y-(cy))-(hy))))
+            float m=1.-smoothstep(-w,w,abs(abs(q.y)-21.6)-.45);
+            m=max(m,(1.-smoothstep(-w,w,abs(q.y)-.45))*(1.-smoothstep(-w,w,abs(mod(q.x+25.,50.)-25.)-15.))*step(abs(q.x),800.));
+            m=max(m,BOX(21.,0.,15.,19.5)*(1.-smoothstep(-w,w,abs(mod(abs(a.y)-1.6,3.6)-1.8)-.9))*step(1.6,abs(a.y)));
+            if(side>0.){ m=max(m,BOX(54.,-3.6,9.,2.7)*(1.-BOX(54.,-3.6,7.2,1.3))); m=max(m,max(BOX(54.,5.,9.,.75),max(BOX(51.,3.3,.8,3.1),BOX(57.,1.,6.,.75)))); }
+            else for(int i=0;i<2;i++){ float c=i==0?-3.6:3.6; m=max(m,max(max(BOX(46.,c,.9,2.7),BOX(54.,c,.9,2.7)),max(BOX(62.,c,.9,2.7),max(BOX(50.,c-2.,4.,.7),BOX(58.,c+2.,4.,.7))))); }
+            #undef BOX
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.8,.77),clamp(m,0.,1.)*.9); } }
         { float d=length(cameraPosition-vW), g=diffuseColor.g-max(diffuseColor.r,diffuseColor.b)*.93; // green ground is grass; snow is not
           float k=smoothstep(-.02,.06,g)*(1.-smoothstep(.45,.65,min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b))));
           float n1=texture2D(uNoise,vW.xz/2.3).r-.5, n2=texture2D(uNoise,vW.xz/19.).r-.5, n3=texture2D(uNoise,vW.xz/170.).r-.5;

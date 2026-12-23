@@ -18,3 +18,12 @@ export const boards = (g: Paint, c: string, line: string, lying = false, step = 
 /** Warm light thrown up a wall at night. */
 export const uplight = (g: Paint, x: number, r: number, h: number, c = '255,186,74') => { const e = g.e, q = e.createRadialGradient(x, .3, 0, x, .3, h); q.addColorStop(0, `rgba(${c},.85)`); q.addColorStop(.45, `rgba(${c},.34)`); q.addColorStop(1, `rgba(${c},0)`); e.fillStyle = q; e.fillRect(x - r, 0, r * 2, h); };
 export const inPoly = (x: number, n: number, p: P2[]) => { let r = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > n) !== (p[j][1] > n) && x < (p[j][0] - p[i][0]) * (n - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) r = !r; return r; };
+export interface Shell { base: number; top: number; side: string; roof?: string | null; cap?: string; scale?: number; /** shorter walls are left plain */ min?: number; /** draws one wall: its length, heights to drawing, the way it faces and its middle */ draw: (g: Paint, L: number, y: (h: number) => number, out: P2, mid: P2) => void }
+/** Flat-roofed building on any footprint, with a painted wall along every side that is long enough. */
+export function shell(K: Kit, p: P2[], o: Shell) {
+  let A = 0; p.forEach((a, i) => { const b = p[(i + 1) % p.length]; A += a[0] * b[1] - b[0] * a[1]; }); const q = A > 0 ? p : [...p].reverse();
+  q.forEach((a, i) => { const b = q[(i + 1) % q.length], L = hyp(a, b); if (L < .02) return; if (L < (o.min ?? 2.4)) K.quad('plain', [...a, o.base], [...b, o.base], [...b, o.top], [...a, o.top], o.side); else K.wall(a, [b[0] - a[0], b[1] - a[1]], [[0, o.base], [L, o.base], [L, o.top], [0, o.top]], g => o.draw(g, L, h => h - o.base, [(b[1] - a[1]) / L, -(b[0] - a[0]) / L], [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]), o.scale ?? 11); });
+  if (o.roof !== null) K.flat('plain', q, o.top - .3, o.roof ?? '#6f7375'); if (o.cap) K.beam([...q, q[0]].map(([x, n]) => [x, n, o.top]), -.1, .1, -.16, .05, o.cap); return q;
+}
+/** An even row of windows between x0 and x1. */
+export const row = (g: Paint, x0: number, x1: number, y: number, w: number, h: number, step: number, o: Parameters<Paint['win']>[4] = {}) => { const n = Math.max(1, Math.floor((x1 - x0 - w) / step) + 1), m = (x1 - x0 - (n - 1) * step - w) / 2; if (x1 - x0 < w) return; for (let i = 0; i < n; i++) g.win(x0 + m + i * step, y, w, h, o); };
