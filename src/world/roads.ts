@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Bridge, Lines } from '../data'; import type { Ground } from './terrain'; import type { Water } from './water'; import { col, Mesher, RPoint } from './ribbon'; import { lanesOf, Markings, type MPoint } from './markings'; import { cut } from './cut';
+import type { Bridge, Lines } from '../data'; import type { Ground } from './terrain'; import type { Water } from './water'; import { col, Mesher, RPoint } from './ribbon'; import { lanesOf, Markings, type MPoint } from './markings'; import { cut } from './cut'; import { yardGone } from './stationplan';
 const T = 512, key = (x: number, z: number) => `${Math.floor(x / T)},${Math.floor(z / T)}`;
 export const plain = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 /** Pulls a surface towards the camera in depth only, so that ground drawn with coarser triangles never cuts through it. */
@@ -20,7 +20,7 @@ export class Decks { // height of bridge decks, for cars and people
 type Box = (x: number, z: number) => boolean;
 export class Roads {
   night = { value: 0 }; roads: Tiles; rails: Tiles; /** Stretches of siding that make way for the platforms of the green line in phase 4. */ sidings: Tiles; /** Sidings that make way for the new station when Ringeriksbanen is on. */ yard: Tiles; bridges: Tiles; decks = new Decks();
-  constructor(lines: Lines, G: Ground, water: Water, railSkip: Box, painted: Box = () => false, own: (b: Bridge) => boolean = () => false, platform: Box = () => false, station: Box = () => false) {
+  constructor(lines: Lines, G: Ground, water: Water, railSkip: Box, painted: Box = () => false, own: (b: Bridge) => boolean = () => false, platform: Box = () => false, station: Box = yardGone) {
     const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
     mat.onBeforeCompile = s => { s.uniforms.uNight = this.night; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aR; attribute vec4 aM; varying vec3 vR; varying vec4 vM;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR=aR; vM=aM;').replace('#include <project_vertex>', LIFT('.22+.035*(5.-floor(aR.z/100.))'));
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vR; varying vec4 vM; uniform float uNight;').replace('#include <emissivemap_fragment>', `if(vR.z<300.){ vec2 q=vec2((fract(vR.y/34.)-.5)*34.,vR.x-(vR.z-floor(vR.z/100.)*100.)*.4); totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.72,.42)*uNight*(.05+.95*exp(-dot(q,q)/42.)); }`).replace('#include <map_fragment>', `float c=floor(vR.z/100.), hw=(vR.z-c*100.)*.5; float f=max(fwidth(vR.x),.01); vec3 a=vec3(.155,.157,.165); if(c>1.5)a=vec3(.2,.2,.205); if(c>2.5)a=vec3(.46,.42,.37); if(c>3.5)a=vec3(.26,.255,.25); if(c>4.5)a=vec3(.40,.35,.27);

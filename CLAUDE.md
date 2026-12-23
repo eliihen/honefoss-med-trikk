@@ -67,6 +67,7 @@ npm run data                         # rebuild public/data from open map data (n
 - **The new Hønefoss station** exists only while Ringeriksbanen is shown (`railShown()` in `main.ts`, phase 2 and up).
   - `world/stationplan.ts` holds its outlines and levels (no drawing, tested in `tests/newstation.test.ts`) and `world/newstation.ts` draws it.
   - `world/cut.ts` leaves out the ground and roads where the square and the car park are dug in. Trees, parked cars (`stationMakesWay`) and sidings (`yardGone`, `roads.yard`) are hidden by the same switch, so today's station comes back unchanged.
+  - `stationFrame` in `main.ts` does the switching. The train stands at the 250 m island platform (`FRONT` in `sim/rail.ts`), and riders reach it from below (`up`, `down` and `hall` in `sim/sim.ts`).
 - **Landmarks built on approach:** Riddergården, the schools, USN, Klækken, Follum, Eggemoen and the industrial halls by the railway (`gruva.ts`) are subclasses of `Place` (`world/place.ts`), listed in `world/places.ts` and built the first time the camera comes within about 5 km. Their gags are timed in `sim/pranks.ts` and drawn in `actors/pranks.ts` (the bitcoin mine in `actors/mine.ts`), each on a `Stage` with its own axes (x left, z ahead). The Eggemoen runway and its paint are in the terrain shader (`world/terrain.ts`).
 - **Phases:**
   - `Centre` has a `kit` shown in every phase, an `existing` kit shown only in phase 0 (today) and a `planned` kit shown from phase 1.
@@ -92,5 +93,5 @@ npm run data                         # rebuild public/data from open map data (n
 - Visual work is checked in the browser against reference images. `reference/` holds the network map and the tram illustration; `design-qa.md` is an earlier QA note.
 - A repeatable view:
   - `app.rig.to(app.V(x, app.G.h(x, -n) + 3, -n), dist, pitch, yaw, .1)` sets an orbit view.
-  - `app.rig.pose(app.V(e, y, -n), bearing, down, roll, hfov, ground)` sets an eye-level view.
+  - `app.rig.pose(app.V(e, y, -n), bearing, down, roll, hfov, ground)` sets an eye-level view. All its angles, `hfov` included, are in radians.
   - Hide `#ui` before taking screenshots.
