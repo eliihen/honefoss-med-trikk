@@ -12,6 +12,7 @@ import { TWIST_BUILDINGS, twistClear } from './twist'; import { RINGKOLLEN_BUILD
 import { pierClear } from './verkevika';
 import { GLASS_BUILDINGS, glassClear } from './glassverk';
 import { PRISON_BUILDINGS, prisonClear } from './fengselet';
+import { Memorial } from './memorial';
 import { buildKvartalet, KVARTALET_BUILDINGS } from './kvartalet';
 import { buildStation, STATION_BUILDINGS, stationClear } from './station';
 /** Buildings modelled by hand here instead of from the general footprint code. */
@@ -30,14 +31,14 @@ export class Centre {
   setPhase(phase: number) { this.phase = phase; this.planned.group.visible = phase > 0; this.existing.group.visible = phase === 0; this.lloydsNew.group.visible = phase > 0 && this.lloyds; this.lloydsNow.group.visible = !this.lloydsNew.group.visible; }
   /** With the tram: the planned Lloyds development (on), or the Lloyds buildings as they stand today (off). */
   setLloyds(on: boolean) { this.lloyds = on; this.setPhase(this.phase); }
-  kit = new Kit(); group = this.kit.group; lamps: P3[] = []; private leaf: THREE.MeshLambertMaterial; falls: THREE.ShaderMaterial; private glow: THREE.Points | null = null;
+  kit = new Kit(); group = this.kit.group; lamps: P3[] = []; private leaf: THREE.MeshLambertMaterial; falls: THREE.ShaderMaterial; private glow: THREE.Points | null = null; private memorial: Memorial;
   constructor(private G: Ground, private tram: Float32Array, carMat: THREE.Material, time: { value: number }, amb: { value: number }, noise: THREE.Texture) {
     this.leaf = leafMaterial(); this.falls = new THREE.ShaderMaterial({ uniforms: { uTime: time, uAmb: amb, uN: { value: noise }, uCol: { value: new THREE.Color('#ffffff') } }, transparent: true, side: THREE.DoubleSide, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
       fragmentShader: `varying vec2 u; uniform float uTime,uAmb; uniform sampler2D uN; uniform vec3 uCol; void main(){ float a=texture2D(uN,vec2(u.x/2.6,u.y/26.+uTime*.16)).r, b=texture2D(uN,vec2(u.x/.9+.3,u.y/17.+uTime*.23)).r; float f=smoothstep(.36,.66,a*.55+b*.5); vec3 c=mix(vec3(.20,.19,.165),uCol*1.15,f)*uAmb; gl_FragColor=vec4(c,mix(.55,.97,f));
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       }` });
-    buildStation(this.kit, this.existing, (x, n) => this.h(x, n)); this.gable(); this.south(); this.factory(); this.office(); this.small(); this.gledeshuset(); this.shops(); this.church(); this.townHall(); this.bridge(); this.river(); this.viaduct(); this.far(); this.street(carMat); this.plants(); buildKuben(this.kit); buildSentrum(this.kit, G); buildK13(this.kit, G); buildTorv(this.kit, G, time); buildKvartalet(this.kit, G); this.kit.finish(); this.lampGlow();
+    buildStation(this.kit, this.existing, (x, n) => this.h(x, n)); this.gable(); this.south(); this.factory(); this.office(); this.small(); this.gledeshuset(); this.shops(); this.church(); this.townHall(); this.bridge(); this.river(); this.viaduct(); this.far(); this.street(carMat); this.plants(); buildKuben(this.kit); buildSentrum(this.kit, G); buildK13(this.kit, G); buildTorv(this.kit, G, time); buildKvartalet(this.kit, G); this.memorial = new Memorial(G); this.group.add(this.memorial.group); this.kit.finish(); this.lampGlow();
     buildDevelopments(this.planned, G, this.lloydsNew); for (const k of [this.planned, this.existing, this.lloydsNew, this.lloydsNow]) { k.finish(); this.group.add(k.group); } this.setPhase(3);
   }
   private h(x: number, n: number) { return this.G.h(x, -n); }
@@ -426,5 +427,5 @@ export class Centre {
     const m = new THREE.Mesh(f.geometry(), this.leaf); m.castShadow = true; m.receiveShadow = false; this.group.add(m);
   }
   private lampGlow() { const p = new Float32Array(this.lamps.flatMap(([x, n, y]) => [x, y, -n])), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d')!, r = q.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,236,200,1)'); r.addColorStop(.2, 'rgba(255,210,140,.6)'); r.addColorStop(1, 'rgba(255,190,110,0)'); q.fillStyle = r; q.fillRect(0, 0, 64, 64); this.glow = new THREE.Points(g, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(c), size: 5, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); this.glow.renderOrder = 6; this.group.add(this.glow); }
-  update(night: number, amb: number, dist: number) { this.kit.light(night, amb); for (const k of [this.planned, this.existing, this.lloydsNew, this.lloydsNow]) k.light(night, amb); if (this.glow) { this.glow.visible = night > .05; (this.glow.material as THREE.PointsMaterial).opacity = night; } this.group.visible = dist < 3200; }
+  update(night: number, amb: number, dist: number) { this.kit.light(night, amb); this.memorial.update(night); for (const k of [this.planned, this.existing, this.lloydsNew, this.lloydsNow]) k.light(night, amb); if (this.glow) { this.glow.visible = night > .05; (this.glow.material as THREE.PointsMaterial).opacity = night; } this.group.visible = dist < 3200; }
 }
