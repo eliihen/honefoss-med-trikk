@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { expect, test } from 'vitest'; import { net } from './load'; import { FRONT, PLAT_Y, Rail, TRAIN_DOORS, TRAIN_LEN } from '../src/sim/rail'; import { RS, Sim } from '../src/sim/sim'; import { Ground } from '../src/world/terrain'; import { stretches } from '../src/world/roads'; import type { RawBuilding } from '../src/data';
+import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { expect, test } from 'vitest'; import { net } from './load'; import { FRONT, PLAT_Y, Rail, TRAIN_DOORS, TRAIN_LEN } from '../src/sim/rail'; import { RS, Sim } from '../src/sim/sim'; import { Ground } from '../src/world/terrain'; import { onTrack, stretches } from '../src/world/roads'; import type { RawBuilding } from '../src/data';
 import { BRIDGE, EDGE, inside, ISLAND, island, KERB, LOT, SPACES, SQUARE, southTrack, squareLevel, stationMakesWay, TERRACE, WALL, yardGone } from '../src/world/stationplan';
 const gz = (n: string) => gunzipSync(readFileSync(new URL(`../public/data/${n}`, import.meta.url))), meta = JSON.parse(gz('meta.json').toString()), t = gz('terrain.bin'), G = new Ground(meta, t.buffer.slice(t.byteOffset, t.byteOffset + t.byteLength) as ArrayBuffer), R = new Rail(JSON.parse(gz('rail.json').toString())), at = (s: number, l: number) => R.at(s, l, { x: 0, y: 0, z: 0 });
 const pts: [number, number][] = []; for (const p of Object.values(net().paths)) for (let i = 0; i < p.n; i++) { const x = p.xyz[i * 3], n = -p.xyz[i * 3 + 2]; if (x > -900 && x < -350 && n > -100 && n < 150) pts.push([x, n]); }
@@ -38,4 +38,9 @@ test('no track is cut off where the old sidings are taken up', () => {
   tracks.forEach((q, w) => q.forEach(([x, y, on], i) => { if (!on || x < -720) return;   // further west a siding is shortened for the car park
     const end = i === 0 || i === q.length - 1, cut = !end && (!q[i - 1][2] || !q[i + 1][2]); if ((cut || end && near(w, x, y, false)) && !near(w, x, y, true)) loose.push(`way ${w} at ${x.toFixed(0)}, ${y.toFixed(0)}`); }));
   expect(loose).toEqual([]); expect(tracks.some(w => w.some(([x, y, on]) => on && inside(x, y, [[LOT.x0, LOT.n0], [LOT.x1, LOT.n0], [LOT.x1, LOT.n1], [LOT.x0, LOT.n1]])))).toBe(false);
+});
+test('no tree is left where the train runs, and few are lost', () => {
+  const b = gz('trees.bin'), on = onTrack(JSON.parse(gz('lines.json').toString()).rails), way: { x: number; z: number }[] = []; for (let p = 0; p < 700; p += 2) { const o = R.atIn(p, 0, { x: 0, y: 0, z: 0 }); way.push({ x: o.x, z: o.z }); } let gone = 0; const hit: string[] = [];
+  for (let o = 0; o + 6 <= b.length; o += 6) { const x = b.readUInt16LE(o) / 4 + G.m.x0, z = -(b.readUInt16LE(o + 2) / 4 + G.m.y0); if (on(x, z)) { gone++; continue; } if (way.some(p => Math.abs(p.x - x) < 2.4 && Math.hypot(p.x - x, p.z - z) < 2.4)) hit.push(`${x}, ${-z}`); }
+  expect(hit).toEqual([]); expect(gone).toBeGreaterThan(40); expect(gone).toBeLessThan(80);
 });
