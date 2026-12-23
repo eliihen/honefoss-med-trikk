@@ -1,6 +1,6 @@
 import * as THREE from 'three'; import { col, Mesher, RPoint } from './ribbon'; import { LIFT, Tiles } from './roads'; import type { Ground } from './terrain'; import type { Water } from './water'; import { ISLAND, island } from './stationplan';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js'; import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js'; import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
-import { B, V3 } from '../actors/trams'; import { CAR, CARS_N, PLAT_Y, Rail, SEAT_L, SEAT_U, Train, TRAIN_DOORS } from '../sim/rail';
+import { B, V3 } from '../actors/trams'; import { CAR, CARS_N, PLAT_Y, Rail, SEAT_L, SEAT_U, SET, Train, TRAIN_DOORS } from '../sim/rail';
 /** Ringeriksbanen in the model: platform at the station, double track on banks and in cuttings, bridges, the Storskjæringa culvert and roads over the line. */
 export const platformWidth = (s: number) => Math.min(6.6, 1.95 + Math.max(0, s - 48) * .066);
 export class Railway {
@@ -43,7 +43,8 @@ export class Railway {
         for (const o of [l - w, l + w]) M.beam([lift(a), lift(b)], o - .04, o + .04, 0, 2.35, glass); M.beam([P(sEnd - .1 * Math.sign(sEnd - sTop), 0), b].map(lift), l - w, l + w, 0, 2.35, glass);
         M.beam([P(sTop - .4 * Math.sign(sEnd - sTop), 0), P(sEnd + .2 * Math.sign(sEnd - sTop), 0)].map(lift), l - w - .15, l + w + .15, 2.35, 2.47, dark); M.beam([a, b].map(lift), l - w + .05, l + w - .05, .005, .02, col('#2a2d31'));
         for (const o of [l - w - .04, l + w + .04]) M.beam([lift(a), lift(P(sTop + .1 * Math.sign(sEnd - sTop), 0))], o - .05, o + .05, 0, 2.35, dark); void d; };
-      stairs(220, 209.5, 3.15, R.at(216, 0, { x: 0, y: 0, z: 0 }).y + .06);
+      stairs(220, 209.5, -3.15,   // drawn from the top down, against the line, so minus is the trams' side
+         R.at(216, 0, { x: 0, y: 0, z: 0 }).y + .06);
       { const y = R.at(209, 0, { x: 0, y: 0, z: 0 }).y - 4.35, at2 = (s: number, l: number) => ({ ...P(s, l), y }), conc2 = col('#b4b0a8');   // underpass mouth in the bank at the foot of the footpath
         M.beam([at2(207.2, 20.25), at2(210.8, 20.25)], -.04, .04, 0, 2.6, col('#1d1f22')); M.beam([at2(206.6, 20.4), at2(211.4, 20.4)], -.25, .25, 2.6, 3.2, conc2);
         for (const s of [206.9, 211.1]) M.beam([at2(s - .3, 20.4), at2(s + .3, 20.4)], -.25, .25, -.3, 2.6, conc2);
@@ -99,14 +100,14 @@ export class TrainView {
     const opaque = new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, shininess: 60, specular: '#333333' }), glass = new THREE.MeshPhongMaterial({ color: '#141b22', transparent: true, opacity: .42, shininess: 120, specular: '#8899aa', depthWrite: false }), inn = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     inn.onBeforeCompile = s => { s.uniforms.uLit = lit; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLit;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*uLit*vec3(1.,.9,.72);'); };
     const add = (k: string, g: THREE.BufferGeometry, mt: THREE.Material, n: number, sh = false, o = 0) => { const i = new THREE.InstancedMesh(g, mt, n); i.count = 0; i.frustumCulled = false; i.castShadow = i.receiveShadow = sh; i.renderOrder = o; this.m[k] = i; this.group.add(i); };
-    for (const [k, v] of [['e', carriage(true)], ['c', carriage(false)]] as const) { add(k + 'b', v.body, opaque, MAXT * 3, true); add(k + 'i', v.inner, inn, MAXT * 3); add(k + 'g', v.glass, glass, MAXT * 3, false, 4); }
-    const d = new B(); d.box(-.34, .34, .8, 1.55, -.025, .025, '#d9b93a'); d.box(-.34, -.26, 1.55, 2.62, -.025, .025, '#d9b93a'); d.box(.26, .34, 1.55, 2.62, -.025, .025, '#d9b93a'); d.box(-.26, .26, 1.55, 2.62, -.01, .01, '#161c21'); add('d', d.geo(), opaque, MAXT * 40);
+    for (const [k, v] of [['e', carriage(true)], ['c', carriage(false)]] as const) { add(k + 'b', v.body, opaque, MAXT * CARS_N, true); add(k + 'i', v.inner, inn, MAXT * CARS_N); add(k + 'g', v.glass, glass, MAXT * CARS_N, false, 4); }
+    const d = new B(); d.box(-.34, .34, .8, 1.55, -.025, .025, '#d9b93a'); d.box(-.34, -.26, 1.55, 2.62, -.025, .025, '#d9b93a'); d.box(.26, .34, 1.55, 2.62, -.025, .025, '#d9b93a'); d.box(-.26, .26, 1.55, 2.62, -.01, .01, '#161c21'); add('d', d.geo(), opaque, MAXT * CARS_N * 8);
   }
   /** Rigid carriage i: carried by its two bogies. */
   private place(t: Train, i: number) { const c = t.s - (i + .5) * CAR, g = (s: number, o: { x: number; y: number; z: number }) => this.R.pos(t, s, 0, o); g(c + 8, this.a); g(c - 8, this.b); const X = this.a, Y = this.b, L = Math.hypot(X.x - Y.x, X.y - Y.y, X.z - Y.z), hx = (X.x - Y.x) / L, hy = (X.y - Y.y) / L, hz = (X.z - Y.z) / L, h = Math.hypot(hx, hz); return { x: (X.x + Y.x) / 2, y: (X.y + Y.y) / 2 + .02, z: (X.z + Y.z) / 2, hx, hy, hz, rx: -hz / h, rz: hx / h }; }
   update(trains: Train[]) {
     this.frames = trains; const n: Record<string, number> = { e: 0, c: 0, d: 0 };
-    for (const t of trains.slice(0, MAXT)) for (let i = 0; i < CARS_N; i++) { if (this.R.hidden(t, t.s - (i + .5) * CAR + (t.state === 'in' ? 14 : -14))) continue; const p = this.place(t, i), end = i === 0 || i === CARS_N - 1, f = i === CARS_N - 1 ? -1 : 1, k = end ? 'e' : 'c', set = (o: THREE.InstancedMesh, j: number, x: number, z: number, f: number) => { this.M.set(p.hx * f, -p.hx * p.hy, p.rx * f, p.x + p.hx * x + p.rx * z, p.hy * f, 1, 0, p.y + p.hy * x, p.hz * f, -p.hz * p.hy, p.rz * f, p.z + p.hz * x + p.rz * z, 0, 0, 0, 1); o.setMatrixAt(j, this.M); };
+    for (const t of trains.slice(0, MAXT)) for (let i = 0; i < CARS_N; i++) { if (this.R.hidden(t, t.s - (i + .5) * CAR + (t.state === 'in' ? 14 : -14))) continue; const p = this.place(t, i), c = i % SET, end = c === 0 || c === SET - 1, f = c === SET - 1 ? -1 : 1, k = end ? 'e' : 'c', set = (o: THREE.InstancedMesh, j: number, x: number, z: number, f: number) => { this.M.set(p.hx * f, -p.hx * p.hy, p.rx * f, p.x + p.hx * x + p.rx * z, p.hy * f, 1, 0, p.y + p.hy * x, p.hz * f, -p.hz * p.hy, p.rz * f, p.z + p.hz * x + p.rz * z, 0, 0, 0, 1); o.setMatrixAt(j, this.M); };
       for (const g of 'big') set(this.m[k + g], n[k], 0, 0, f); n[k]++; for (const u of TRAIN_DOORS.slice(0, 2)) for (const s of [-1, 1]) for (const w of [-1, 1]) { const o = s * this.R.side > 0 ? t.doors * .64 : 0; set(this.m.d, n.d++, CAR / 2 - u + w * (.34 + o), s * (HW - .03 + (o ? .05 : 0)), 1); } }
     for (const [k, o] of Object.entries(this.m)) { o.count = n[k[0]]; o.instanceMatrix.needsUpdate = true; }
   }

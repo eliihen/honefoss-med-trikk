@@ -1,5 +1,5 @@
 import { ACC, BRK, FIT, LineColour, Network, P3, Path, Platform, SEC, TRAM_LEN, ZoneRef } from './network';
-import { CAR, FRONT, PLAT_Y, Rail, SEAT_L, SEAT_U, Train, TRAIN_DOORS, TRAIN_LEN } from './rail';
+import { CAR, FRONT, PLAT_Y, Rail, SEAT_L, SEAT_U, SET, Train, TRAIN_DOORS, TRAIN_LEN } from './rail';
 import { buildServices, Call, defaultPlan, firstFrom, isRush, Plan, ServiceDef } from './timetable';
 
 export const DOORS = [5.5, 12, 20, 26.5];          // metres behind the front, on the right-hand side
@@ -312,26 +312,30 @@ export class Sim {
   private up(): number[][] { return [this.rp(209, -ISLAND_L, -4.35), this.rp(207.5, -ISLAND_L, -4.35), this.rp(196.6, -ISLAND_L, PLAT_Y), this.rp(194.5, -3.9, PLAT_Y)]; }
   /** From the street end of today's platform down into the hall, under the tracks and up onto the island platform. */
   private hall(): number[][] { return [this.rp(39.5, 3, .05), this.rp(31.5, 5.6, .05), this.rp(18.5, 5.6, -5), this.rp(16.5, 5.6, -5), this.rp(16.5, -ISLAND_L, -5), this.rp(103, -ISLAND_L, -5), this.rp(101.5, -ISLAND_L, -4.6), this.rp(87.6, -ISLAND_L, PLAT_Y), this.rp(86, -3.9, PLAT_Y)]; }
+  /** How far from the track people walk along the island platform: close to the edge line where the footbridge stairs stand. */
+  private aisle(u: number) { return u > 212 ? 2.75 : 3.9; }
+  /** Along the island platform from one place to another, following its curve. */
+  private stroll(a: number, b: number): number[][] { const n = Math.ceil(Math.abs(b - a) / 12), o: number[][] = []; for (let i = 1; i < n; i++) { const u = a + (b - a) * i / n; o.push(this.rp(u, -this.aisle(u), PLAT_Y)); } return o; }
   private crossing(): number[][] { return [this.rp(202.3, 3.5, .14), this.rp(202.3, 10.9, -.12)]; }
   private northSide(p: number[]) { const a = this.net.platforms.stas1, b = this.net.platforms.stas2, d = (pf: Platform) => { const q = pf.path.at(pf.s, { x: 0, y: 0, z: 0 }); return Math.hypot(q.x - p[0], q.z - p[2]); }; return d(a) < d(b); }
   /** From wherever the walk has reached, onto the island platform to a waiting spot. */
-  private toTrain(r: Rider, from: number[]) { const s = FRONT - TRAIN_LEN + 4 + this.rnd() * (TRAIN_LEN - 8), w = 1.05 + this.rnd() * 1.5; r.pu = s; r.pl = w;
+  private toTrain(r: Rider, from: number[]) { const s = FRONT - TRAIN_LEN + 4 + this.rnd() * (TRAIN_LEN - 8), w = 1.05 + this.rnd() * (s > 212 ? .25 : 1.5); r.pu = s; r.pl = w;
     const east = this.rp(40, 1.95, .05), pf = this.net.platforms.stas2, q = pf.path.at(pf.s, { x: 0, y: 0, z: 0 }), spot = this.rp(s, -1.6 - w, PLAT_Y), d = (p: number[]) => Math.hypot(p[0] - from[0], p[2] - from[2]);
-    if (d(this.mouth()) < 1) return [...this.up(), spot];   // from the hillside, already in the underpass
-    if (d(east) < d([q.x, 0, q.z])) return [...this.hall(), spot];   // nearer the street end
-    return [...(this.northSide(from) ? [this.onPlatform(this.net.platforms.stas1, -16.5, HALF_W + 1.6), ...this.crossing().reverse()] : [this.onPlatform(pf, 16.5, HALF_W + 1.6)]), ...this.down(), ...this.up(), spot]; }
+    if (d(this.mouth()) < 1) return [...this.up(), ...this.stroll(194.5, s), spot];   // from the hillside, already in the underpass
+    if (d(east) < d([q.x, 0, q.z])) return [...this.hall(), ...this.stroll(86, s), spot];   // nearer the street end
+    return [...(this.northSide(from) ? [this.onPlatform(this.net.platforms.stas1, -16.5, HALF_W + 1.6), ...this.crossing().reverse()] : [this.onPlatform(pf, 16.5, HALF_W + 1.6)]), ...this.down(), ...this.up(), ...this.stroll(194.5, s), spot]; }
   /** People off the train from Oslo: some live nearby, most walk over to a tram. */
   private meetTrain() {
     const R = this.rail!, k = R.nextArr(this.time - 60), t = R.train(k, this.time), h = (this.time / 3600) % 24;
-    if (t && t.state === 'stand' && t.doors > .95 && this.met < k) { this.met = k; const n = Math.round([0, 0, 95, 150, 155][this.phase] * BACK(h)); for (let i = 0; i < n; i++) this.trainOut.push({ t: this.time + 1 + Math.floor(i / 10) * 1.3 + this.rnd(), k, door: i % 10 }); for (const r of this.riders) if (r.back && r.tid === k) this.offTrain(r, t, Math.floor(this.rnd() * 10)); }
+    if (t && t.state === 'stand' && t.doors > .95 && this.met < k) { this.met = k; const n = Math.round([0, 0, 95, 150, 155][this.phase] * BACK(h)); for (let i = 0; i < n; i++) this.trainOut.push({ t: this.time + 1 + Math.floor(i / TRAIN_DOORS.length) * 1.3 + this.rnd(), k, door: i % TRAIN_DOORS.length }); for (const r of this.riders) if (r.back && r.tid === k) this.offTrain(r, t, Math.floor(this.rnd() * TRAIN_DOORS.length)); }
     if (this.trainOut.length) { const now = this.trainOut.filter(o => o.t <= this.time); this.trainOut = this.trainOut.filter(o => o.t > this.time); const am = 1 / (1 + Math.exp((h - 11.5) * 1.1)); for (const o of now) { const v = R.train(o.k, this.time); if (!v || v.state !== 'stand') continue; const d = this.pick(s => (HOME[s] * (1 - am) + WORK[s] * am) * (s === 'stas' ? 1.6 : 1)), legs = d === 'stas' ? [] : this.route('stas', d); if (!legs) continue; const r = this.person('oslo', d, legs); this.riders.push(r); this.offTrain(r, v, o.door); } }
   }
   private offTrain(r: Rider, t: Train, door: number) {
-    const P = (u: number, l: number, y = PLAT_Y) => { const o = this.rail!.at(u, -l, { x: 0, y: 0, z: 0 }); return [o.x, o.y + y, o.z]; }, u = t.s - TRAIN_DOORS[door], out = [P(u, -.4, .8), P(u, -2.35), P(u, -3.9)], west = [...out, ...this.up().reverse(), ...this.down().reverse()], north = this.crossing(); r.back = false; r.tid = undefined; r.li = 0; r.ld = 0; r.sit = 0; this.counts.fromTrain++;
+    const P = (u: number, l: number, y = PLAT_Y) => { const o = this.rail!.at(u, -l, { x: 0, y: 0, z: 0 }); return [o.x, o.y + y, o.z]; }, u = t.s - TRAIN_DOORS[door], out = [P(u, -.4, .8), P(u, -2.35), P(u, -this.aisle(u))], below = [...out, ...this.stroll(u, 194.5), ...this.up().reverse()], west = [...below, ...this.down().reverse()], north = this.crossing(); r.back = false; r.tid = undefined; r.li = 0; r.ld = 0; r.sit = 0; this.counts.fromTrain++;
     if (r.legs.length) { const pf = this.net.platforms[r.legs[0].pf]; this.spot(r); r.state = RS.Arriving; r.line = this.toPlatform(pf, r, pf.id === 'stas1' ? [...west, ...north] : west); } else { r.state = RS.Leaving; const ways = this.trainWays(), a = r.tail ?? ways[Math.floor(this.rnd() * ways.length)].slice().reverse(), m = this.mouth();
-      r.line = r.tail ? [...out, ...this.hall().reverse(), ...a] : a.length && Math.hypot(a[0][0] - m[0], a[0][2] - m[2]) < 1 ? [...out, ...this.up().reverse(), ...a] : [...west, ...north, ...a]; } [r.x, r.y, r.z] = r.line[0];
+      r.line = r.tail ? [...out, ...this.stroll(u, 86), ...this.hall().reverse(), ...a] : a.length && Math.hypot(a[0][0] - m[0], a[0][2] - m[2]) < 1 ? [...below, ...a] : [...west, ...north, ...a]; } [r.x, r.y, r.z] = r.line[0];
   }
-  private trainSeat(r: Rider, car: number) { const row = SEAT_U.filter(u => car > 0 && car < 4 || (car ? CAR - u : u) > 5); r.u = car * CAR + row[Math.floor(this.rnd() * row.length)]; r.l = SEAT_L[Math.floor(this.rnd() * 4)]; }
+  private trainSeat(r: Rider, car: number) { const c = car % SET, row = SEAT_U.filter(u => c > 0 && c < SET - 1 || (c ? CAR - u : u) > 5); r.u = car * CAR + row[Math.floor(this.rnd() * row.length)]; r.l = SEAT_L[Math.floor(this.rnd() * 4)]; }
   private atTrain(r: Rider, dt: number) {
     const R = this.rail; if (!R) { r.state = RS.Gone; return; }
     if (r.state === RS.TrainWait) { r.waited += dt; r.walk = 0; const v = R.train(R.nextDep(this.time), this.time), o = R.at(r.pu, 0, { x: 0, y: 0, z: 0 }), dx = o.x - r.x, dz = o.z - r.z, L = Math.hypot(dx, dz) || 1; this.face(r, dx / L, dz / L, dt * .4);
