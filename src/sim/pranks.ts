@@ -109,3 +109,23 @@ export function fly(time: number) {
   return { t, s, ...p, y, pitch: Math.atan2(height(s + 4) - height(s - 4), 8), roll, held: t >= GRAB && t < 52.2, engine: t >= COUGH && t < STILL ? 1 : 0, swung: ss(t, COUGH - .1, COUGH + .5), chase, walk,
     /** on foot: before the chase ends and after the landing */ foot: t < GRAB ? { x: mix(mix(CRANK[0], FALLEN[0], ss(t, COUGH, COUGH + .5)), 0, chase), z: mix(mix(CRANK[1], FALLEN[1], ss(t, COUGH, COUGH + .5)), tail - .5, chase) } : { x: mix(0, CRANK[0], walk) + 5.6 * Math.sin(walk * Math.PI), z: mix(TAIL - .5, CRANK[1], walk) } };
 }
+
+// ---------------------------------------------------------------- The halls south of Follum: bitcoin mining, done with pickaxes
+export const MINING = 44, HAMMER_A = [.8, 2.4, 4, 5.6], HAMMER_B = [1.6, 3.2, 4.8], POP = 6, CLINK = 7.1, HOIST = 10.6, SWAMPED = 17.2, CRUSHED = 17.65, CRASH = 20.2, GET_UP = 22.6, MOVED = 24.2, BILL = 27, PAID = 30.8, UNPLUG = 35.2, REPLUG = 40, RACK_Z = 1.6, COIN_Z = 7.3, SOCKET: [number, number] = [-4.6, .25];
+/** The price in millions of kroner. The coin is as big as the price is high. */
+const PRICE: Keys = [[0, 1], [HOIST, 1], [11.8, 1.7], [12.4, 1.45], [13.8, 2.7], [14.4, 2.4], [16.6, 5], [CRASH, 5.12], [CRASH + .9, 0], [REPLUG + .4, 0], [MINING - .3, 1]];
+export const price = (t: number) => keyed(PRICE, wrap(t, MINING)), coinSize = (t: number) => Math.max(.07, .42 * price(t));
+/** How far a pickaxe is swung back, 0 at the blow and 1 at the top, for the blows given. */
+export const windup = (t: number, blows: number[]) => { let k = 0; for (const h of blows) k = Math.max(k, ss(t, h - .75, h - .2) * (1 - clamp((t - h + .17) / .17) ** 2)); return k; };
+const along = (t: number, legs: [number, number, number][]): Spot & { going: boolean } => { let [, x, z] = legs[0], dx = 0, dz = 1, going = false; for (let i = 0; i + 1 < legs.length; i++) { const [a, X, Z] = legs[i], [b, U, W] = legs[i + 1], L = Math.hypot(U - X, W - Z); if (t < a) break; if (L < .01) continue; const k = cruise((t - a) / (b - a)); x = mix(X, U, k); z = mix(Z, W, k); dx = (U - X) / L; dz = (W - Z) / L; going = t < b; } return { x, z, dx, dz, going }; };
+export function mine(time: number) {
+  const t = wrap(time, MINING), r = coinSize(t), load = ss(t, 13, SWAMPED), fall = clamp((t - SWAMPED) / (CRUSHED - SWAMPED)) ** 2, hoist = ss(t, HOIST - .8, HOIST), buckle = load * .75;
+  // the finder: from the rack to the coin, out into the yard with it, and back to work
+  const finder = along(t, [[0, 1.72, RACK_Z], [8.4, 1.72, RACK_Z], [9.6, 0, 5], [HOIST, 0, 5], [13.4, 0, COIN_Z - .2], [37.6, 0, COIN_Z - .2], [40.8, 1.72, RACK_Z]]);
+  const mate = along(t, [[0, -1.72, RACK_Z], [36.8, -1.72, RACK_Z], [38.8, -4.1, 1], [REPLUG + .4, -4.1, 1], [42.2, -1.72, RACK_Z]]);
+  const collector = along(t, [[0, -15, 1.3], [22.6, -15, 1.3], [24.9, -5.4, 1.3], [26.6, -1.15, COIN_Z - .2], [32.4, -1.15, COIN_Z - .2], [34.6, -4.1, 1], [UNPLUG + .7, -4.1, 1], [38.4, -15, 1.3]]);
+  // out of the rack in an arc, up over the finder's head, then backwards on top of them
+  const f = clamp((t - POP) / (CLINK - POP)), hop = t < CLINK ? 1.9 * (1 - f) + 4 * 1.5 * f * (1 - f) : .32 * Math.abs(Math.sin((t - CLINK) * 6)) * Math.exp(-(t - CLINK) * 2.4), hands = 1.98 - .9 * (1 - Math.cos(buckle)), foot = t < CRUSHED ? mix(mix(hop, hands, hoist), .27, fall) : .27;
+  const coin = { r, y: foot, z: t < HOIST ? mix(RACK_Z, 5, f) : t < CRUSHED ? finder.z + .06 : COIN_Z, tilt: fall * Math.PI / 2, spin: t < POP ? 0 : (1 - ss(t, POP, HOIST - .9)) * 5 * Math.PI };
+  return { t, coin, finder, mate, collector, buckle, hoist, flat: t < CRUSHED ? fall : 1 - ss(t, GET_UP, GET_UP + 1.1), /** 1 while the coin is the size of a pea and between two fingers */ pea: t > MOVED - .5 && t < 38.4, power: t < UNPLUG || t >= REPLUG, bill: ss(t, BILL, BILL + 1.8) * (1 - ss(t, 31.5, 32.4)) };
+}
