@@ -55,3 +55,28 @@ export class CircusAct {
     const m = stand(); m.side = [1.25 + .25 * s(t * .9), .2]; m.arm = [.3, 1.5 + .7 * salute]; m.elbow = [.1, .15]; men.place(A.Master, -3.2, 0, -2.6, -.2 + .5 * s(t * .4), m); men.touch(); men.parts.torso.getMatrixAt(A.Master, this.hat.matrix); this.hat.matrixWorldNeedsUpdate = true;
   }
 }
+
+/** Body and legs of an alpaca facing +z, and apart from it the neck and head with the joint at the origin. White wool takes the instance colour. */
+const wool = (r: number, sx: number, sy: number, sz: number, x: number, y: number, z: number) => ball(r, '#f6f2ea', sx, sy, sz, x, y, z), NECK = new THREE.Vector3(0, .92, .36);
+export const alpacaBody = () => mergeGeometries([wool(.31, .95, 1, 1.55, 0, .82, 0), wool(.27, 1, 1, 1, 0, .84, -.3), wool(.25, 1, 1, 1, 0, .86, .28), wool(.1, .8, 1.3, .8, 0, .86, -.56), ...[[-.14, .28], [.14, .28], [-.14, -.3], [.14, -.3]].flatMap(([x, z]) => [rod(.095, .06, .42, x, .42, z, '#f6f2ea', 8), rod(.045, .04, .2, x, .13, z, '#d9cdbb', 7), rod(.05, .055, .06, x, .03, z, '#3a322c', 7)])]);
+export const alpacaNeck = () => mergeGeometries([tone(new THREE.CylinderGeometry(.115, .17, .72, 10).translate(0, .3, 0).rotateX(.12), '#f6f2ea'), wool(.15, 1, .95, 1.05, 0, .74, .1), wool(.125, 1.1, .85, 1, 0, .87, .07), ball(.085, '#e6d9c6', .9, .8, 1.35, 0, .7, .24), ball(.022, '#2a2220', 1.3, .7, .7, 0, .73, .345), ...[-1, 1].flatMap(k => [ball(.024, '#17120f', 1, 1, 1, k * .115, .77, .2), tone(new THREE.ConeGeometry(.035, .17, 6).rotateZ(-k * .22).translate(k * .09, .98, .04), '#f6f2ea')])]);
+
+/** A small herd grazing and looking about, and one that spits at a guest by the fence again and again. Places are in scene coordinates: x, y, z and heading; the first is the one that spits. */
+export class Alpacas {
+  group = new THREE.Group(); private time = 0; private necks: THREE.InstancedMesh; private drops: THREE.InstancedMesh; private guest: Bodies; private T = new THREE.Object3D(); private J = new THREE.Matrix4(); private from = new THREE.Vector3(); private to: THREE.Vector3; private seeds = Array.from({ length: 16 }, (_, i) => [Math.sin(i * 12.9), Math.sin(i * 78.2), Math.sin(i * 37.7), (i * .618) % 1]);
+  constructor(private herd: [number, number, number, number][], private man: [number, number, number, number]) {
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), n = herd.length, tint = ['#ffffff', '#c58f5c', '#6a4632', '#efe0c4', '#9a9692'], bodies = new THREE.InstancedMesh(alpacaBody(), mat, n); this.necks = new THREE.InstancedMesh(alpacaNeck(), mat, n);
+    herd.forEach(([x, y, z, a], i) => { this.T.position.set(x, y, z); this.T.rotation.set(0, a, 0); this.T.updateMatrix(); bodies.setMatrixAt(i, this.T.matrix); for (const m of [bodies, this.necks]) m.setColorAt(i, new THREE.Color(tint[i % 5])); });
+    this.drops = new THREE.InstancedMesh(new THREE.SphereGeometry(.03, 6, 5), new THREE.MeshLambertMaterial({ color: '#b9c98a' }), 16); for (const m of [bodies, this.necks, this.drops]) { m.frustumCulled = false; m.castShadow = true; this.group.add(m); }
+    this.guest = new Bodies(mat, 1); this.guest.dress(0, { shirt: '#f4f4f0', shorts: '#2d4a7a', socks: '#2d4a7a', skin: '#ecc3a5', hair: '#6b4a2e', hands: '#ecc3a5', track: true }); this.group.add(this.guest.group); this.to = new THREE.Vector3(man[0], man[1] + 1.62, man[2]); this.advance(0);
+  }
+  advance(dt: number) {
+    // a round of seven seconds: ears back and head up, the spit at 2.2 s, the hit at 2.6 s, the guest wiping their face until 5.5 s
+    const t = this.time += dt, r = t % 7, ss = THREE.MathUtils.smoothstep, { T, J } = this, wind = ss(r, 1.2, 2) * (1 - ss(r, 2.12, 2.25)), out = ss(r, 2.12, 2.25) * (1 - ss(r, 2.7, 3.5)), hit = ss(r, 2.55, 2.75) * (1 - ss(r, 5.2, 6));
+    this.herd.forEach(([x, y, z, a], i) => { T.position.set(x, y, z); T.rotation.set(0, a, 0); T.updateMatrix(); const graze = i ? ss(Math.sin(t * .23 + i * 2.1), .1, .5) : 0; J.makeTranslation(NECK.x, NECK.y, NECK.z); T.matrix.multiply(J); T.rotation.set(i ? graze * 2.1 + Math.sin(t * .8 + i) * .04 : -.3 * wind + .34 * out, i ? Math.sin(t * .4 + i * 1.7) * .5 * (1 - graze) : 0, 0); J.makeRotationFromEuler(T.rotation); T.matrix.multiply(J); this.necks.setMatrixAt(i, T.matrix); if (!i) this.from.set(0, .69, .37).applyMatrix4(T.matrix); }); this.necks.instanceMatrix.needsUpdate = true;
+    // the spray: droplets that leave the mouth one after another, spread and fall away once they have hit
+    this.seeds.forEach(([a, b, c, d], i) => { const f = (r - 2.17 - d * .22) / .4, k = Math.min(1, f), fall = Math.max(0, f - 1) * .4; T.position.lerpVectors(this.from, this.to, k); T.position.x += a * .13 * k; T.position.y += b * .13 * k + .5 * k * (1 - k) - 4.9 * fall * fall; T.position.z += c * .13 * k; T.rotation.set(0, 0, 0); T.scale.setScalar(f > 0 && fall < .5 ? .8 + .5 * d : 0); T.updateMatrix(); this.drops.setMatrixAt(i, T.matrix); }); T.scale.setScalar(1); this.drops.instanceMatrix.needsUpdate = true;
+    // the guest leans over with a hand out, is hit, jerks back and wipes their face
+    const p = stand(), wipe = hit * Math.sin(t * 13) * .18; p.lean = .16 * (1 - hit) - .22 * hit; p.arm = [THREE.MathUtils.lerp(1.25, 2, hit), THREE.MathUtils.lerp(.1, 1.9, hit)]; p.elbow = [THREE.MathUtils.lerp(.15, 1.75 + wipe, hit), THREE.MathUtils.lerp(.3, 1.75 - wipe, hit)]; p.side = [.12 - .25 * hit, .14 - .25 * hit]; this.guest.place(0, ...this.man, p); this.guest.touch();
+  }
+}

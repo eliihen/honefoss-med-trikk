@@ -1,6 +1,6 @@
 import * as THREE from 'three'; 
 import { frame, Kit, type P2, type P3, type Paint } from './kit'; import { surface } from './developments'; import { url } from '../data'; import type { Ground } from './terrain';
-import { Bodies, type Look, stand } from '../actors/figure'; import { CircusAct, horse } from '../actors/circus';
+import { Bodies, type Look, stand } from '../actors/figure'; import { Alpacas, CircusAct, horse } from '../actors/circus';
 
 /** Ford-tomta, the empty lot between the roundabout in Osloveien, Owrens gate and Sundgata (OSM way 1572391427): a mural on stacked containers towards the roundabout and a travelling circus behind it.
  *  u runs along Sundgata from Storgata eastwards, v to the left (north), so the lot lies at negative v. */
@@ -16,7 +16,7 @@ const TOP: P2 = [72, -25], RING: P2 = [38, -45.5];
 const bulbMap = () => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d')!, q = g.createRadialGradient(16, 16, 0, 16, 16, 16); q.addColorStop(0, '#fff'); q.addColorStop(.35, 'rgba(255,255,255,.9)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); };
 
 export class Circus {
-  group = new THREE.Group(); act: CircusAct; private K = new Kit(); private centre: THREE.Vector3; private mural = new THREE.MeshLambertMaterial({ emissive: '#fff', emissiveIntensity: 0 }); private carousel = new THREE.Group(); private near = new THREE.Group(); private bulbs: number[] = []; private glow = new THREE.PointsMaterial({ color: '#ffd58a', size: .42, map: bulbMap(), transparent: true, opacity: .5, depthWrite: false });
+  group = new THREE.Group(); act: CircusAct; alpacas!: Alpacas; private K = new Kit(); private centre: THREE.Vector3; private mural = new THREE.MeshLambertMaterial({ emissive: '#fff', emissiveIntensity: 0 }); private carousel = new THREE.Group(); private near = new THREE.Group(); private bulbs: number[] = []; private glow = new THREE.PointsMaterial({ color: '#ffd58a', size: .42, map: bulbMap(), transparent: true, opacity: .5, depthWrite: false });
   private mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   constructor(private G: Ground) {
     const c = F(60, -28, 0); this.centre = new THREE.Vector3(c[0], 76, -c[1]);
@@ -116,6 +116,9 @@ export class Circus {
     ['#c2242c', '#2456a4', '#2f9a5b', '#e8702a'].forEach((c, i) => this.caravan(103 + i * 6.6 - (i > 2 ? .6 : 0), -4.2, i < 3, c)); this.caravan(36, -4.4, true, GOLD); this.caravan(44, -4.2, true, BLUE); for (let i = 0; i < 3; i++) this.caravan(121.6, -15 - i * 8.4, false, FLAGS[i]);
     this.marquee(101, 116, -42, -34, 2.8, 2, '#2f9a5b', CREAM); const K = this.K, pad: P2[] = [[102, -29], [116, -29], [116, -11], [102, -11], [102, -29]]; K.rail(pad.map(([u, v]) => F(u, v, this.h(u, v))), 1.25, 2.3, '#efece2'); surface(K, this.G, pad.slice(0, 4).map(q => this.at(...q)), '#b9a27c', 'plain', .12); for (const [u, v] of [[104, -13], [114, -27]]) { const y = this.h(u, v); K.bx(F, u - .8, u + .8, v - .5, v + .5, y, y + .8, 'wood', '#d8b75c'); }
     const n = 6, m = new THREE.InstancedMesh(horse(false), this.mat, n), T = new THREE.Object3D(), tint = ['#ffffff', '#6b4630', '#a8734a', '#ffffff', '#3b2c26', '#d9b98a']; [[105, -15, .6], [109, -18, 2.4], [113, -14, 4], [106, -23, 5.3], [111, -25, 1.2], [114, -21, 3.1]].forEach(([u, v, a], i) => { const p = this.at(u, v); T.position.set(p[0], this.h(u, v) + .12, -p[1]); T.rotation.y = a; T.scale.setScalar(i % 3 === 2 ? .75 : 1); T.updateMatrix(); m.setMatrixAt(i, T.matrix); m.setColorAt(i, new THREE.Color(tint[i])); }); m.castShadow = true; m.computeBoundingSphere(); this.near.add(m);
+    // alpacas among the horses; the first stands at the south fence and spits at a guest on the other side
+    const put = (u: number, v: number, tu: number, tv: number, lift: number): [number, number, number, number] => { const p = this.at(u, v), q = this.at(tu, tv); return [p[0], this.h(u, v) + lift, -p[1], Math.atan2(q[0] - p[0], -(q[1] - p[1]))]; };
+    this.alpacas = new Alpacas([put(107.5, -27.7, 107.5, -30, .12), put(103.6, -26, 106, -20, .12), put(109, -21.6, 104, -24, .12), put(114.4, -17.6, 110, -20, .12), put(104, -19.4, 103, -12, .12), put(112.4, -26.6, 116, -29, .12)], put(107.5, -29.75, 107.5, -28, .1)); this.near.add(this.alpacas.group);
   }
   /** Fence, flags and bunting round the lot; open towards Storgata, the mural and the ring. */
   private edge() {
@@ -134,6 +137,6 @@ export class Circus {
 
   update(night: number, amb: number, hour: number, cam: THREE.Vector3, dt: number, range: number) {
     const d = cam.distanceTo(this.centre), open = hour >= 9 && hour < 23; this.group.visible = d < 5000; if (!this.group.visible) return; this.K.light(night, amb); this.mural.emissiveIntensity = night * .5; this.glow.opacity = open ? .35 + .65 * night : .2; this.near.visible = d < range * 1.6; this.act.group.visible = open;
-    if (dt > 0 && open && d < range * 1.6) { this.carousel.rotation.y += Math.min(dt, .1) * .45; this.act.advance(Math.min(dt, .1)); }
+    if (dt > 0 && open && d < range * 1.6) { this.carousel.rotation.y += Math.min(dt, .1) * .45; this.act.advance(Math.min(dt, .1)); this.alpacas.advance(Math.min(dt, .1)); }
   }
 }
