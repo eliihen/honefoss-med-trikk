@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Bridge, Lines } from '../data'; import type { Ground } from './terrain'; import type { Water } from './water'; import { col, Mesher, RPoint } from './ribbon'; import { lanesOf, Markings, type MPoint } from './markings';
+import type { Bridge, Lines } from '../data'; import type { Ground } from './terrain'; import type { Water } from './water'; import { col, Mesher, RPoint } from './ribbon'; import { lanesOf, Markings, type MPoint } from './markings'; import { cut } from './cut';
 const T = 512, key = (x: number, z: number) => `${Math.floor(x / T)},${Math.floor(z / T)}`;
 export const plain = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 /** Pulls a surface towards the camera in depth only, so that ground drawn with coarser triangles never cuts through it. */
@@ -19,24 +19,24 @@ export class Decks { // height of bridge decks, for cars and people
   at(x: number, z: number, near = 1e9) { let best: number | null = null, bd = 1e9; const i = Math.round(x / 12), j = Math.round(z / 12); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [X, Y, Z, w] of this.g.get(`${i + a},${j + b}`) ?? []) { const d = Math.hypot(X - x, Z - z); if (d < w / 2 + 1.5 && d < bd && Math.abs(Y - near) < 1e8) { bd = d; best = Y; } } return best; } }
 type Box = (x: number, z: number) => boolean;
 export class Roads {
-  night = { value: 0 }; roads: Tiles; rails: Tiles; /** Stretches of siding that make way for the platforms of the green line in phase 4. */ sidings: Tiles; bridges: Tiles; decks = new Decks();
-  constructor(lines: Lines, G: Ground, water: Water, railSkip: Box, painted: Box = () => false, own: (b: Bridge) => boolean = () => false, platform: Box = () => false) {
+  night = { value: 0 }; roads: Tiles; rails: Tiles; /** Stretches of siding that make way for the platforms of the green line in phase 4. */ sidings: Tiles; /** Sidings that make way for the new station when Ringeriksbanen is on. */ yard: Tiles; bridges: Tiles; decks = new Decks();
+  constructor(lines: Lines, G: Ground, water: Water, railSkip: Box, painted: Box = () => false, own: (b: Bridge) => boolean = () => false, platform: Box = () => false, station: Box = () => false) {
     const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
     mat.onBeforeCompile = s => { s.uniforms.uNight = this.night; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aR; attribute vec4 aM; varying vec3 vR; varying vec4 vM;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR=aR; vM=aM;').replace('#include <project_vertex>', LIFT('.22+.035*(5.-floor(aR.z/100.))'));
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vR; varying vec4 vM; uniform float uNight;').replace('#include <emissivemap_fragment>', `if(vR.z<300.){ vec2 q=vec2((fract(vR.y/34.)-.5)*34.,vR.x-(vR.z-floor(vR.z/100.)*100.)*.4); totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.72,.42)*uNight*(.05+.95*exp(-dot(q,q)/42.)); }`).replace('#include <map_fragment>', `float c=floor(vR.z/100.), hw=(vR.z-c*100.)*.5; float f=max(fwidth(vR.x),.01); vec3 a=vec3(.155,.157,.165); if(c>1.5)a=vec3(.2,.2,.205); if(c>2.5)a=vec3(.46,.42,.37); if(c>3.5)a=vec3(.26,.255,.25); if(c>4.5)a=vec3(.40,.35,.27);
         float m=0., lanes=floor(vM.w+.5), full=vM.x+hw;
         if(lanes>1.5){ float u=(vR.x+vM.x)/full*lanes, k=clamp(floor(u+.5),1.,lanes-1.); m=(1.-smoothstep(.06,.06+f,abs(u-k)*full/lanes))*step(fract(vR.y/9.),c<.5?.36:.2); }
         if(c<.5&&lanes>.5) m=max(m,1.-smoothstep(.06,.06+f,min(abs(vR.x+vM.x-vM.y),abs(hw-vM.z-vR.x)))); if(c<2.5&&c>.5) a=mix(a,vec3(.42,.41,.39),smoothstep(-f,f,abs(vR.x)-hw+.16)); diffuseColor.rgb=mix(a,vec3(.72),m*.8);`); };
-    this.roads = new Tiles(1100, mat, true); const W = col('#fff');
+    this.roads = new Tiles(1100, cut(mat, true), true); const W = col('#fff');
     const marks = new Markings(lines.roads);
     lines.roads.forEach(([c, w, p, one], id) => { if (c === 5) return; const q: RPoint[] = []; for (let i = 0; i < p.length; i += 2) q.push({ x: p[i] / 10, y: 0, z: -p[i + 1] / 10 });
       const runs: MPoint[][] = [[]]; for (const o of marks.along(dense(q, 2.2), id, c, w, one)) painted(o.x, o.z) ? runs[runs.length - 1].length && runs.push([]) : runs[runs.length - 1].push(o);
       const cols = w > 45 ? [0, 1 / 3, 2 / 3, 1] : [0, .5, 1], lanes = lanesOf(c, w, one);
       for (const run of runs) if (run.length > 1) pieces(run, s => this.surface(this.roads.at(s[0].x, s[0].z), s, cols, w / 20, .08 + (5 - c) * .012, c * 100 + w / 10, lanes, W, G)); }); this.roads.finish();
     // existing railway: ballast, sleepers as a darker band, two rails
-    this.rails = new Tiles(1500, flat); this.sidings = new Tiles(1500, flat); let gone = false; const bal = col('#8b8178'), sl = col('#5c524a'), st = col('#a7a29c');
-    for (const [k, p] of lines.rails) { if (k === 2) continue; const q: RPoint[] = []; for (let i = 0; i < p.length; i += 2) q.push({ x: p[i] / 10, y: 0, z: -p[i + 1] / 10 }); let part: RPoint[] = []; const flush = () => { if (part.length > 1) pieces(part, s => { const m = (gone ? this.sidings : this.rails).at(s[0].x, s[0].z); if (k === 0) { m.strip(s, -1.9, 1.9, bal, .10); m.strip(s, -1.2, 1.2, sl, .14); } for (const r of [-.7175, .7175]) m.beam(s, r - .035, r + .035, .1, .3, st, false); }); part = []; };
-      for (const o of dense(q, 6)) { if (k === 0 && railSkip(o.x, o.z)) { flush(); continue; } o.y = k === 1 ? 0 : G.h(o.x, o.z); if (k === 1) continue; const g = platform(o.x, o.z); if (g !== gone) { part.push(o); flush(); gone = g; } part.push(o); } flush(); gone = false; } this.rails.finish(); this.sidings.finish();
+    this.rails = new Tiles(1500, flat); this.sidings = new Tiles(1500, flat); this.yard = new Tiles(1500, flat); const sets = [this.rails, this.sidings, this.yard]; let gone = 0; const bal = col('#8b8178'), sl = col('#5c524a'), st = col('#a7a29c');
+    for (const [k, p] of lines.rails) { if (k === 2) continue; const q: RPoint[] = []; for (let i = 0; i < p.length; i += 2) q.push({ x: p[i] / 10, y: 0, z: -p[i + 1] / 10 }); let part: RPoint[] = []; const flush = () => { if (part.length > 1) pieces(part, s => { const m = sets[gone].at(s[0].x, s[0].z); if (k === 0) { m.strip(s, -1.9, 1.9, bal, .10); m.strip(s, -1.2, 1.2, sl, .14); } for (const r of [-.7175, .7175]) m.beam(s, r - .035, r + .035, .1, .3, st, false); }); part = []; };
+      for (const o of dense(q, 6)) { if (k === 0 && railSkip(o.x, o.z)) { flush(); continue; } o.y = k === 1 ? 0 : G.h(o.x, o.z); if (k === 1) continue; const g = platform(o.x, o.z) ? 1 : station(o.x, o.z) ? 2 : 0; if (g !== gone) { part.push(o); flush(); gone = g; } part.push(o); } flush(); gone = 0; } for (const t of sets) t.finish();
     this.bridges = new Tiles(5000, plain, false, true); for (const b of lines.bridges) if (own(b)) for (let i = 0; i < b.p.length; i += 3) this.decks.add(b.p[i], b.p[i + 2], -b.p[i + 1], b.w); else this.bridge(b, G, water); this.bridges.finish();
   }
   /** Asphalt from the left edge, which may vary along the road, to hw on the right. Columns run from left (0) to right (1). */

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Meta, url } from '../data';
+import { Meta, url } from '../data'; import { cut } from './cut';
 /** Heights on the baked grid, shared by everything that stands on the ground. y = height, z = -north. */
 /** The detailed centre: 1 m heights of ground and water, and how white the water is. */
 export class Patch {
@@ -98,7 +98,7 @@ export class Terrain {
           float n1=texture2D(uNoise,vW.xz/2.3).r-.5, n2=texture2D(uNoise,vW.xz/19.).r-.5, n3=texture2D(uNoise,vW.xz/170.).r-.5;
           diffuseColor.rgb*=1.+(n1*(.25+.75*k)*smoothstep(160.,20.,d)*.9+n2*(${hero ? '.05' : '.12'}+.5*k)*smoothstep(1500.,150.,d)+n3*.22*k); ${hero ? '' : 'diffuseColor.rgb*=mix(vec3(1.),vec3(.37,.44,.33),k);'} }`);
     };
-    mt.customProgramCacheKey = () => 'terrain' + hero; return mt;
+    mt.customProgramCacheKey = () => 'terrain' + hero; return cut(mt);
   }
   private index(n: number, st: number) { const k = n + '/' + st; if (!this.ix.has(k)) this.ix.set(k, gridIndex(n, st)); return this.ix.get(k)!; }
   private geo(n: number, x0: number, z0: number, res: number, H: (r: number, c: number) => number, rows = n) {

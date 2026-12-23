@@ -14,7 +14,9 @@ function shapes() {
 }
 export class Trees {
   group = new THREE.Group(); private tiles: { c: THREE.Vector3; r: number; near: THREE.InstancedMesh[]; far: THREE.InstancedMesh[]; n: number[] }[] = [];
-  constructor(buf: ArrayBuffer, G: Ground, clear: (x: number, z: number) => boolean, noise: THREE.Texture) {
+  private guests: { m: THREE.InstancedMesh; i: number; M: THREE.Matrix4 }[] = [];
+  /** guest: trees that stand today but make way for the new station. */
+  constructor(buf: ArrayBuffer, G: Ground, clear: (x: number, z: number) => boolean, noise: THREE.Texture, guest: (x: number, z: number) => boolean = () => false) {
     // up close the crowns get leafy: mottled colour, and an outline eaten away by noise
     const leafy = new THREE.MeshLambertMaterial({ vertexColors: true }); leafy.onBeforeCompile = s => { s.uniforms.uN = { value: noise }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW,vO;').replace('#include <project_vertex>', '#include <project_vertex>\nvW=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz; vO=color;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW,vO; uniform sampler2D uN;').replace('#include <color_fragment>', `#include <color_fragment>
@@ -25,11 +27,12 @@ export class Trees {
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), cl = new THREE.Color();
     for (const [k, l] of by) {
       const [i, j] = k.split(',').map(Number), c = new THREE.Vector3((i + .5) * T, 0, (j + .5) * T); c.y = G.h(c.x, c.z); l.sort(() => rnd() - .5); const near: THREE.InstancedMesh[] = [], far: THREE.InstancedMesh[] = [], n: number[] = [];
-      for (const kind of [0, 1]) { const t = l.filter(e => e[3] === kind); if (!t.length) continue; const A = new THREE.InstancedMesh(kind ? s.pineN : cardG, kind ? leafy : cards, t.length), B = new THREE.InstancedMesh(kind ? s.pineF : s.leafF, mat, 0); t.forEach(([x, z, h], e) => { const w = h * (kind ? .85 + rnd() * .35 : .8 + rnd() * .45); M.compose(new THREE.Vector3(x, G.h(x, z) - .15, z), q.setFromAxisAngle(up, rnd() * 6.28), new THREE.Vector3(kind ? w : Math.min(w, 13), h, kind ? w : Math.min(w, 13))); A.setMatrixAt(e, M); const v = .82 + rnd() * .36; A.setColorAt(e, cl.setRGB(v * (.94 + rnd() * .16), v, v * (.9 + rnd() * .12))); });
+      for (const kind of [0, 1]) { const t = l.filter(e => e[3] === kind); if (!t.length) continue; const A = new THREE.InstancedMesh(kind ? s.pineN : cardG, kind ? leafy : cards, t.length), B = new THREE.InstancedMesh(kind ? s.pineF : s.leafF, mat, 0); t.forEach(([x, z, h], e) => { const w = h * (kind ? .85 + rnd() * .35 : .8 + rnd() * .45); M.compose(new THREE.Vector3(x, G.h(x, z) - .15, z), q.setFromAxisAngle(up, rnd() * 6.28), new THREE.Vector3(kind ? w : Math.min(w, 13), h, kind ? w : Math.min(w, 13))); A.setMatrixAt(e, M); if (guest(x, z)) this.guests.push({ m: A, i: e, M: M.clone() }); const v = .82 + rnd() * .36; A.setColorAt(e, cl.setRGB(v * (.94 + rnd() * .16), v, v * (.9 + rnd() * .12))); });
         B.instanceMatrix = A.instanceMatrix; B.instanceColor = A.instanceColor; B.count = t.length; for (const m of [A, B]) { m.frustumCulled = true; m.boundingSphere = new THREE.Sphere(c.clone().setY(c.y + 8), T * .78); m.receiveShadow = false; m.matrixAutoUpdate = false; this.group.add(m); } A.castShadow = true; near.push(A); far.push(B); n.push(t.length); }
       this.tiles.push({ c, r: T * .7, near, far, n });
     }
   }
+  station(on: boolean) { const none = new THREE.Matrix4().makeScale(0, 0, 0); for (const g of this.guests) { g.m.setMatrixAt(g.i, on ? none : g.M); g.m.instanceMatrix.needsUpdate = true; } }
   update(cam: THREE.Vector3, f: number, shadowR: number) { for (const t of this.tiles) { const d = Math.max(0, t.c.distanceTo(cam) - t.r), nr = d < 190 * f, vis = d < 4200 * f, part = d < 900 * f ? 1 : Math.max(.3, 1 - (d - 900 * f) / (3600 * f)); t.near.forEach((m, i) => { m.visible = vis && nr; t.far[i].visible = vis && !nr; t.far[i].count = Math.ceil(t.n[i] * part); t.far[i].castShadow = d < shadowR + 100; }); } }
 }
 /** Lofted hatchback: cross-sections from tail to nose, each with sill, belt and roof height. White parts take the instance colour. */
@@ -45,10 +48,10 @@ export function carGeometry() {
 export const CARS = ['#d9dadb', '#f0f0ee', '#34383d', '#1f2226', '#85898d', '#6b2b2a', '#2f4a6b', '#5b6b62', '#a9a294', '#3c5568', '#c2c5c7', '#7f1f1f'].map(c => new THREE.Color(c));
 export class Parked {
   group = new THREE.Group(); lots: THREE.InstancedMesh[] = []; street: THREE.InstancedMesh[] = [];
-  constructor(buf: ArrayBuffer, G: Ground, net: Network, mat: THREE.Material, blocked: (x: number, z: number) => boolean, omit: (x: number, z: number) => boolean = () => false, noKerb: (x: number, z: number) => boolean = () => false) {
+  constructor(buf: ArrayBuffer, G: Ground, net: Network, mat: THREE.Material, blocked: (x: number, z: number) => boolean, omit: (x: number, z: number) => boolean = () => false, noKerb: (x: number, z: number) => boolean = () => false, guest: (x: number, z: number) => boolean = () => false) {
     const dv = new DataView(buf), geo = carGeometry(), sets = new Map<string, number[][]>(), near = (ids: string[], x: number, z: number) => ids.some(id => { const a = net.paths[id].xyz; for (let i = 0; i < a.length; i += 9) if (Math.hypot(a[i] - x, a[i + 2] - z) < 8.5) return true; return false; });
-    for (let o = 0; o + 12 <= buf.byteLength; o += 12) { const x = dv.getInt32(o, true) / 20, z = -dv.getInt32(o + 4, true) / 20, a = dv.getInt16(o + 8, true) / 1000, k = dv.getInt16(o + 10, true); if (omit(x, z) || (k && noKerb(x, z))) continue; const g = k ? (near(['BN'], x, z) ? 's1' : 's2') : blocked(x, z) ? 's1' : `l${Math.floor(x / 700)},${Math.floor(z / 700)}`; if (!sets.has(g)) sets.set(g, []); sets.get(g)!.push([x, z, a]); }
+    for (let o = 0; o + 12 <= buf.byteLength; o += 12) { const x = dv.getInt32(o, true) / 20, z = -dv.getInt32(o + 4, true) / 20, a = dv.getInt16(o + 8, true) / 1000, k = dv.getInt16(o + 10, true); if (omit(x, z) || (k && noKerb(x, z))) continue; const g = guest(x, z) ? 'g' : k ? (near(['BN'], x, z) ? 's1' : 's2') : blocked(x, z) ? 's1' : `l${Math.floor(x / 700)},${Math.floor(z / 700)}`; if (!sets.has(g)) sets.set(g, []); sets.get(g)!.push([x, z, a]); }
     const M = new THREE.Matrix4(); let s = 1; for (const [k, l] of sets) { const m = new THREE.InstancedMesh(geo, mat, l.length); l.forEach(([x, z, a], i) => { M.makeRotationY(a).setPosition(x, G.h(x, z) + .07, z); m.setMatrixAt(i, M); m.setColorAt(i, CARS[(s = (s * 7919 + 13) % 10007) % CARS.length]); }); m.castShadow = true; m.computeBoundingSphere(); m.userData.k = k; this.group.add(m); (k[0] === 's' ? this.street : this.lots).push(m); }
   }
-  phase = 0; update(cam: THREE.Vector3, f: number) { for (const m of this.group.children as THREE.InstancedMesh[]) { const s = m.boundingSphere!, k = m.userData.k as string; m.visible = s.center.distanceTo(cam) - s.radius < 1500 * f && !(k === 's1' && this.phase > 0) && !(k === 's2' && this.phase > 1); } }
+  phase = 0; /** The new station stands: cars on its ground are gone. */ station = false; update(cam: THREE.Vector3, f: number) { for (const m of this.group.children as THREE.InstancedMesh[]) { const s = m.boundingSphere!, k = m.userData.k as string; m.visible = s.center.distanceTo(cam) - s.radius < 1500 * f && !(k === 'g' && this.station) && !(k === 's1' && this.phase > 0) && !(k === 's2' && this.phase > 1); } }
 }

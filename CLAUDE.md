@@ -64,6 +64,9 @@ npm run data                         # rebuild public/data from open map data (n
   - Any OSM building id listed in `HERO` there is skipped by the generic building code.
   - Ground kept free of automatic trees and parked cars is defined by `heroClear` (and `developmentClear`), plus the `plots` list in `main.ts`.
 - **Landmarks with their own file:** `twist`, `glassverk`, `verkevika`, `fengselet`, `hoka` and `ringkollen` in `world/`. Each has a gag: the timing is a pure, tested loop in `sim/gags.ts` or `sim/snow.ts`, drawn by a `Scene` in `actors/gags.ts` or `actors/snow.ts` (`at(t)` jumps to a moment).
+- **The new Hønefoss station** exists only while Ringeriksbanen is shown (`railShown()` in `main.ts`, phase 2 and up).
+  - `world/stationplan.ts` holds its outlines and levels (no drawing, tested in `tests/newstation.test.ts`) and `world/newstation.ts` draws it.
+  - `world/cut.ts` leaves out the ground and roads where the square and the car park are dug in. Trees, parked cars (`stationMakesWay`) and sidings (`yardGone`, `roads.yard`) are hidden by the same switch, so today's station comes back unchanged.
 - **Landmarks built on approach:** Riddergården, the schools, USN, Klækken, Follum and Eggemoen are subclasses of `Place` (`world/place.ts`), listed in `world/places.ts` and built the first time the camera comes within about 5 km. Their gags are timed in `sim/pranks.ts` and drawn in `actors/pranks.ts`, each on a `Stage` with its own axes (x left, z ahead). The Eggemoen runway and its paint are in the terrain shader (`world/terrain.ts`).
 - **Phases:**
   - `Centre` has a `kit` shown in every phase, an `existing` kit shown only in phase 0 (today) and a `planned` kit shown from phase 1.
