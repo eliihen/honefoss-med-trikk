@@ -17,13 +17,14 @@ export const DRIVEWAY: P2[] = [[-684, 21.5], [-684, 2], [-688, -16], [-694, -24]
 /** Trees and parked cars that make way for the station (scene coordinates). */
 export const stationMakesWay = (x: number, z: number) => { const n = -z; if (x < -875 || x > -375 || n < -82 || n > 118) return false;
   return inside(x, n, SQUARE) || inside(x, n, TERRACE) || inside(x, n, box(LOT.x0 - 3, LOT.x1 + 3, LOT.n0 - 3, -22)) || inside(x, n, box(-730, -698, -32, -22)) || nearLine(x, n, BRIDGE, 5) || nearLine(x, n, DRIVEWAY, 5); };
-/** Sidings that are taken up for the new island platform and the car park (OpenStreetMap ways 34, 35, 50 and 100 in lines.json order). */
+/** Sidings that are taken up for the new island platform and the car park (OpenStreetMap ways 34, 35, 50 and 100 in lines.json order), each from switch to switch. The east end of way 34 stays: it joins the southern track to the main line. */
 const GONE: P2[][] = [
-  [[-665.1, 49.6], [-501.1, 55], [-481.6, 54.8], [-460.3, 52.4], [-432.2, 45.4], [-404.1, 34.6], [-379.6, 20.9], [-355.3, 4], [-333.6, -17.2], [-305.8, -51.3], [-292.2, -67.4]],
+  [[-665.1, 49.6], [-501.1, 55], [-481.6, 54.8], [-460.3, 52.4], [-432.2, 45.4], [-404.1, 34.6], [-379.6, 20.9], [-355.3, 4], [-333.6, -17.2], [-305.8, -51.3]],
   [[-326.6, -30.8], [-345.8, -10.6], [-360.1, 1.5], [-376.9, 13.7], [-396.1, 24.8], [-414.6, 33.5], [-438.1, 42.5], [-462.6, 47.5], [-485, 50], [-504.8, 50.6], [-522.5, 49.9], [-628.4, 46.5]],
   [[-833, -17.9], [-829.5, -19.8], [-810.3, -26.9], [-771.8, -38.1]],
-  [[-591.5, 62.2], [-582, 62], [-574.2, 62.3], [-500.3, 64.7], [-479.6, 64.6], [-463, 63.3], [-440.4, 58.8], [-417.8, 52.1], [-393.8, 42.2], [-369, 28], [-354.4, 17.1], [-337.8, 2.7], [-333.9, -1.8], [-324.2, -12.1], [-315.1, -23.4], [-308.7, -32.4], [-301.3, -43.6], [-295, -54.9]]];
-export const yardGone = (x: number, z: number) => { if (x > -290 || x < -835 || -z < -70 || -z > 66) return false; const n = -z; return GONE.some(p => { const e = [p[0], p[p.length - 1]]; return nearLine(x, n, p, .35) && !e.some(q => Math.hypot(q[0] - x, q[1] - n) < 5); }); };
+  [[-591.5, 62.2], [-582, 62], [-574.2, 62.3], [-500.3, 64.7], [-479.6, 64.6], [-463, 63.3], [-440.4, 58.8], [-417.8, 52.1], [-393.8, 42.2], [-369, 28], [-354.4, 17.1], [-337.8, 2.7], [-333.9, -1.8], [-324.2, -12.1], [-315.1, -23.4], [-308.7, -32.4], [-301.3, -43.6], [-295, -54.9], [-289.1, -66.8], [-272.2, -101.9]]];
+/** Where a track (its points: x, z in the scene) is taken up. It asks about one track at a time, so the ones that stay are whole right up to the switches. */
+export const yardGone = (way: { x: number; z: number }[]) => { const mine = GONE.filter(p => p.filter(q => way.some(o => Math.hypot(o.x - q[0], o.z + q[1]) < .06)).length > 2); return (x: number, z: number) => mine.some(p => nearLine(x, -z, p, .35)); };
 /** The track that stays south of the island platform (way 42, then way 35), east to west. */
 const SOUTH: P2[] = [[-326.6, -30.8], [-359.4, -3.6], [-372.7, 5.9], [-392.9, 18.2], [-414.1, 28.1], [-440.3, 37.3], [-464.1, 42.9], [-484.9, 45.4], [-503.2, 45.8], [-564.2, 43.4], [-578.6, 43.5], [-589.3, 43.5], [-628.4, 46.5], [-665.1, 49.6]];
 /** The new island platform runs from ISLAND[0] to ISLAND[1] along the line, 250 m. EDGE: from the middle of a track to the platform edge. */
