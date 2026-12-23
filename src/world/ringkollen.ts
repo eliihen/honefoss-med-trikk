@@ -70,7 +70,7 @@ export class Ringkollen {
     { const a = F(fu + .12, 7, 0), b = F(fu + .12, 9.8, 0), y = this.h(a); face(K, [a[0], a[1]], [b[0], b[1]], y + .25, y + 1.3, (q, w) => { q.rect(0, 0, w, 1.05, '#f6f5f0'); q.circle(.55, .52, .4, '#c62f2f'); q.circle(.55, .52, .3, '#f6f5f0'); q.stroke([[.33, .74], [.77, .3]], .07, '#c62f2f'); q.text('Aking?', 1.85, .72, .34, '#23272b'); q.text('Ved Ringkollstua!', 1.85, .34, .2, '#23272b', 1.6); }, 90, .02); }
     for (const [u, v] of [[-14, -9], [8, -14], [30, -21], [54, -20], [76, -18]]) { const p = F(u, v, 0); this.pole(0, p[0], p[1], 9); } for (const [u, v] of [[2, 11], [28, 16], [52, 20]]) { const p = B.F(u, v, 0); this.pole(0, p[0], p[1], 9); } for (const [u, v] of [[-12, 14], [18, 17], [44, 16]]) { const p = tops[2].F(u, v, 0); this.pole(0, p[0], p[1], 9); }
     const place = (u: number, v: number, out = new THREE.Vector3()) => this.v(F(u, v, u <= 0 ? top(u) + .05 : g(u, v) + .03), out);
-    return new Leaper(place, look, [-2, -1, 0, 1, 2].map(i => this.v(F(ju + i * 1.35, jv + 1, jy + 3.4))), [-1.4, 0, 1.4].map(i => this.v(F(ju + i, jv + .4, jy))), look + Math.PI / 2);
+    return new Leaper(place, look, this.v(F(ju, jv + 1, jy + 3.4)), [-1.4, 0, 1.4].map(i => this.v(F(ju + i, jv + .4, jy))), look + Math.PI / 2);
   }
 
   // ---------------------------------------------------------------- the slope: T-bar, small tow, snow park
