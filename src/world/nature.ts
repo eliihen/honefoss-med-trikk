@@ -13,9 +13,9 @@ function shapes() {
   const pineF = paint(new THREE.ConeGeometry(.155, .92, 5).translate(0, .54, 0), '#34482f', .34); return { leafN, leafF, pineN, pineF };
 }
 /** Sorts the trees into sets in one pass, so that the ground checks run once per tree: set() gives the number of the set, or -1 for no tree. */
-export function sortTrees(buf: ArrayBuffer, G: Ground, sets: number, set: (x: number, z: number, today: boolean) => number): ArrayBuffer[] {
+export function sortTrees(buf: ArrayBuffer, G: Ground, sets: number, set: (x: number, z: number, today: boolean, tall: number) => number): ArrayBuffer[] {
   const dv = new DataView(buf), src = new Uint8Array(buf), N = Math.floor(buf.byteLength / 6), to = new Int8Array(N), n = new Array<number>(sets).fill(0);
-  for (let i = 0; i < N; i++) { const o = i * 6, k = set(dv.getUint16(o, true) / 4 + G.m.x0, -(dv.getUint16(o + 2, true) / 4 + G.m.y0), dv.getUint8(o + 5) > 1); to[i] = k; if (k >= 0) n[k]++; }
+  for (let i = 0; i < N; i++) { const o = i * 6, k = set(dv.getUint16(o, true) / 4 + G.m.x0, -(dv.getUint16(o + 2, true) / 4 + G.m.y0), dv.getUint8(o + 5) > 1, dv.getUint8(o + 4) / 6); to[i] = k; if (k >= 0) n[k]++; }
   const out = n.map(k => new Uint8Array(k * 6)), at = n.map(() => 0); for (let i = 0; i < N; i++) { const k = to[i]; if (k >= 0) { out[k].set(src.subarray(i * 6, i * 6 + 6), at[k]); at[k] += 6; } }
   return out.map(o => o.buffer as ArrayBuffer);
 }

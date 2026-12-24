@@ -43,7 +43,7 @@ interface Buf { p: number[]; n: number[]; u: number[]; c: number[] }
 /** Frame along a wall: u metres along it, v metres into the building (left of the direction), h height. */
 /** A blue summer sky over dark ground, as an equirectangular map: what glass panes reflect. */
 let ENV: THREE.Texture | null = null;
-const skyEnv = () => { if (ENV) return ENV; const c = canvas(512, 256), g = c.getContext('2d')!, s = g.createLinearGradient(0, 0, 0, 128); s.addColorStop(0, '#2f63b0'); s.addColorStop(.55, '#6f9cd2'); s.addColorStop(.92, '#c9dced'); s.addColorStop(1, '#e8eef2'); g.fillStyle = s; g.fillRect(0, 0, 512, 128);
+export const skyEnv = () => { if (ENV) return ENV; const c = canvas(512, 256), g = c.getContext('2d')!, s = g.createLinearGradient(0, 0, 0, 128); s.addColorStop(0, '#2f63b0'); s.addColorStop(.55, '#6f9cd2'); s.addColorStop(.92, '#c9dced'); s.addColorStop(1, '#e8eef2'); g.fillStyle = s; g.fillRect(0, 0, 512, 128);
   let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 46; i++) { const x = rnd() * 512, y = 50 + rnd() * 70, w = 18 + rnd() * 50, q = g.createRadialGradient(x, y, 0, x, y, w); q.addColorStop(0, 'rgba(255,255,255,.75)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(x - w, y - w, w * 2, w * 2); }
   const d = g.createLinearGradient(0, 128, 0, 256); d.addColorStop(0, '#8d978f'); d.addColorStop(.2, '#4f5a4b'); d.addColorStop(1, '#2c302a'); g.fillStyle = d; g.fillRect(0, 128, 512, 128);
   ENV = new THREE.CanvasTexture(c); ENV.mapping = THREE.EquirectangularReflectionMapping; ENV.colorSpace = THREE.SRGBColorSpace; return ENV; };
