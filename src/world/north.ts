@@ -1,4 +1,4 @@
-import * as THREE from 'three'; import type { Passer, People } from '../actors/people'; import type { Ground } from './terrain'; import { col, Mesher, RPoint } from './ribbon'; import { dense, flat, plain } from './roads';
+import * as THREE from 'three'; import type { Passer, People } from '../actors/people'; import type { Ground } from './terrain'; import { cell, col, Mesher, RPoint } from './ribbon'; import { dense, flat, plain } from './roads';
 /** What comes with the green line in phase 4 apart from the track: the walking and cycling path at Hensfossen, the drive to the P+R at Hensmoen, and the ski area at Eggemoen Nord. Points are [east, north]. */
 type Q = [number, number];
 /** From the platform at Hensfossen up the slope, 8 % at most, and on to the industrial area at Follummoen. */
@@ -7,12 +7,18 @@ export const GARAGE_NORTH = { x: -846, n: 6924, deg: 240 };
 const DRIVE: Q[] = [[-844, 6874], [-851, 6886], [-857, 6903]], FOOT: Q[] = [[-835, 6944], [-841, 6962], [-855, 6983]], ARENA: Q = [2139, 6284];
 const V = (p: Q[]): RPoint[] => p.map(([x, n]) => ({ x, y: 0, z: -n }));
 interface Route { x: Float32Array; z: Float32Array; L: number; shut: boolean }
+const trailLines = (ski: number[][]) => ski.map(p => { const q: Q[] = []; for (let i = 0; i < p.length; i += 2) q.push([p[i], p[i + 1]]); return dense(V(q), 4); });
+/** Where the paths, the trails, the garage and the arena are: no automatic trees or parked cars there. */
+export function northClear(ski: number[][]) {
+  const cells = new Set<number>(), mark = (x: number, z: number, r: number) => { for (let a = -r; a <= r; a += 2) for (let b = -r; b <= r; b += 2) cells.add(cell(Math.round((x + a) / 2), Math.round((z + b) / 2))); };
+  for (const [l, r] of [[dense(V(HENSFOSS_PATH), 3), 4], [dense(V(DRIVE), 3), 4], ...trailLines(ski).map(t => [t, 5] as [RPoint[], number])] as [RPoint[], number][]) for (const o of l) mark(o.x, o.z, r); for (let u = -28; u <= 28; u += 4) for (let v = -28; v <= 28; v += 4) mark(GARAGE_NORTH.x + u, -(GARAGE_NORTH.n + v), 3); for (let u = -24; u <= 24; u += 4) for (let v = -42; v <= 42; v += 4) mark(ARENA[0] + u, -(ARENA[1] + v), 3);
+  return (x: number, z: number) => cells.has(cell(Math.round(x / 2), Math.round(z / 2)));
+}
 export class North {
-  group = new THREE.Group(); private cells = new Set<string>(); private skiers: { r: Route; s: number; v: number; side: number; ph: number; seed: number; who: Passer }[] = []; private skis: THREE.InstancedMesh; private walkers: { r: Route; s: number; v: number; bike: boolean; ph: number; seed: number; who: Passer }[] = []; private M = new THREE.Matrix4();
+  group = new THREE.Group(); private skiers: { r: Route; s: number; v: number; side: number; ph: number; seed: number; who: Passer }[] = []; private skis: THREE.InstancedMesh; private walkers: { r: Route; s: number; v: number; bike: boolean; ph: number; seed: number; who: Passer }[] = []; private M = new THREE.Matrix4();
   readonly arena = { x: ARENA[0], z: -ARENA[1] };
   constructor(private G: Ground, ski: number[][]) {
-    const trails = ski.map(p => { const q: Q[] = []; for (let i = 0; i < p.length; i += 2) q.push([p[i], p[i + 1]]); return dense(V(q), 4); }), path = dense(V(HENSFOSS_PATH), 3);
-    for (const [l, r] of [[path, 4], [dense(V(DRIVE), 3), 4], ...trails.map(t => [t, 5] as [RPoint[], number])] as [RPoint[], number][]) for (const o of l) this.mark(o.x, o.z, r); for (let u = -28; u <= 28; u += 4) for (let v = -28; v <= 28; v += 4) this.mark(GARAGE_NORTH.x + u, -(GARAGE_NORTH.n + v), 3); for (let u = -24; u <= 24; u += 4) for (let v = -42; v <= 42; v += 4) this.mark(ARENA[0] + u, -(ARENA[1] + v), 3);
+    const trails = trailLines(ski), path = dense(V(HENSFOSS_PATH), 3);
     this.path(path); this.park(); this.ski(trails, ski);
     // skiers go round the arena and out and back on the trails, walkers and cyclists up and down the path
     const ring: RPoint[] = []; for (let i = 0; i <= 40; i++) { const a = i / 40 * 2 * Math.PI; ring.push({ x: ARENA[0] + Math.cos(a) * 14, y: 0, z: -(ARENA[1] + Math.sin(a) * 28) }); } const R = this.route(ring, true), link = trails[0], end = link[link.length - 1], near = (o: RPoint) => Math.hypot(o.x - end.x, o.z - end.z) < 25, out = [this.route(link, false)];
@@ -21,9 +27,6 @@ export class North {
     const pr = this.route(path, false); for (let k = 0; k < 9; k++) this.walkers.push({ r: pr, s: (k * .618 % 1) * pr.L * 2, v: k % 3 ? 1.35 : 1.15, bike: !(k % 3), ph: k, seed: .1 + k * .071, who: { seed: .1 + k * .071, does: k % 3 ? 'walks' : 'cycles' } });
     const S = new Mesher(), red = col('#c62f36'), dark = col('#2c3036'); for (const s of [-1, 1]) { S.box(s * .11, 0, .05, .055, .02, 1.95, 0, red); S.tube({ x: s * .3, y: .02, z: -.35 }, { x: s * .27, y: 1.25, z: .12 }, .012, dark); } this.skis = new THREE.InstancedMesh(S.geometry(), plain, this.skiers.length); this.skis.frustumCulled = false; this.skis.count = 0; this.group.add(this.skis);
   }
-  private mark(x: number, z: number, r: number) { for (let a = -r; a <= r; a += 2) for (let b = -r; b <= r; b += 2) this.cells.add(`${Math.round((x + a) / 2)},${Math.round((z + b) / 2)}`); }
-  /** No automatic trees or parked cars here. */
-  clear(x: number, z: number) { return this.cells.has(`${Math.round(x / 2)},${Math.round(z / 2)}`); }
   private h = (x: number, z: number) => this.G.h(x, z);
   private add(M: Mesher, mat: THREE.Material, cast = true) { const o = new THREE.Mesh(M.geometry(), mat); o.castShadow = cast; o.receiveShadow = true; this.group.add(o); return o; }
   private route(p: RPoint[], shut: boolean): Route { const q = dense(p, 1), n = q.length; let L = 0; const s = [0]; for (let i = 1; i < n; i++) s.push(L += Math.hypot(q[i].x - q[i - 1].x, q[i].z - q[i - 1].z)); const m = Math.ceil(L), x = new Float32Array(m + 1), z = new Float32Array(m + 1); for (let k = 0, i = 0; k <= m; k++) { const d = k / m * L; while (i < n - 2 && s[i + 1] < d) i++; const f = Math.min(1, (d - s[i]) / (s[i + 1] - s[i] || 1)); x[k] = q[i].x + (q[i + 1].x - q[i].x) * f; z[k] = q[i].z + (q[i + 1].z - q[i].z) * f; } const r = { x, z, L: m, shut }; return r; }

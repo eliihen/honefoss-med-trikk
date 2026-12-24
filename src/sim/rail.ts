@@ -4,12 +4,15 @@ import type { P3 } from './network';
  *  covered: culverts and roads over the line; bridges: spans that keep the ground below them. */
 /** in: the way arriving trains come, from the start of the line outwards (it is run backwards); inV: its speed limit every step; inDraw: stretches of it that are new track. */
 export interface RawRail { step: number; split: number; tunnel: number; xyz: number[]; ground: number[]; away: number[]; portal?: boolean; side?: number; covered?: number[][]; bridges?: number[][]; in?: number[]; inV?: number[]; inDraw?: number[][]; inCovered?: number[][] }
-export const CAR = 21.1, CARS_N = 5, TRAIN_LEN = CAR * CARS_N, RIDE = 1800, PLAT_Y = .76;
+/** A train is two sets of SET carriages coupled together; each set has a driver's cab at both ends. */
+export const CAR = 21.1, SET = 5, CARS_N = SET * 2, TRAIN_LEN = CAR * CARS_N, RIDE = 1800, PLAT_Y = .76;
 /** Door centres in metres behind the southern end: two per car and side (assumed). */
 export const TRAIN_DOORS = Array.from({ length: CARS_N * 2 }, (_, i) => Math.floor(i / 2) * CAR + (i % 2 ? 15.6 : 5.5));
 /** Seat rows (metres behind the front of a carriage) and their sideways positions. */
 export const SEAT_U = Array.from({ length: 21 }, (_, i) => 1.35 + i * .92).filter(u => ![5.5, 15.6].some(d => Math.abs(d - u) < 1.1)), SEAT_L = [-1.12, -.62, .62, 1.12];
-const DEP0 = 600, FRONT = 156, VMAX = 250 / 3.6, ACC = .85,   // design speed of Ringeriksbanen: 250 km/h
+/** Where the front of a standing train is: the train stands at the middle of the 250 m island platform (metres 10 to 260, see world/stationplan.ts). */
+export const FRONT = 240;
+const DEP0 = 600, VMAX = 250 / 3.6, ACC = .85,   // design speed of Ringeriksbanen: 250 km/h
   FIRST = 5 * 3600, LAST = 23.8 * 3600;
 export interface Train { id: number; s: number; lane: number; state: 'in' | 'stand' | 'out'; dep: number; arr: number; doors: number; v: number }
 export class Rail {
@@ -21,13 +24,13 @@ export class Rail {
   constructor(public raw: RawRail) {
     this.xyz = Float32Array.from(raw.xyz); this.n = this.xyz.length / 3; this.length = (this.n - 1) * raw.step; this.tunnel = raw.tunnel; this.split = raw.split; this.side = raw.side ?? 1;
     // one running profile, used forwards for departures and backwards for arrivals: 50 km/h through the station curve, then faster
-    const o: number[] = []; let s = FRONT, v = 0; while (s - TRAIN_LEN < raw.tunnel + 60) { o.push(s); const cap = s < raw.split + 60 ? 14 : VMAX; v = Math.min(cap, v + ACC * .5); s += v * .5; } this.run = Float32Array.from(o);
+    const o: number[] = []; let s = FRONT, v = 0; while (s - TRAIN_LEN < raw.tunnel + 60) { o.push(s); const cap = s - TRAIN_LEN < raw.split - 45 ? 14 : VMAX; v = Math.min(cap, v + ACC * .5); s += v * .5; } this.run = Float32Array.from(o);
     // arrivals: the same, from the stop backwards along the arrival path, which gives the braking curve; a line without one turns its trains at the station
     this.inXyz = Float32Array.from(raw.in ?? []); this.inN = this.inXyz.length / 3; this.inLen = this.inN > 1 ? (this.inN - 1) * raw.step : 0;
     // speed on a 1 m grid: no faster than the limit under any part of the train, accelerating and braking at ACC; then the distance to go every half second
-    const vi = raw.inV ?? [], cap = (x: number) => x >= 0 ? 14 : vi[Math.min(vi.length - 1, Math.floor(-x / raw.step))] ?? VMAX, x0 = -this.inLen - TRAIN_LEN - 60, N = Math.ceil(FRONT - x0) + 1, vg = new Float64Array(N);
+    const vi = raw.inV ?? [], cap = (x: number) => x >= 0 ? 14 : vi[Math.min(vi.length - 1, Math.floor(-x / raw.step))] ?? VMAX, x0 = FRONT - Math.ceil(FRONT + this.inLen + TRAIN_LEN + 60), N = FRONT - x0 + 1, vg = new Float64Array(N);
     if (this.inN > 1) {
-      for (let i = 0; i < N; i++) { const x = x0 + i; vg[i] = Math.min(cap(x), cap(x - TRAIN_LEN), cap(x - TRAIN_LEN / 2)); if (i) vg[i] = Math.min(vg[i], Math.sqrt(vg[i - 1] ** 2 + 2 * ACC)); }
+      for (let i = 0; i < N; i++) { const x = x0 + i; vg[i] = VMAX; for (let k = 0; k <= CARS_N; k++) vg[i] = Math.min(vg[i], cap(x - k * CAR)); if (i) vg[i] = Math.min(vg[i], Math.sqrt(vg[i - 1] ** 2 + 2 * ACC)); }
       vg[N - 1] = 0; for (let i = N - 2; i >= 0; i--) vg[i] = Math.min(vg[i], Math.sqrt(vg[i + 1] ** 2 + 2 * ACC));
       const tg = new Float64Array(N); for (let i = N - 2; i >= 0; i--) tg[i] = tg[i + 1] + 2 / Math.max(.3, vg[i] + vg[i + 1]);   // seconds before the stop
       const r: number[] = []; let j = N - 1; for (let tau = 0; j > 0; tau += .5) { while (j > 0 && tg[j - 1] <= tau) j--; const f = j > 0 ? (tau - tg[j]) / (tg[j - 1] - tg[j]) : 0; r.push(FRONT - (x0 + j - Math.min(1, Math.max(0, f)))); }

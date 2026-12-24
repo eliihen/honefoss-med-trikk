@@ -74,13 +74,13 @@ export function forge(rim: number) {
   { const half = (h: number) => h > -4.1 ? .95 + THREE.MathUtils.smoothstep(-h, 1.8, 4.3) * 1.45 : .45 + 1.9 * (1 - ((-4.1 - h) / (NOSE - 4.1)) ** 1.5); K.plate(32, 8, (u, v) => { const h = .9 - u * (.9 + NOSE); return round(bearing((v - .5) * 2 * half(h)), h); }, .2, -.16, .97); }
   return K.geometry();
 }
+/** A tree the helmet or the lorry replaces, or one that hides the helmet from the town. */
+export function hjelmClear(G: Ground) { const hides = sightline(p => G.h(p[0], -p[1])); return (x: number, z: number, tall: number) => { if (helmClear(x, z) || hides(x, -z, tall)) return true; const a = onStage(x, -z); return inTheWay(a[0], a[1]); }; }
 export class Hjelm {
   /** Two enthusiasts, a crane lorry and a pair of horns. */ act: Horns; group = new THREE.Group(); private mat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .72, roughness: .46, envMap: skyEnv(), side: THREE.DoubleSide }); private mid: THREE.Vector3; private near = false;
-  /** A tree the helmet or the lorry replaces, or one that hides the helmet from the town. */ clear: (x: number, z: number, tall: number) => boolean;
   constructor(G: Ground) {
-    const h = (p: P2) => G.h(p[0], -p[1]), hides = sightline(h), rim = rimHeight(h), m = new THREE.Mesh(forge(rim), this.mat), still = baked(new THREE.Group()); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; still.add(m); this.mid = new THREE.Vector3(HELM[0], rim, -HELM[1]);
+    const h = (p: P2) => G.h(p[0], -p[1]), rim = rimHeight(h), m = new THREE.Mesh(forge(rim), this.mat), still = baked(new THREE.Group()); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; still.add(m); this.mid = new THREE.Vector3(HELM[0], rim, -HELM[1]);
     this.act = new Horns(G, HELM, FACING, { x: round(Math.PI / 2, EAR).p[1] - .1, h: rim + EAR }); this.group.add(still, this.act.group);
-    this.clear = (x, z, tall) => { if (helmClear(x, z) || hides(x, -z, tall)) return true; const a = onStage(x, -z); return inTheWay(a[0], a[1]); };
   }
   setPhase(p: number) { this.group.visible = p > 0; }
   /** The scene plays only for those who come within `range`, and goes on until they are well away again. It starts with the lorry still in the woods, so that no horns pop up out of nothing. */

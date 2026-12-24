@@ -65,6 +65,11 @@ npm run data                         # rebuild public/data from open map data (n
   - Any OSM building id listed in `HERO` there is skipped by the generic building code.
   - Ground kept free of automatic trees and parked cars is defined by `heroClear` (and `developmentClear`), plus the `plots` list in `main.ts`.
 - **Landmarks with their own file:** `twist`, `glassverk`, `verkevika`, `fengselet`, `hoka` and `ringkollen` in `world/`. Each has a gag: the timing is a pure, tested loop in `sim/gags.ts` or `sim/snow.ts`, drawn by a `Scene` in `actors/gags.ts` or `actors/snow.ts` (`at(t)` jumps to a moment).
+- **The new Hønefoss station** exists only while Ringeriksbanen is shown (`railShown()` in `main.ts`, phase 2 and up).
+  - `world/stationplan.ts` holds its outlines and levels (no drawing, tested in `tests/newstation.test.ts`) and `world/newstation.ts` draws it.
+  - `world/cut.ts` leaves out the ground and roads where the square and the car park are dug in. Trees, parked cars (`stationMakesWay`) and sidings (`yardGone`, `roads.yard`) are hidden by the same switch, so today's station comes back unchanged.
+  - `stationFrame` in `main.ts` does the switching. The train, two coupled sets (`SET`, `CARS_N`), stands at the 250 m island platform (`FRONT` in `sim/rail.ts`), and riders reach it from below (`up`, `down` and `hall` in `sim/sim.ts`).
+  - It takes precedence over other models on the same ground. Byplan's station square (`stasjonstorg`, its buses, shelters, racks and label) is a kit of its own that `byplan.station(on)` hides; with Ringeriksbanen off it is back.
 - **Landmarks built on approach:** Riddergården, the schools, USN, Klækken, Follum, Eggemoen and the industrial halls by the railway (`gruva.ts`) are subclasses of `Place` (`world/place.ts`), listed in `world/places.ts` and built the first time the camera comes within about 5 km. Their gags are timed in `sim/pranks.ts` and drawn in `actors/pranks.ts` (the bitcoin mine in `actors/mine.ts`), each on a `Stage` with its own axes (x left, z ahead). The Eggemoen runway and its paint are in the terrain shader (`world/terrain.ts`).
 - **The Gjermundbu helmet** (`world/hjelm.ts`): Thomas Klevjer's proposed 16 m steel helmet on Tanberghøgda, shown from phase 1. Position and size are estimated from his photo montage. `forge()` builds it as curved plates laid over one shape; Trees it replaces, and those that hide it from the streets (`sightline`), are in `treesToday`. Its gag, a crane lorry that puts horns on it, is timed in `sim/horns.ts` and drawn in `actors/horns.ts` on a stage centred on the helmet; `ROUTE` is the lorry's round trip through the woods.
 - **Byplan 431:** cycle tracks, river paths, bridges, squares and the bus street from the city plan.
@@ -75,12 +80,20 @@ npm run data                         # rebuild public/data from open map data (n
   - Eiklibrua (B4) is one bridge for trams and people, from phase 2 and independent of the checkbox. The track and the loop in Schjongslunden come from `EIKLI` in `pipeline/routes.py`, `sim/eikli.ts` holds the deck's cross-section and the paths, `world/tramway.ts` draws the deck and `world/eikli.ts` the path, railings and square. The deck axes in `routes.py` (`EK`) and `sim/eikli.ts` (`at`) must agree. The old school and a house (`EIKLI_CLEARED`) are hidden from phase 2.
   - Nordre tangent (B6) continues from its bridge into a tunnel to Hønengata: `sim/tangent.ts` (line, depth, mouths) and `world/tangent.ts`. The terrain is not cut, since it is shared with phase 0; earth is laid over the mouths instead.
   - `sim/eikliSite.ts` and `world/eikliSite.ts` hold the housing, courtyard and trees on the Eikli side, plus the school's north wing, which stays. They come with the bridge.
+  - The roundabout by Kvernbergsund bru (our own proposal) is rebuilt the Dutch way: `sim/roundabout.ts` holds the middle, radii, lanes, the one-way cycle track (`HALVES`, part of `plan.cycle`) and the cars' lines (`CARS`), and `world/roundabout.ts` draws it, with a pool and an artwork in the middle: an elk after Skule Waksvik's «Elgen» on Søndre torv (`world/elk.ts`). It follows the checkbox. While it shows, `hole` in `world/roads.ts` cuts today's roads and tram paving out inside it, `Tramway.swapped` masts are hidden, and `Traffic.rebuild` sends the cars around the new ring. The tram tracks are not moved: the island is placed around them. `tests/roundabout.test.ts` checks all this.
   - Nothing from the plan may show in phase 0 ("I dag"). Trees and parked cars the plan removes must be hidden by phase, not left out: see `treesToday` and `treesEikli` in `main.ts` and `first`/`second` in `Parked`. A tree code of 2 or more in `trees.bin` means today only.
   - `tests/byplan.test.ts` checks clearance to trams, buildings and water; run it after moving a line.
 - **Phases:**
   - `Centre` has a `kit` shown in every phase, an `existing` kit shown only in phase 0 (today) and a `planned` kit shown from phase 1.
   - Planned developments (Øya, Lloyds) live in `world/developments.ts`. They are built into `planned`.
   - `PHASE_PATHS` in `tramway.ts` decides which tram paths exist in each phase.
+- **Loading (`load/`)** must never hold up the page:
+  - `jobs.ts` is the heavy work without any DOM: warming up the sim (`trams`), the terrain and roads (`ground`), and houses, trees and parked cars (`town`). It runs in three copies of `worker.ts`, or on the page in small pieces if workers are missing. Classes such as `Roads`, `Terrain`, `Trees`, `Parked` and `Buildings` only put up what the jobs return (`pack.ts`). `clear.ts` decides where trees and parked cars may not stand.
+  - `sim/parcel.ts` moves a running `Sim` from the worker to the page. Its state must stay plain data; anything the page has its own copy of goes in `OWN`.
+  - On the page, `await breathe()` (`crew.ts`) goes between two pieces of work. Long builders (`Centre`, `Tramway`, `Byplan`) are generators run with `steps()`: `yield` between buildings.
+  - `warm.ts` compiles shaders and sends pictures and shapes to the graphics card behind the loading screen (`warmUp`), and the rest a little per frame afterwards (`trickle`). Load pictures with `picture()`, which unpacks them in the background.
+  - `world/atlas.ts`: painted walls (`K.wall`) are packed onto shared pages. The drawing function runs later, from a queue (`paint(ms)`), so it must not depend on variables that change after the call. The canvas is emptied once it is uploaded; `repaint` draws it again if the graphics context is lost.
+  - `tests/load.test.ts` runs the jobs and checks that a sim from the worker goes on exactly like one made on the page.
 - **`actors/`** draws trams, trains, people and traffic from the sim state.
 - **`ui/`, `camera.ts`, `main.ts`:**
   - `ui/` holds the map, texts, the trip planner and the frequency page.
@@ -101,5 +114,5 @@ npm run data                         # rebuild public/data from open map data (n
 - Visual work is checked in the browser against reference images. `reference/` holds the network map and the tram illustration; `design-qa.md` is an earlier QA note.
 - A repeatable view:
   - `app.rig.to(app.V(x, app.G.h(x, -n) + 3, -n), dist, pitch, yaw, .1)` sets an orbit view.
-  - `app.rig.pose(app.V(e, y, -n), bearing, down, roll, hfov, ground)` sets an eye-level view.
+  - `app.rig.pose(app.V(e, y, -n), bearing, down, roll, hfov, ground)` sets an eye-level view. All its angles, `hfov` included, are in radians.
   - Hide `#ui` before taking screenshots.

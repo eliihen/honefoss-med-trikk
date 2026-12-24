@@ -1,30 +1,33 @@
 import * as THREE from 'three';
-import type { Bridge, Meta } from '../data'; import { Network, Path, Platform } from '../sim/network'; import { GARAGE_NORTH } from './north'; import { DECK } from '../sim/eikli'; import type { Ground } from './terrain'; import type { Water } from './water'; import { cell, col, Mesher, RPoint } from './ribbon'; import { Decks, dense, flat, plain, Tiles } from './roads';
+import type { Bridge, Meta } from '../data'; import { Network, Path, Platform } from '../sim/network'; import { GARAGE_NORTH } from './north'; import { DECK } from '../sim/eikli'; import { within } from '../sim/roundabout'; import type { Ground } from './terrain'; import type { Water } from './water'; import { cell, col, Mesher, RPoint } from './ribbon'; import { Decks, dense, flat, plain, Tiles } from './roads';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js'; import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js'; import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 export const RED = '#CB0000', BLUE = '#2E4DFD', GREEN_LINE = '#1E9E3E', NAVY = '#0B1464';
 export const lineColour = (l: string) => l === 'blue' ? BLUE : l === 'green' ? GREEN_LINE : RED;
 /** Which paths exist in which phase. Track drawn once where several paths use the same rails. */
 export const PHASE_PATHS: Record<number, string[]> = { 1: ['BN', 'BS'], 2: ['RU', 'RD', 'RT'], 3: ['RL', 'JO', 'JI', 'GO', 'GI'], 4: ['EN', 'ES'] };
 class Seen { private g = new Map<number, [number, number, number][]>(); has(x: number, y: number, z: number, r: number) { const i = Math.floor(x / 4), j = Math.floor(z / 4); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = this.g.get(cell(i + a, j + b)); if (l) for (const p of l) if (Math.hypot(p[0] - x, p[2] - z) < r && Math.abs(p[1] - y) < 2.5) return true; } return false; } add(x: number, y: number, z: number) { const k = cell(Math.floor(x / 4), Math.floor(z / 4)); const l = this.g.get(k); l ? l.push([x, y, z]) : this.g.set(k, [[x, y, z]]); } }
+/** Track of the lines that run on today's railway: today's rails are left out there, since the track is drawn from the smoothed centreline of the tram. */
+export function tramRail(net: Network, meta: Meta, G: Ground) { const pts = new Seen(); for (const id of ['RL', 'JO', 'JI', 'EN', 'ES']) { const p = net.paths[id]; for (let i = 0; i < p.n; i++) if (onRail(meta, id, i, 'rail')) pts.add(p.xyz[i * 3], p.xyz[i * 3 + 1], p.xyz[i * 3 + 2]); } return (x: number, z: number) => pts.has(x, G.h(x, z), z, 1.5); }
+const phaseOf = (net: Network, pf: Platform) => { for (const ph of [1, 2, 3, 4]) if (PHASE_PATHS[ph].some(k => net.paths[k].stops.some(s => s.pf === pf.id))) return ph; return 3; };
+/** Under a platform that comes with phase 4, or right beside it: old sidings there have to go. */
+export function newPlatform(net: Network) { const at = Object.values(net.platforms).filter(pf => phaseOf(net, pf) === 4).map(pf => pf.path.beside(pf.s, pf.side * 3, { x: 0, y: 0, z: 0 })); return (x: number, z: number) => at.some(o => { const dx = x - o.x, dz = z - o.z; return Math.abs(dx * o.hx + dz * o.hz) < 26 && Math.abs(dz * o.hx - dx * o.hz) < 4; }); }
 export interface StopView { pf: Platform; group: THREE.Group; canvas: HTMLCanvasElement; tex: THREE.CanvasTexture; x: number; y: number; z: number; phase: number; last: string }
 export const onRail = (m: Meta, p: string, i: number, k: 'rail' | 'bridge' | 'tunnel') => m.track[p]?.[k].some(([a, b]) => i >= a && i <= b) ?? false;
 /** True on the brick viaduct of Begna bru (axis as in centre.ts): the track there is drawn on its deck instead of being left to roads.ts. */
 const onViaduct = (q: { x: number; z: number }) => { const e = q.x + 262, n = -q.z - 226, u = [-.8558, -.5171], s = e * u[0] + n * u[1]; return s > -4 && s < 223 && Math.abs(e * -u[1] + n * u[0]) < 4; };
 export class Tramway {
   /** phase groups: index = first phase in which the thing exists; 0 = always */
-  groups = [0, 1, 2, 3, 4].map(() => new THREE.Group()); stops: StopView[] = []; private tiles: Tiles[] = []; lines: { obj: LineSegments2; mat: LineMaterial; phases: number[] }[] = []; toll!: THREE.Group; private railPts = new Seen();
-  constructor(private net: Network, private meta: Meta, private G: Ground, private water: Water, private decks: Decks, bridges: Bridge[]) { const near = new Seen(); for (const b of bridges) for (let i = 0; i < b.p.length; i += 3) near.add(b.p[i], b.p[i + 2], -b.p[i + 1]); this.bridgePts = near; this.collectRail(); }
+  groups = [0, 1, 2, 3, 4].map(() => new THREE.Group()); stops: StopView[] = []; private tiles: Tiles[] = []; lines: { obj: LineSegments2; mat: LineMaterial; phases: number[] }[] = []; toll!: THREE.Group;
+  constructor(private net: Network, private meta: Meta, private G: Ground, private water: Water, private decks: Decks, bridges: Bridge[]) { const near = new Seen(); for (const b of bridges) for (let i = 0; i < b.p.length; i += 3) near.add(b.p[i], b.p[i + 2], -b.p[i + 1]); this.bridgePts = near; }
+  /** Masts inside the new roundabout: only while it does not show. */
+  swapped: THREE.Mesh[] = [];
   private bridgePts: Seen;
   private pt(p: Path, i: number): RPoint { return { x: p.xyz[i * 3], y: p.xyz[i * 3 + 1], z: p.xyz[i * 3 + 2] }; }
-  private collectRail() { for (const id of ['RL', 'JO', 'JI', 'EN', 'ES']) { const p = this.net.paths[id]; for (let i = 0; i < p.n; i++) if (onRail(this.meta, id, i, 'rail')) { const q = this.pt(p, i); this.railPts.add(q.x, q.y, q.z); } } }
-  /** Existing railway is redrawn from the smoothed centreline, so tram and rail always agree. */
-  /** Under a platform that comes with phase 4, or right beside it: old sidings there have to go. */
-  onNewPlatform = (x: number, z: number) => Object.values(this.net.platforms).some(pf => { if (this.phaseOf(pf) !== 4) return false; const o = pf.path.beside(pf.s, pf.side * 3, { x: 0, y: 0, z: 0 }), dx = x - o.x, dz = z - o.z; return Math.abs(dx * o.hx + dz * o.hz) < 26 && Math.abs(dz * o.hx - dx * o.hz) < 4; });
-  isTramRail = (x: number, z: number) => { const y = this.G.h(x, z); return this.railPts.has(x, y, z, 1.5); };
-  build() {
+  /** Lays the track and puts up everything along it, a stretch at a time. */
+  *build() {
     const seen = new Seen(), wireSeen = new Seen(), wire = col('#2b2d30'), pole = col('#6d7478'), slab = col('#6b6a6b'), grass = col('#6c7d4e'), groove = col('#47484b'), steel = col('#b9bcbe'), bal = col('#8b8178'), sl = col('#5c524a');
     for (const ph of [1, 2, 3, 4]) {
-      const track = new Tiles(1700, flat), alwaysT = new Tiles(1700, flat), poles = new Tiles(1300, plain, false, true, false), wires = new Tiles(700, plain, false, false, false), solid = new Tiles(6000, plain, false, true);
+      const track = new Tiles(1700, flat), alwaysT = new Tiles(1700, flat), poles = new Tiles(1300, plain, false, true, false), wires = new Tiles(700, plain, false, false, false), solid = new Tiles(6000, plain, false, true), /** Masts where the new roundabout has its own. */ swapped = new Mesher();
       for (const id of PHASE_PATHS[ph]) {
         const p = this.net.paths[id]; let part: RPoint[] = [], mode = '';
         const flush = () => { if (part.length > 1) for (let k = 0; k < part.length - 1; k += 60) { const s = part.slice(k, k + 61), old = mode === 'old' || mode === 'deck', M = (old ? alwaysT : track).at(s[0].x, s[0].z); const g = mode === 'bridge' ? .02 : 0;
@@ -34,21 +37,22 @@ export class Tramway {
           else if (mode === 'tunnel') { for (const r of [-.7175, .7175]) M.beam(s, r - .035, r + .035, -.02, .16, steel, false); }
           else { const dy = -.025 + g; M.strip(s, -1.42, 1.42, mode === 'grass' ? grass : slab, dy); for (const r of [-.7175, .7175]) { M.strip(s, r - .13, r + .13, groove, dy + .012); M.strip(s, r - .04, r + .04, steel, dy + .024); } } } part = []; };
         for (let i = 0; i < p.n; i++) {
+          if (i % 500 === 499) yield;
           const q = this.pt(p, i), rail = onRail(this.meta, id, i, 'rail'), tun = onRail(this.meta, id, i, 'tunnel'), br = onRail(this.meta, id, i, 'bridge') || this.decks.at(q.x, q.z) !== null && Math.abs(this.decks.at(q.x, q.z)! - q.y) < 1.2;
           const paved = Math.abs(q.x - 40) < 420 && q.z > -330 && q.z < 780, m = tun ? 'tunnel' : rail ? (br ? (onViaduct(q) ? 'deck' : 'skip') : this.railCentre(q) ? 'old' : 'rail') : br ? 'bridge' : paved ? 'street' : ph === 1 || Math.hypot(q.x, q.z) < 2900 ? 'street' : 'grass';
           const dup = seen.has(q.x, q.y, q.z, .5); if (dup || m !== mode) { if (part.length && !dup && m !== 'skip' && mode !== 'skip') part.push(q); flush(); } if (!dup) seen.add(q.x, q.y, q.z); mode = m; if (!dup && m !== 'skip') part.push(q);
           // overhead line: one mast to the right every 34 m, wire 5.6 m above the rail
-          if (!tun && i % 17 === 4 && i < p.n - 1 && !wireSeen.has(q.x, q.y, q.z, 2.2) && m !== 'old' && m !== 'skip') { const c = p.beside(i * 2, 0, { x: 0, y: 0, z: 0 }), off = 2.75, bx = c.x - c.hz * off, bz = c.z + c.hx * off, y0 = br ? q.y : Math.min(q.y, this.G.h(bx, bz)) - .2, M = poles.at(q.x, q.z);
+          if (!tun && i % 17 === 4 && i < p.n - 1 && !wireSeen.has(q.x, q.y, q.z, 2.2) && m !== 'old' && m !== 'skip') { const c = p.beside(i * 2, 0, { x: 0, y: 0, z: 0 }), off = 2.75, bx = c.x - c.hz * off, bz = c.z + c.hx * off, y0 = br ? q.y : Math.min(q.y, this.G.h(bx, bz)) - .2, M = within(bx, -bz) ? swapped : poles.at(q.x, q.z);
             M.tube({ x: bx, y: y0, z: bz }, { x: bx, y: q.y + 6.7, z: bz }, .11, pole, .075); M.tube({ x: bx, y: q.y + 6.35, z: bz }, { x: c.x + c.hz * .3, y: q.y + 6.2, z: c.z - c.hx * .3 }, .035, pole); M.tube({ x: bx, y: q.y + 5.75, z: bz }, { x: c.x, y: q.y + 5.72, z: c.z }, .025, pole); }
           if (!tun && i % 5 === 0 && i + 5 < p.n && !wireSeen.has(q.x, q.y, q.z, .5)) { const e = this.pt(p, i + 5), M = wires.at(q.x, q.z), sag = (k: number) => 6.18 - .42 * Math.sin(((k - 4 + 170) % 17) / 17 * Math.PI); M.beam([q, e], -.012, .012, 5.58, 5.605, wire, false); if (Math.abs(e.y - q.y) < 2) M.beam([{ ...q, y: q.y + sag(i) }, { ...e, y: e.y + sag(i + 5) }], -.01, .01, 0, .02, wire, false); }
           if (i % 2 === 0) wireSeen.add(q.x, q.y, q.z);
         }
-        flush(); this.newBridges(id, solid);
+        flush(); this.newBridges(id, solid); yield;
       }
-      for (const t of [track, poles, wires, solid]) { t.finish(); this.groups[ph].add(t.group); this.tiles.push(t); } alwaysT.finish(); this.groups[0].add(alwaysT.group); this.tiles.push(alwaysT);
+      for (const t of [track, poles, wires, solid]) { t.finish(); this.groups[ph].add(t.group); this.tiles.push(t); yield; } if (swapped.n) { const o = new THREE.Mesh(swapped.geometry(), plain); o.castShadow = true; this.swapped.push(o); this.groups[ph].add(o); } alwaysT.finish(); this.groups[0].add(alwaysT.group); this.tiles.push(alwaysT);
     }
-    this.tunnel(); for (const pf of Object.values(this.net.platforms)) this.platform(pf);
-    this.garage(90, -2601, 150, 1); this.garage(757, 1608, 75, 1); this.garage(GARAGE_NORTH.x, GARAGE_NORTH.n, GARAGE_NORTH.deg, 4); this.depot(635, 1000, 270); this.tollRing(); this.overlay();   // garages and depot on spots clear of roads, tracks and houses
+    this.tunnel(); for (const pf of Object.values(this.net.platforms)) { this.platform(pf); yield; }
+    this.garage(90, -2601, 150, 1); this.garage(757, 1608, 75, 1); this.garage(GARAGE_NORTH.x, GARAGE_NORTH.n, GARAGE_NORTH.deg, 4); yield; this.depot(635, 1000, 270); yield; this.tollRing(); yield; this.overlay();   // garages and depot on spots clear of roads, tracks and houses
   }
   private railCentre(q: RPoint) { return !this.loops.some(([x, z]) => Math.hypot(q.x - x, q.z - z) < 95) || true; }
   private loops: [number, number][] = [];
@@ -66,7 +70,6 @@ export class Tramway {
     }
   }
   private tunnel() { const M = new Mesher(), p = this.net.paths.JO, c = col('#4c4a47'), stone = col('#8d867b'); for (const [a, b] of this.meta.track.JO.tunnel) { const q: RPoint[] = []; for (let i = a; i <= b; i++) q.push(this.pt(p, i)); M.beam(q, -2.9, -2.6, -.3, 6.6, c); M.beam(q, 2.6, 2.9, -.3, 6.6, c); M.beam(q, -2.9, 2.9, 6.6, 7, c); M.strip(q, -2.6, 2.6, c, -.1); for (const k of [0, q.length - 1]) { const e = p.beside((a + k) * 2, 0, { x: 0, y: 0, z: 0 }), an = Math.atan2(-e.hz, e.hx); for (const s of [-1, 1]) M.box(e.x - e.hz * s * 4.6, e.y - 1, e.z + e.hx * s * 4.6, 1.2, 9.4, 3.6, an, stone); M.box(e.x, e.y + 6.9, e.z, 1.2, 1.6, 6.4, an, stone); } } const o = new THREE.Mesh(M.geometry(), plain); this.groups[0].add(o); }
-  phaseOf(pf: Platform) { const id = pf.id; for (const ph of [1, 2, 3, 4]) if (PHASE_PATHS[ph].some(k => this.net.paths[k].stops.some(s => s.pf === id))) return ph; return 3; }
   private platform(pf: Platform) {
     const g = new THREE.Group(), M = new Mesher(), q: RPoint[] = [], sd = pf.side, at = (u: number, l: number, y = 0): RPoint => { const o = pf.path.beside(pf.s + u, sd * l, { x: 0, y: 0, z: 0 }); return { x: o.x, y: o.y + y, z: o.z }; };
     const conc = col('#c9c6bf'), edge = col('#f3f1ea'), dark = col('#33383f'), glass = col('#b9d2da'), wood = col('#a57d52'), line = col(lineColour(pf.path.raw.line));
@@ -79,7 +82,7 @@ export class Tramway {
     const gm = new Mesher(); gm.beam([P(-9.4, 0, 0), P(-3, 0, 0)], sd > 0 ? 4.13 : -4.16, sd > 0 ? 4.16 : -4.13, .5, 2.6, glass); const gl = new THREE.Mesh(gm.geometry(), new THREE.MeshLambertMaterial({ color: '#cfe3ea', transparent: true, opacity: .28, depthWrite: false })); gl.renderOrder = 3; g.add(gl);
     const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 256; const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     const c = at(3, 3.05, 2.75), h = pf.path.beside(pf.s + 3, 0, { x: 0, y: 0, z: 0 }), sm = new THREE.MeshBasicMaterial({ map: tex }); for (const f of [1, -1]) { const s = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.1), sm); s.position.set(c.x + h.hx * f * .04, c.y, c.z + h.hz * f * .04); s.lookAt(c.x + h.hx * f, c.y, c.z + h.hz * f); g.add(s); }
-    const ph = this.phaseOf(pf), o = at(0, 3); this.groups[ph].add(g); this.stops.push({ pf, group: g, canvas, tex, x: o.x, y: o.y, z: o.z, phase: ph, last: '' });
+    const ph = phaseOf(this.net, pf), o = at(0, 3); this.groups[ph].add(g); this.stops.push({ pf, group: g, canvas, tex, x: o.x, y: o.y, z: o.z, phase: ph, last: '' });
   }
   private slab(x: number, n: number, deg: number, w: number, d: number) { const a = deg * Math.PI / 180, z = -n; let lo = 1e9, hi = -1e9; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const h = this.G.h(x + (u * w * Math.cos(a) - v * d * Math.sin(a)) / 2, z - (u * w * Math.sin(a) + v * d * Math.cos(a)) / 2); lo = Math.min(lo, h); hi = Math.max(hi, h); } return { a, z, lo, hi }; }
   private garage(x: number, n: number, deg: number, ph: number) {

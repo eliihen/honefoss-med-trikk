@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { RawBuilding } from '../data'; import { baked } from './still';
+import type { RawBuilding } from '../data'; import { baked } from './still'; import { pack, type Packed, unpack } from '../load/pack';
 const hex = (h: string) => { const c = new THREE.Color(h); return [c.r, c.g, c.b].map(v => Math.round(Math.sqrt(v) * 255)); };   // stored as square root, unpacked in the shader
 const WALL = ['#e9e4d8', '#ece9e1', '#dcd6c6', '#c9b98f', '#d8c592', '#8f3f34', '#7c3a30', '#a8a59b', '#8d9690', '#6d6257', '#b7a88c', '#e4ddcb', '#59524c', '#9aa8ad'].map(hex);
 const TOWN = ['#cfc5b2', '#b98a6c', '#a9654e', '#d9cfb8', '#c2b08a', '#e2dccd', '#94655a', '#b9b3a6'].map(hex), BIG = ['#c4c6c4', '#aeb3b5', '#d5d3cb', '#92989b', '#b5a893', '#8b7d70'].map(hex), PUB = ['#b77f62', '#c9beab', '#ddd6c8', '#a8694f'].map(hex);
@@ -53,9 +53,15 @@ function add(o: Out, b: RawBuilding) {
     const w = Math.min(6, half * 1.3), a = A0 + w * .6, x = X + dx * a, y = Y + dy * a, z = h1 + 5, cs = box(x, y, w, w, lo, z, wc), s = o.n; for (let i = 0; i < 4; i++) { const p = cs[i], q = cs[(i + 1) % 4], n = [(q[1] - p[1]) / w, .4, (q[0] - p[0]) / w]; const k = o.n; o.v(p[0], z, -p[1], n, rc, 0, 0, 0, 0); o.v(q[0], z, -q[1], n, rc, 0, 0, 0, 0); o.v(x, z + w * 2.1, -y, n, rc, 0, 0, 0, 0); o.ix.push(k, k + 1, k + 2); } void s;
   }
 }
+/** The houses as geometry, one tile at a time, the ones nearest to a point (scene x and z) first. */
+export function* houses(list: RawBuilding[], x: number, z: number, tile = 512): Generator<Packed> {
+  const t = new Map<string, RawBuilding[]>(); for (const b of list) { const k = `${Math.floor(b[8] / 10 / tile)},${Math.floor(b[9] / 10 / tile)}`; if (!t.has(k)) t.set(k, []); t.get(k)!.push(b); }
+  const d = (k: string) => { const [a, b] = k.split(',').map(Number); return Math.hypot((a + .5) * tile - x, (b + .5) * tile + z); };
+  for (const [, l] of [...t].sort((a, b) => d(a[0]) - d(b[0]))) { const o = new Out(); for (const b of l) add(o, b); yield pack(o.geometry()); }
+}
 export class Buildings {
-  group = baked(new THREE.Group()); uniforms = { uNight: { value: 0 }, uHour: { value: 12 } }; material: THREE.MeshLambertMaterial; done = false; private todo: [string, RawBuilding[]][] = [];
-  constructor(private tile = 512) {
+  group = baked(new THREE.Group()); uniforms = { uNight: { value: 0 }, uHour: { value: 12 } }; material: THREE.MeshLambertMaterial; 
+  constructor() {
     const m = this.material = new THREE.MeshLambertMaterial(); m.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.uniforms);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aCol; attribute vec4 aW; varying vec4 vC; varying vec4 vF; varying vec3 vW; varying vec3 vNw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvC=aCol; vF=aW; vW=position; vNw=normal;');
@@ -77,14 +83,6 @@ export class Buildings {
         totalEmissiveRadiance+=glow; if(gloss>0.){ vec3 v=normalize(vW-cameraPosition), r=reflect(v,normalize(vNw)); float fr=.12+.7*pow(1.-abs(dot(v,normalize(vNw))),4.); totalEmissiveRadiance+=gloss*fr*mix(vec3(.36,.42,.46),vec3(.62,.74,.82),clamp(r.y*2.,0.,1.))*(1.-uNight)*.75; }`);
     };
   }
-  start(list: RawBuilding[], cam: THREE.Vector3) {
-    const t = new Map<string, RawBuilding[]>(); for (const b of list) { const k = `${Math.floor(b[8] / 10 / this.tile)},${Math.floor(b[9] / 10 / this.tile)}`; if (!t.has(k)) t.set(k, []); t.get(k)!.push(b); }
-    const d = (k: string) => { const [a, b] = k.split(',').map(Number); return Math.hypot((a + .5) * this.tile - cam.x, (b + .5) * this.tile + cam.z); }; this.todo = [...t].sort((a, b) => d(b[0]) - d(a[0]));
-  }
-  /** Build a few tiles per frame, nearest first. */
-  work(ms: number) {
-    const t = performance.now(); while (this.todo.length && performance.now() - t < ms) { const [, l] = this.todo.pop()!, o = new Out(); for (const b of l) add(o, b); const m = new THREE.Mesh(o.geometry(), this.material); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; this.group.add(m); }
-    this.done = !this.todo.length; return this.done;
-  }
+  put(p: Packed) { const m = new THREE.Mesh(unpack(p), this.material); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; this.group.add(m); }
   update(cam: THREE.Vector3, shadowR: number) { for (const m of this.group.children as THREE.Mesh[]) { const s = m.geometry.boundingSphere!; m.castShadow = s.center.distanceTo(cam) - s.radius < shadowR * 2 + 400; m.visible = s.center.distanceTo(cam) - s.radius < 9000; } }
 }

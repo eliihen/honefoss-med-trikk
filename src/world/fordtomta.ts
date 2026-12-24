@@ -1,4 +1,4 @@
-import * as THREE from 'three'; 
+import { picture } from '../load/picture'; import * as THREE from 'three'; 
 import { frame, Kit, type P2, type P3, type Paint } from './kit'; import { surface } from './developments'; import { url } from '../data'; import type { Ground } from './terrain';
 import { Bodies, type Look, stand } from '../actors/figure'; import { Alpacas, CircusAct, horse } from '../actors/circus';
 
@@ -51,7 +51,7 @@ export class Circus {
       for (let u = a + 1.2; u < b; u += 2.44) K.bx(M, u, u + .09, 0, .09, h0, h1, 'wood', WOOD); K.quad('wood', M(b, .0, h0), M(a, .0, h0), M(a, .0, h1), M(b, .0, h1), '#d3b27c'); }
     const pos: number[] = [], nor: number[] = [], uv: number[] = [], board = (u0: number, u1: number, h0: number, h1: number) => { for (const [u, h] of [[u0, h0], [u1, h0], [u1, h1], [u0, h0], [u1, h1], [u0, h1]]) { const p = M(u, -.06, y + h); pos.push(p[0], p[2], -p[1]); nor.push(d[1], 0, d[0]); uv.push(u / W, h / (3 * H)); } };
     board(0, W, 0, H); board(x0, x1, H, 3 * H); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    const m = new THREE.Mesh(g, this.mural); m.castShadow = m.receiveShadow = true; m.visible = false; this.group.add(m); new THREE.TextureLoader().load(url('mural.webp'), t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; this.mural.map = this.mural.emissiveMap = t; this.mural.needsUpdate = true; m.visible = true; });
+    const m = new THREE.Mesh(g, this.mural); m.castShadow = m.receiveShadow = true; m.visible = false; this.group.add(m); void picture(url('mural.webp')).then(t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; this.mural.map = this.mural.emissiveMap = t; this.mural.needsUpdate = true; m.visible = true; });
     // floodlights on the ground in front
     for (const u of [2, 6.1, 10.2]) { const p = M(u, -3.2, 0), h = this.G.h(p[0], -p[1]); K.tube([p[0], p[1], h], [p[0], p[1], h + .35], .05, '#333'); K.bx(M, u - .22, u + .22, -3.32, -3.05, h + .3, h + .6, 'plain', '#2b2d30', 'plain', '#d8d8d0'); }
   }

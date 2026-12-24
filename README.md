@@ -19,6 +19,7 @@ Kartdataene ligger ferdig i `public/data`, så siden trenger ingen nøkler eller
 - `src/sim/byplan.ts`, `src/world/byplan.ts` – sykkelveier, bruer, elvepromenader og torg fra Byplan 431. Kan slås av og på under «Tid og valg».
 - `src/sim/eikli.ts`, `src/world/eikli.ts` – Eiklibrua, felles for trikk, gående og syklende (fra fase 2), og veiene fra holdeplassen i Schjongslunden.
 - `src/sim/tangent.ts`, `src/world/tangent.ts` – tunnelen på Nordre tangent (B6), fra brua over Begna til Hønengata.
+- `src/sim/roundabout.ts`, `src/world/roundabout.ts` – rundkjøringen ved Kvernbergsund bru etter nederlandsk mønster (vårt forslag): sykkelvei rundt, trikken gjennom midtøya og et basseng med en elg etter Skule Waksviks «Elgen» på Søndre torv (`src/world/elk.ts`). Følger valget for byplanen.
 - `src/sim/eikliSite.ts`, `src/world/eikliSite.ts` – boligene, gårdsrommet og trærne på Eikli etter illustrasjonsplanen i Byplan 431 (fra fase 2).
 - `src/ui/trip.ts` – «Din reise». `src/ui/freq.ts` – undersiden `#frekvens`.
 - `src/ui`, `src/camera.ts`, `src/main.ts` – kart, tekster, kamera og bildeløkka.
