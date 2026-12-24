@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Bridge, Meta } from '../data'; import { Network, Path, Platform } from '../sim/network'; import { GARAGE_NORTH } from './north'; import type { Ground } from './terrain'; import type { Water } from './water'; import { col, Mesher, RPoint } from './ribbon'; import { Decks, dense, flat, plain, Tiles } from './roads';
+import type { Bridge, Meta } from '../data'; import { Network, Path, Platform } from '../sim/network'; import { GARAGE_NORTH } from './north'; import { DECK } from '../sim/eikli'; import type { Ground } from './terrain'; import type { Water } from './water'; import { col, Mesher, RPoint } from './ribbon'; import { Decks, dense, flat, plain, Tiles } from './roads';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js'; import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js'; import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 export const RED = '#CB0000', BLUE = '#2E4DFD', GREEN_LINE = '#1E9E3E', NAVY = '#0B1464';
 export const lineColour = (l: string) => l === 'blue' ? BLUE : l === 'green' ? GREEN_LINE : RED;
@@ -52,16 +52,16 @@ export class Tramway {
   }
   private railCentre(q: RPoint) { return !this.loops.some(([x, z]) => Math.hypot(q.x - x, q.z - z) < 95) || true; }
   private loops: [number, number][] = [];
-  /** Tram bridges where no bridge stands today: a white cable-stayed deck over Storelva, plain white decks elsewhere. */
+  /** Tram bridges where no bridge stands today: Eiklibrua, a white cable-stayed deck over Storelva shared with a path (its railings are in eikli.ts), plain white decks elsewhere. */
   private done = new Seen();
   private newBridges(id: string, solid: Tiles) {
     if (id !== 'RU' && id !== 'RL' && id !== 'GO' && id !== 'JO' && id !== 'EN') return; const p = this.net.paths[id], opp = this.net.paths[id === 'RU' ? 'RD' : id], white = col('#f1f1ec'), grey = col('#c3c7c8');
     for (const [a, b] of this.meta.track[id].bridge) {
       const q: RPoint[] = []; for (let i = Math.max(0, a - 1); i <= Math.min(p.n - 1, b + 1); i++) q.push(this.pt(p, i)); if (q.length < 6 || onRail(this.meta, id, a, 'rail')) continue; const mid = q[q.length >> 1]; if (this.bridgePts.has(mid.x, mid.y, mid.z, 7) || this.done.has(mid.x, mid.y, mid.z, 7) || this.bridgePts.has(q[6 % q.length].x, q[6 % q.length].y, q[6 % q.length].z, 7) && q.length < 40) continue;
       for (const o of q) this.done.add(o.x, o.y, o.z); const M = solid.at(mid.x, mid.z), L = q.length * 2, pair = id === 'RU'; void opp;
-      const l = pair ? -4.1 - 1.2 : -2.2, r = pair ? 2.2 + 1.2 : 2.2; M.beam(q, l, r, -.95, -.04, white); for (const s of [l + .1, r - .1]) { M.beam(q, s - .05, s + .05, 1.05, 1.13, grey); M.beam(q, s - .03, s + .03, .5, .55, grey); }
-      if (pair && L > 90) { const at = Math.round(q.length * .36), c = p.beside((a + at) * 2, -1.75, { x: 0, y: 0, z: 0 }), side = (u: number, y: number): RPoint => ({ x: c.x - c.hz * u, y, z: c.z + c.hx * u }), lev = Math.min(this.water.level(c.x, c.z) ?? c.y - 6, this.G.h(c.x, c.z)) - 2, topY = c.y + 34;
-        for (const s of [-1, 1]) { M.tube(side(s * 5.4, lev), side(s * 4.9, c.y + 8), .75, white, .65); M.tube(side(s * 4.9, c.y + 8), side(s * .45, topY), .65, white, .4); for (let k = 1; k <= 7; k++) for (const d of [-1, 1]) { const j = at + d * k * 7; if (j < 1 || j >= q.length - 1) continue; const e = p.beside((a + j) * 2, -1.75 + s * 4.1, { x: 0, y: 0, z: 0 }); M.tube(side(s * .45, topY - 1 - (7 - k) * 1.9), { x: e.x, y: e.y - .1, z: e.z }, .055, grey); } } M.tube(side(-5.2, c.y - 1.4), side(5.2, c.y - 1.4), .6, white); }
+      const eikli = pair && L > 90, off = DECK.tracks[1], mid0 = (DECK.left + DECK.right) / 2 - off, half = (DECK.right - DECK.left) / 2, l = eikli ? DECK.left - off : pair ? -4.1 - 1.2 : -2.2, r = eikli ? DECK.right - off : pair ? 2.2 + 1.2 : 2.2; M.beam(q, l, r, -.95, -.04, white); if (!eikli) for (const s of [l + .1, r - .1]) { M.beam(q, s - .05, s + .05, 1.05, 1.13, grey); M.beam(q, s - .03, s + .03, .5, .55, grey); }
+      if (eikli) { const at = Math.round(q.length * .36), c = p.beside((a + at) * 2, mid0, { x: 0, y: 0, z: 0 }), side = (u: number, y: number): RPoint => ({ x: c.x - c.hz * u, y, z: c.z + c.hx * u }), lev = Math.min(this.water.level(c.x, c.z) ?? c.y - 6, this.G.h(c.x, c.z)) - 2, topY = c.y + 34;
+        for (const s of [-1, 1]) { M.tube(side(s * (half + 1.6), lev), side(s * (half + 1), c.y + 8), .75, white, .65); M.tube(side(s * (half + 1), c.y + 8), side(s * .45, topY), .65, white, .4); for (let k = 1; k <= 7; k++) for (const d of [-1, 1]) { const j = at + d * k * 7; if (j < 1 || j >= q.length - 1) continue; const e = p.beside((a + j) * 2, mid0 + s * (half - .05), { x: 0, y: 0, z: 0 }); M.tube(side(s * .45, topY - 1 - (7 - k) * 1.9), { x: e.x, y: e.y - .1, z: e.z }, .055, grey); } } M.tube(side(-half - 1.4, c.y - 1.4), side(half + 1.4, c.y - 1.4), .6, white); }
       else for (let i = 8; i < q.length - 6; i += 12) { const g = this.G.h(q[i].x, q[i].z) - 2; if (q[i].y - g > 4) M.box(q[i].x, g, q[i].z, 1, q[i].y - 1 - g, 2.4, 0, white); }
     }
   }

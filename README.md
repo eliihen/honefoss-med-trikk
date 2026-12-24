@@ -16,6 +16,10 @@ Kartdataene ligger ferdig i `public/data`, så siden trenger ingen nøkler eller
 - `src/sim` – trikker, tog, holdeplasser og reisende. Vet ingenting om tegning. `timetable.ts` lager rutetidene av frekvensene, `rail.ts` er toget til Oslo, `commute.ts` og `walk.ts` finner reiser fra dør til dør.
 - `src/world` – terreng, vann, hus, veier, skinner, trær og himmel.
 - `src/actors` – trikkene, menneskene og bilene slik de tegnes.
+- `src/sim/byplan.ts`, `src/world/byplan.ts` – sykkelveier, bruer, elvepromenader og torg fra Byplan 431. Kan slås av og på under «Tid og valg».
+- `src/sim/eikli.ts`, `src/world/eikli.ts` – Eiklibrua, felles for trikk, gående og syklende (fra fase 2), og veiene fra holdeplassen i Schjongslunden.
+- `src/sim/tangent.ts`, `src/world/tangent.ts` – tunnelen på Nordre tangent (B6), fra brua over Begna til Hønengata.
+- `src/sim/eikliSite.ts`, `src/world/eikliSite.ts` – boligene, gårdsrommet og trærne på Eikli etter illustrasjonsplanen i Byplan 431 (fra fase 2).
 - `src/ui/trip.ts` – «Din reise». `src/ui/freq.ts` – undersiden `#frekvens`.
 - `src/ui`, `src/camera.ts`, `src/main.ts` – kart, tekster, kamera og bildeløkka.
 - `pipeline` – Python som lager `public/data` på nytt fra åpne kartdata (`npm run data`, krever `.venv`, se importene).
@@ -26,4 +30,4 @@ Lenker: `?t=7.5` velger klokkeslett, `?fase=2` velger fase.
 
 ## Kilder
 
-Terreng- og overflatemodell: © Kartverket. Bygninger, veier, jernbane, vann og arealbruk: © OpenStreetMap contributors (ODbL).
+Terreng- og overflatemodell: © Kartverket. Bygninger, veier, jernbane, vann og arealbruk: © OpenStreetMap contributors (ODbL). Sykkelveier, bruer og torg: tegnet etter kartene i Byplan 431 for Hønefoss.

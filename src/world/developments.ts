@@ -106,7 +106,7 @@ function tier(K: Kit, F: SiteFrame, s: Storeys, base: number, style: Style, floo
   return top;
 }
 
-function mass(K: Kit, G: Ground, F: SiteFrame, tiers: Storeys[], style: Style, floor: number, start?: number) {
+export function mass(K: Kit, G: Ground, F: SiteFrame, tiers: Storeys[], style: Style, floor: number, start?: number) {
   const first = tiers[0], corners = outline(F, first.x, first.n, first.w, first.d);
   const heights = corners.map(([x, n]) => G.h(x, -n));
   const middle = F(first.x + first.w / 2, first.n + first.d / 2, 0);
@@ -132,7 +132,7 @@ function plantedCourt(K: Kit, G: Ground, foliage: Foliage, center: P2, rx: numbe
   }
 }
 
-function bench(K: Kit, G: Ground, x: number, n: number, angle = 0) {
+export function bench(K: Kit, G: Ground, x: number, n: number, angle = 0) {
   const F = frame([x, n], [Math.cos(angle), Math.sin(angle)]), y = G.h(x, -n) + .12;
   K.bx(F, -1, 1, -.23, .25, y + .42, y + .53, 'wood', '#a7794b');
   for (const u of [-.77, .77]) K.bx(F, u - .09, u + .09, -.17, .17, y, y + .44, 'plain', '#514c45', null);

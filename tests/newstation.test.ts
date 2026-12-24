@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { expect, test } from 'vitest'; import { net } from './load'; import { FRONT, PLAT_Y, Rail, TRAIN_DOORS, TRAIN_LEN } from '../src/sim/rail'; import { RS, Sim } from '../src/sim/sim'; import { Ground } from '../src/world/terrain'; import { onTrack, stretches } from '../src/world/roads'; import type { RawBuilding } from '../src/data';
+import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { expect, test } from 'vitest'; import { net } from './load'; import { AREAS, CYCLE, sample, SPANS, WALKS } from '../src/sim/byplan'; import { FRONT, PLAT_Y, Rail, TRAIN_DOORS, TRAIN_LEN } from '../src/sim/rail'; import { RS, Sim } from '../src/sim/sim'; import { Ground } from '../src/world/terrain'; import { onTrack, stretches } from '../src/world/roads'; import type { RawBuilding } from '../src/data';
 import { BRIDGE, EDGE, inside, ISLAND, island, KERB, LOT, SPACES, SQUARE, southTrack, squareLevel, stationMakesWay, TERRACE, WALL, yardGone } from '../src/world/stationplan';
 const gz = (n: string) => gunzipSync(readFileSync(new URL(`../public/data/${n}`, import.meta.url))), meta = JSON.parse(gz('meta.json').toString()), t = gz('terrain.bin'), G = new Ground(meta, t.buffer.slice(t.byteOffset, t.byteOffset + t.byteLength) as ArrayBuffer), R = new Rail(JSON.parse(gz('rail.json').toString())), at = (s: number, l: number) => R.at(s, l, { x: 0, y: 0, z: 0 });
 const pts: [number, number][] = []; for (const p of Object.values(net().paths)) for (let i = 0; i < p.n; i++) { const x = p.xyz[i * 3], n = -p.xyz[i * 3 + 2]; if (x > -900 && x < -350 && n > -100 && n < 150) pts.push([x, n]); }
@@ -43,4 +43,10 @@ test('no tree is left where the train runs, and few are lost', () => {
   const b = gz('trees.bin'), on = onTrack(JSON.parse(gz('lines.json').toString()).rails), way: { x: number; z: number }[] = []; for (let p = 0; p < 700; p += 2) { const o = R.atIn(p, 0, { x: 0, y: 0, z: 0 }); way.push({ x: o.x, z: o.z }); } let gone = 0; const hit: string[] = [];
   for (let o = 0; o + 6 <= b.length; o += 6) { const x = b.readUInt16LE(o) / 4 + G.m.x0, z = -(b.readUInt16LE(o + 2) / 4 + G.m.y0); if (on(x, z)) { gone++; continue; } if (way.some(p => Math.abs(p.x - x) < 2.4 && Math.hypot(p.x - x, p.z - z) < 2.4)) hit.push(`${x}, ${-z}`); }
   expect(hit).toEqual([]); expect(gone).toBeGreaterThan(40); expect(gone).toBeLessThan(80);
+});
+test('only the station square of the city plan lies on the new station, so the rest can stay', () => {
+  const lines = [...CYCLE.flatMap(c => c.parts.map(p => ({ id: c.id, p: p.p as number[][], w: 1.1 }))), ...[...WALKS, ...SPANS].map(w => ({ id: w.id, p: w.p as number[][], w: w.w / 2 }))], hit = new Set<string>();
+  for (const l of lines) for (const o of sample(l.p, 1, l.w)) for (let a = 0; a < 6.28; a += .5) { const x = o.x + (o.w + .3) * Math.cos(a), n = o.n + (o.w + .3) * Math.sin(a); if (stationMakesWay(x, -n)) hit.add(l.id); }
+  for (const a of AREAS) for (let x = -900; x < 200; x += 1) for (let n = -80; n < 260; n += 1) if (inside(x, n, a.p) && stationMakesWay(x, -n)) hit.add(a.id);
+  expect([...hit]).toEqual(['stasjonstorg']);
 });
