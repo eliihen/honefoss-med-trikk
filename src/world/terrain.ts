@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Meta, url } from '../data';
+import { Meta, url } from '../data'; import { baked } from './still';
 /** Heights on the baked grid, shared by everything that stands on the ground. y = height, z = -north. */
 /** The detailed centre: 1 m heights of ground and water, and how white the water is. */
 export class Patch {
@@ -60,7 +60,7 @@ export function noiseTexture() {
   const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 export class Terrain {
-  group = new THREE.Group(); haze = { value: new THREE.Color() }; private near: { mesh: THREE.Mesh; i: number; j: number; fine: boolean; lod: number; tex: 0 | 1 | 2; min: number; max: number }[] = []; private far: THREE.Mesh[] = [];
+  group = baked(new THREE.Group()); haze = { value: new THREE.Color() }; private near: { mesh: THREE.Mesh; i: number; j: number; fine: boolean; lod: number; tex: 0 | 1 | 2; min: number; max: number }[] = []; private far: THREE.Mesh[] = [];
   private ix = new Map<string, THREE.BufferAttribute>(); private base: THREE.MeshLambertMaterial; private loader = new THREE.TextureLoader(); loading = 0;
   night = { value: 0 }; private hero: { mesh: THREE.Mesh; lod: number } | null = null;
   constructor(private g: Ground, public noise: THREE.Texture, ground: THREE.Texture, centre: THREE.Texture) {

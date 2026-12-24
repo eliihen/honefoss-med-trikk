@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { RawBuilding } from '../data';
+import type { RawBuilding } from '../data'; import { baked } from './still';
 const hex = (h: string) => { const c = new THREE.Color(h); return [c.r, c.g, c.b].map(v => Math.round(Math.sqrt(v) * 255)); };   // stored as square root, unpacked in the shader
 const WALL = ['#e9e4d8', '#ece9e1', '#dcd6c6', '#c9b98f', '#d8c592', '#8f3f34', '#7c3a30', '#a8a59b', '#8d9690', '#6d6257', '#b7a88c', '#e4ddcb', '#59524c', '#9aa8ad'].map(hex);
 const TOWN = ['#cfc5b2', '#b98a6c', '#a9654e', '#d9cfb8', '#c2b08a', '#e2dccd', '#94655a', '#b9b3a6'].map(hex), BIG = ['#c4c6c4', '#aeb3b5', '#d5d3cb', '#92989b', '#b5a893', '#8b7d70'].map(hex), PUB = ['#b77f62', '#c9beab', '#ddd6c8', '#a8694f'].map(hex);
@@ -54,7 +54,7 @@ function add(o: Out, b: RawBuilding) {
   }
 }
 export class Buildings {
-  group = new THREE.Group(); uniforms = { uNight: { value: 0 }, uHour: { value: 12 } }; material: THREE.MeshLambertMaterial; done = false; private todo: [string, RawBuilding[]][] = [];
+  group = baked(new THREE.Group()); uniforms = { uNight: { value: 0 }, uHour: { value: 12 } }; material: THREE.MeshLambertMaterial; done = false; private todo: [string, RawBuilding[]][] = [];
   constructor(private tile = 512) {
     const m = this.material = new THREE.MeshLambertMaterial(); m.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.uniforms);

@@ -108,9 +108,9 @@ Di = np.abs(ii[:, None] - ii[None, :]) * .04; hi_, lo_ = np.full(ni, np.inf), np
 fix = on_main | (pin < 90); zfix = np.where(on_main, zm, st); hi_[fix] = lo_[fix] = zfix[fix]
 upI = lambda C: (C[None, :] + Di).min(1); loI = lambda C: (C[None, :] - Di).max(1)
 z0i = gi.copy(); z0i[fix] = zfix[fix]; zi = np.clip((upI(z0i) + loI(z0i)) / 2, loI(lo_), upI(hi_)); zi = np.clip(ndi.gaussian_filter1d(zi, 12, mode="nearest"), loI(lo_), upI(hi_)); zi[fix] = zfix[fix]
-# speed: what the curve allows, 80 km/h on the old line, 50 through the station throat, the line speed on its own track
-th = np.unwrap(np.arctan2(*np.gradient(IN, axis=0).T[::-1])); Rr = 1 / np.maximum(np.abs(ndi.gaussian_filter1d(np.gradient(th), 3)) / 2, 1e-5)
-vin = np.minimum(np.sqrt(.8 * Rr), np.where(on_main, 250 / 3.6, 80 / 3.6)); vin[pin < 250] = np.minimum(vin[pin < 250], 50 / 3.6); vin = ndi.minimum_filter1d(vin, 60)
+# speed: what the curve allows (1.7 m/s2 with banking, .8 in the flat station throat; the radius is measured over about 30 m, so that wobbles in the mapped line don't count), 80 km/h on the old line, 50 through the station throat, the line speed on its own track
+th = np.unwrap(np.arctan2(*np.gradient(IN, axis=0).T[::-1])); Rr = 1 / np.maximum(np.abs(ndi.gaussian_filter1d(np.gradient(th), 8)) / 2, 1e-5)
+vin = np.minimum(np.sqrt(np.where(pin < 250, .8, 1.7) * Rr), np.where(on_main, 250 / 3.6, 80 / 3.6)); vin[pin < 250] = np.minimum(vin[pin < 250], 50 / 3.6); vin = ndi.minimum_filter1d(vin, 28)     # the sim looks at the front, middle and rear of the train, 53 m apart
 # track to draw: wherever the path is on neither today's rails nor the line's tracks
 osm_r = np.vstack([even(np.array(way_xy(w)), 1.) for w in load("rail") if w["tags"].get("railway") == "rail" and len(way_xy(w)) > 1])
 free = (cKDTree(osm_r).query(IN)[0] > .5) & ~on_main; spans = [[float(pin[g[0]]), float(pin[g[-1]])] for g in np.split(np.where(free)[0], np.where(np.diff(np.where(free)[0]) > 1)[0] + 1) if len(g) > 3 and pin[g[0]] > 200]   # not the station throat, where today's tracks lie close together

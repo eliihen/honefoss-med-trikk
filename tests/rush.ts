@@ -9,7 +9,7 @@ export const rush = (phase: number) => describe(`phase ${phase}`, () => {
       for (const t of s.trams) { const q = t.path.at(t.s - 16, { x: 0, y: 0, z: 0 }), m = mid.get(t.id); if (m) { const d = Math.hypot(q.x - m[0], q.z - m[1]); if (d > jump) jump = d; } mid.set(t.id, [q.x, q.z]); }
       if (i % 40 === 0) { crowd = Math.max(crowd, ...s.trams.map(t => t.riders.length)); expect(s.counts.boarded - c0.boarded + start).toBe(s.counts.alighted - c0.alighted + aboard(s)); }
     }
-    expect(min, who).toBeGreaterThan(2.75); expect(crowd).toBeGreaterThan(15); expect(jump).toBeLessThan(13); // 24 m/s in half a second
+    expect(min, who).toBeGreaterThan(2.75); expect(crowd).toBeGreaterThan(15); expect(jump).toBeLessThan(15); // 100 km/h is 13.9 m in half a second
     // from one hour into the rush: the common stretch keeps its 7.5 minutes
     const by = new Map<string, number[]>(); for (const d of s.departures) if (d.t > 15.75 * 3600) { const k = `${d.line} ${d.pf}`; by.set(k, [...by.get(k) ?? [], d.t]); }
     const branch = /stas|nedre|oppen|hil|hvals|haug|hade|jevn|honen[34]/;

@@ -81,7 +81,7 @@ export class Sim {
     this.stopIds = [...new Set(this.services.flatMap(s => s.calls.map(c => c.stop)))];
     this.goal = time; this.time = phase ? time - warm : time; for (const s of this.services) this.due.set(s.id, firstFrom(s, this.time));
   }
-  private goal = 0;
+  private goal = 0; /** Front of every tram on its way to or standing at a platform, by platform. Only valid while the riders are moved. */ private coming = new Map<string, P3[]>();
   work(ms: number) { const t = performance.now(); while (this.time < this.goal - .01) { for (let i = 0; i < 20 && this.time < this.goal - .01; i++) this.step(Math.min(.5, this.goal - this.time)); if (performance.now() - t > ms) return this.time >= this.goal - .01; } return true; }
   advance(dt: number) { if (!this.phase) { this.time += dt; return; } const n = Math.ceil(dt / .25); for (let i = 0; i < n; i++) this.step(dt / n); }
 
@@ -89,6 +89,8 @@ export class Sim {
     this.time += dt; this.dispatch(); this.demand(dt); if (this.trainsRun) this.meetTrain();
     for (const t of this.trams) this.moveTram(t, dt);
     if (this.trams.some(t => t.fade <= 0)) this.trams = this.trams.filter(t => { if (t.fade <= 0) this.releaseAll(t); return t.fade > 0; });
+    // trams stand still while the riders move, so where they are and which platform they are heading for is worked out once per step
+    this.coming.clear(); for (const t of this.trams) if (t.state !== 'idle') { const pf = t.svc.calls[t.call]?.pf; if (pf === undefined) continue; const p = t.path.at(t.s, { x: 0, y: 0, z: 0 }), l = this.coming.get(pf); if (l) l.push(p); else this.coming.set(pf, [p]); }
     let gone = false; for (const r of this.riders) { this.moveRider(r, dt); if (r.state === RS.Gone) gone = true; }
     if (gone) this.riders = this.riders.filter(r => r.state !== RS.Gone);
   }
@@ -396,7 +398,7 @@ export class Sim {
     }
     if (r.state === RS.Waiting) {
       r.waited += dt; r.walk = 0; const pf = this.net.platforms[r.legs[r.leg].pf]; let fx = 0, fz = 0, best = 220;
-      for (const t of this.trams) if (t.state !== 'idle') { t.path.at(t.s, tmpA); const dx = tmpA.x - r.x, dz = tmpA.z - r.z, L = Math.hypot(dx, dz); if (L < best && L > 1 && t.svc.calls[t.call]?.pf === pf.id) { best = L; fx = dx / L; fz = dz / L; } }
+      const near = this.coming.get(pf.id); if (near) for (const p of near) { const dx = p.x - r.x, dz = p.z - r.z, L = Math.hypot(dx, dz); if (L < best && L > 1) { best = L; fx = dx / L; fz = dz / L; } }
       if (best === 220) { const q = pf.path.beside(pf.s + r.pu, 0, { x: 0, y: 0, z: 0 }); const w = (r.seed - .5) * 1.6; fx = pf.side * q.hz + q.hx * w; fz = -pf.side * q.hx + q.hz * w; const L = Math.hypot(fx, fz); fx /= L; fz /= L; }
       this.face(r, fx, fz, dt * .4); return;
     }

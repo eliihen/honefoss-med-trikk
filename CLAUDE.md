@@ -59,6 +59,7 @@ npm run data                         # rebuild public/data from open map data (n
     - `K.wall` paints a canvas texture onto a wall polygon. Its outward normal is to the right of its direction, so walk footprints counter-clockwise. Paint y is height above the wall's lowest point.
     - `frame(o, d)` gives `(u, v, h)` coordinates with v to the left.
     - `g.e` is the emissive layer, which lights windows at night.
+- **Things that never move** (`world/still.ts`): `baked()` turns off all matrix work for a group, so its parts must sit at the origin with their coordinates in the vertices or instance matrices. `still()` is for an object with a position; call it again after moving the object. Painted walls (`K.wall`) do not cast shadows themselves; `Kit.finish()` merges them into a few `ShadowCaster` meshes that are drawn in the shadow map only.
 - **Hand-modelled landmarks:**
   - `world/centre.ts` holds the landmarks (bridges, the Lloyds factory gables, Gledeshuset, the church, the city hall, …).
   - Any OSM building id listed in `HERO` there is skipped by the generic building code.

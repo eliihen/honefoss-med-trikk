@@ -11,8 +11,8 @@ test('every model adds up: modules fill its length, doors match on both sides, t
     for (const b of m.bogies) expect(b.u > 0 && b.u < m.len, m.id).toBe(true);
   }
 });
-test('the default tram leaves the sim as it was', () => { useInSim(modelOf('forslag')); expect(FIT.vmax).toBe(99); expect(FIT.over).toBe(0); expect(simLayout(modelOf('forslag')).doors).toEqual([5.5, 12, 20, 26.5]); });
-for (const id of ['sm53', 'avenio']) test(`${id}: trams keep to the top speed, run on time and do not run into each other`, { timeout: 60000 }, () => {
+test('the default tram keeps the original doors and does 100 km/h', () => { useInSim(modelOf('forslag')); expect(FIT.vmax * 3.6).toBeCloseTo(100); expect(FIT.over).toBe(0); expect(simLayout(modelOf('forslag')).doors).toEqual([5.5, 12, 20, 26.5]); });
+for (const id of ['sm53', 'avenio', 'citylink']) test(`${id}: trams keep to the top speed, run on time and do not run into each other`, { timeout: 60000 }, () => {
   const m = modelOf(id); useInSim(m); const s = new Sim(net()); s.reset(15 * 3600, 3); s.departures = []; let vmax = 0, gap = 1e9, rode = 0;
   for (let i = 0; i < 2 * 3600; i++) {
     s.step(.5); for (const t of s.trams) { vmax = Math.max(vmax, t.v); for (const o of s.trams) if (o !== t && o.path === t.path && o.s > t.s) gap = Math.min(gap, o.s - t.s - m.len); }

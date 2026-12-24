@@ -1,6 +1,6 @@
 /** The Eikli side of Byplan 431, traced from the plan's illustration map: housing on both sides of the shared street, the green courtyard behind it, what is left of the school, and the trees.
  *  Comes with Eiklibrua in phase 2. Buildings are given in the bridge's own axes (see `at` in eikli.ts), everything else in metres east and north. No rendering here. */
-import { inside, sample, type EN } from './byplan';
+import { around, inside, sample, type EN } from './byplan';
 import { along, at, type Way } from './eikli';
 
 export interface Block { id: string; s: [number, number]; v: [number, number]; floors: number; color: string; /** Built into the bank: the ground floor follows the courtyard. */ bank?: boolean }
@@ -32,5 +32,6 @@ export const BANK: EN[] = [[16.9, -923.6], [13.1, -930.7], [21.4, -932.9], [19.6
 /** Everything between Osloveien and the bank: no cars are left standing here. */
 export const SITE: EN[] = [[-13, -942], [14, -957], [38, -1003], [56, -1035], [60, -1084], [-23, -1108], [-19.5, -1040], [-17.5, -1000]];
 const paths = PATHS.map(p => ({ w: p.w, q: sample(p.p, 1, p.w) }));
+const box = around([...BLOCKS.flatMap(b => corners(b).map(p => [...p, 1] as const)), ...YARD.map(p => [...p, 1] as const), ...SCHOOL.ring.map(p => [...p, 1] as const), ...ROUNDS.map(([x, n, r]) => [x, n, r + 1] as const), [BED.x, BED.n, BED.a + 1], ...paths.flatMap(p => p.q.map(o => [o.x, o.n, p.w + 1] as const))]);
 /** Is a place on, or within `m` metres of, something built here? */
-export const built = (x: number, n: number, m = 1.5) => { const [s, v] = along(x, n); return BLOCKS.some(b => s > b.s[0] - m && s < b.s[1] + m && v > b.v[0] - m && v < b.v[1] + m) || inside(YARD, x, n) || inside(SCHOOL.ring, x, n) || ROUNDS.some(r => Math.hypot(x - r[0], n - r[1]) < r[2] + m) || Math.hypot((x - BED.x) / (BED.a + m), (n - BED.n) / (BED.b + m)) < 1 || paths.some(p => p.q.some(o => Math.hypot(o.x - x, o.n - n) < p.w + m)); };
+export const built = (x: number, n: number, m = 1.5) => { if (!box(x, n, m * 1.5)) return false; const [s, v] = along(x, n); return BLOCKS.some(b => s > b.s[0] - m && s < b.s[1] + m && v > b.v[0] - m && v < b.v[1] + m) || inside(YARD, x, n) || inside(SCHOOL.ring, x, n) || ROUNDS.some(r => Math.hypot(x - r[0], n - r[1]) < r[2] + m) || Math.hypot((x - BED.x) / (BED.a + m), (n - BED.n) / (BED.b + m)) < 1 || paths.some(p => p.q.some(o => Math.hypot(o.x - x, o.n - n) < p.w + m)); };

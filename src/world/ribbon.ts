@@ -1,5 +1,16 @@
 import * as THREE from 'three';
 export interface RPoint { x: number; y: number; z: number }
+/** One number for a square of a grid, cheaper as a key than a string. */
+export const cell = (i: number, j: number) => (i + 32768) * 65536 + j + 32768;
+/** Smooth normals, the same to the last bit as computeVertexNormals() in three.js, but straight on the arrays: that one goes through a vector object for every number. */
+export function normals(p: Float32Array, ix: Uint16Array | Uint32Array) {
+  const n = new Float32Array(p.length); for (let k = 0; k < ix.length; k += 3) {
+    const a = ix[k] * 3, b = ix[k + 1] * 3, c = ix[k + 2] * 3, bx = p[b], by = p[b + 1], bz = p[b + 2], cx = p[c] - bx, cy = p[c + 1] - by, cz = p[c + 2] - bz, ax = p[a] - bx, ay = p[a + 1] - by, az = p[a + 2] - bz, x = cy * az - cz * ay, y = cz * ax - cx * az, z = cx * ay - cy * ax;
+    // read all three before writing any, as three.js does, for triangles that use a corner twice
+    const n0 = n[a] + x, n1 = n[a + 1] + y, n2 = n[a + 2] + z, n3 = n[b] + x, n4 = n[b + 1] + y, n5 = n[b + 2] + z, n6 = n[c] + x, n7 = n[c + 1] + y, n8 = n[c + 2] + z; n[a] = n0; n[a + 1] = n1; n[a + 2] = n2; n[b] = n3; n[b + 1] = n4; n[b + 2] = n5; n[c] = n6; n[c + 1] = n7; n[c + 2] = n8;
+  }
+  for (let i = 0; i < n.length; i += 3) { const x = n[i], y = n[i + 1], z = n[i + 2], f = 1 / (Math.sqrt(x * x + y * y + z * z) || 1); n[i] = x * f; n[i + 1] = y * f; n[i + 2] = z * f; } return n;
+}
 /** Collects flat strips, boxes and tubes with vertex colours into one geometry. */
 export class Mesher {
   p: number[] = []; c: number[] = []; ix: number[] = []; a: number[] = []; /** Road markings, one vec4 per vertex; only filled for roads. */ m: number[] = []; n = 0;
@@ -16,6 +27,6 @@ export class Mesher {
   }
   box(x: number, y: number, z: number, w: number, h: number, d: number, ang: number, c: THREE.Color) { const ca = Math.cos(ang), sa = Math.sin(ang); this.beam([{ x: x - ca * w / 2, y, z: z + sa * w / 2 }, { x: x + ca * w / 2, y, z: z - sa * w / 2 }], -d / 2, d / 2, 0, h, c); }
   tube(a: RPoint, b: RPoint, r: number, c: THREE.Color, r2 = r) { const d = new THREE.Vector3(b.x - a.x, b.y - a.y, b.z - a.z).normalize(), u = Math.abs(d.y) > .9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), s = d.clone().cross(u).normalize(), t = s.clone().cross(d), k = this.n, N = 5; for (let i = 0; i <= N; i++) { const f = i / N * 6.2832, cx = Math.cos(f), cy = Math.sin(f), ox = s.x * cx + t.x * cy, oy = s.y * cx + t.y * cy, oz = s.z * cx + t.z * cy; this.v(a.x + ox * r, a.y + oy * r, a.z + oz * r, c); this.v(b.x + ox * r2, b.y + oy * r2, b.z + oz * r2, c); if (i) { const m = k + i * 2; this.ix.push(m - 2, m, m - 1, m - 1, m, m + 1); } } }
-  geometry() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.p), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.c), 3)); if (this.extra) g.setAttribute('aR', new THREE.BufferAttribute(new Float32Array(this.a), 3)); if (this.m.length) g.setAttribute('aM', new THREE.BufferAttribute(new Float32Array(this.m), 4)); g.setIndex(this.n > 65535 ? new THREE.BufferAttribute(new Uint32Array(this.ix), 1) : new THREE.BufferAttribute(new Uint16Array(this.ix), 1)); g.computeVertexNormals(); g.computeBoundingSphere(); return g; }
+  geometry() { const g = new THREE.BufferGeometry(), p = new Float32Array(this.p), ix = this.n > 65535 ? new Uint32Array(this.ix) : new Uint16Array(this.ix); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.c), 3)); if (this.extra) g.setAttribute('aR', new THREE.BufferAttribute(new Float32Array(this.a), 3)); if (this.m.length) g.setAttribute('aM', new THREE.BufferAttribute(new Float32Array(this.m), 4)); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.setAttribute('normal', new THREE.BufferAttribute(normals(p, ix), 3)); g.computeBoundingSphere(); return g; }
 }
 export const col = (h: string) => new THREE.Color(h);

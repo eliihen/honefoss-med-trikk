@@ -1,7 +1,7 @@
 """Tram geometry: centrelines along real streets and railways, height profiles, track offsets, platforms, and the places where trams conflict."""
 import json, math, sys
 import numpy as np
-from scipy.ndimage import gaussian_filter1d
+from scipy.ndimage import binary_dilation, binary_erosion, gaussian_filter1d
 from scipy.spatial import cKDTree
 from graph import *
 from height import Height
@@ -148,9 +148,10 @@ def track(l, s0, s1, offs, back=False):
     if back: Q, z, F, s = Q[::-1], z[::-1], F[::-1], s[::-1]
     o = gaussian_filter1d(offs(s), 11 / STEP, mode="nearest"); t = np.gradient(Q, axis=0); t /= np.hypot(*t.T)[:, None]
     X = Q + np.c_[t[:, 1], -t[:, 0]] * o[:, None]
+    sw = np.abs(np.gradient(o, STEP)) > .005          # moving over to another track: the turnouts of a passing loop
     d = np.r_[0, np.cumsum(np.hypot(*np.diff(X, axis=0).T))]; g = np.arange(0, d[-1], STEP)
     k = np.clip(np.round(np.interp(g, d, np.arange(len(d)))).astype(int), 0, len(d) - 1)
-    return np.c_[np.interp(g, d, X[:, 0]), np.interp(g, d, X[:, 1]), gaussian_filter1d(np.interp(g, d, z), 4, mode="nearest")], F[k]
+    return np.c_[np.interp(g, d, X[:, 0]), np.interp(g, d, X[:, 1]), gaussian_filter1d(np.interp(g, d, z), 4, mode="nearest")], np.c_[F, sw][k]
 
 def main():
     blue = Line("blue", A + BLUE_MID); blueN = Line("blue north", A + BLUE_N); red = Line("red + Heradsbygda", RED_A + SCHJ + CLIMB + WEST + LOOP + rev(CLIMB) + rev(SCHJ) + rev(RED_A), cross=CROSS)
@@ -214,9 +215,12 @@ def main():
                 q = pfs[pid]; o = T[q["path"]][0][int(q["s"] / STEP), :2]; frac = float((o - X[i, :2]) @ t) if abs((o - X[i, :2]) @ t) < 8 else 0
                 stops.append({"stop": st, "pf": pid, "s": i * STEP + frac, "side": side}); continue
             stops.append({"stop": st, "pf": pid, "s": i * STEP, "side": side})
-        th = np.unwrap(np.arctan2(np.gradient(X[:, 1]), np.gradient(X[:, 0]))); R = 1 / np.maximum(np.abs(gaussian_filter1d(np.gradient(th), 2)) / STEP, 1e-4)
+        th = np.unwrap(np.arctan2(np.gradient(X[:, 1]), np.gradient(X[:, 0]))); radius = lambda sg: 1 / np.maximum(np.abs(gaussian_filter1d(np.gradient(th), sg)) / STEP, 1e-4); R = radius(2)
         cen = np.hypot(X[:, 0] - 20, X[:, 1] + 250) < 620
-        v = np.minimum(np.sqrt(.95 * R), np.where(F[:, 0], 23.6, np.where(cen, 9.7, 13.9)))
+        # Curves: .95 m/s2 sideways on flat track. Railway curves are banked, which takes up about .75 more (115 mm of cant), and their radius is
+        # measured over a tram's length, so that wobbles of a few centimetres in the mapped line don't count as sharp curves. Turnouts and the ends of the railway are flat.
+        banked = binary_erosion(F[:, 0] > 0, iterations=int(40 / STEP)) & ~binary_dilation(F[:, 3] > 0, iterations=int(10 / STEP))
+        v = np.minimum(np.where(banked, np.sqrt(1.7 * radius(8)), np.sqrt(.95 * R)), np.where(F[:, 0], 100 / 3.6, np.where(cen, 9.7, 13.9)))
         paths[k] = {"line": line[k], "X": X, "F": F, "vmax": np.maximum(v, 2.8), "stops": stops}
         bad = np.where(R[5:-5] < 13)[0] + 5; print("   tight at", [(round(X[q[0], 0]), round(X[q[0], 1]), round(R[q].min())) for q in np.split(bad, np.where(np.diff(bad) > 5)[0] + 1) if len(q)]) if len(bad) else 0
         print(k, f"{n*STEP/1000:.2f} km", " ".join(f"{q['pf']}@{q['s']:.0f}" for q in stops), f"tightest {R.min():.0f} m, steepest {np.abs(np.diff(X[:,2])).max()/STEP*100:.1f} %")

@@ -43,6 +43,15 @@ export function runTime(p: Path, a: number, b: number) {
 }
 const DWELL = 27, SLACK = 1.05, REV = 50;
 
+/** When a tram holds each stretch it shares with trams coming the other way (by zone id): seconds after the trip starts, from the front going in until the rear is out. */
+function singleTrack(s: ServiceDef, other: ServiceDef) {
+  const p = s.legs[0], c = s.calls, o = new Map<number, [number, number]>(), H = TRAM_LEN / 2;
+  const at = (x: number, leaving: boolean) => { let i = -1; c.forEach((q, k) => { if (q.s + H <= x) i = k; }); if (i < 0) return 0; if (i === c.length - 1) return s.dep[i]; if (!leaving && x - c[i].s - H < 1) return s.dep[i] - DWELL;
+    const a = c[i].s + H, b = c[i + 1].s + H, full = s.dep[i + 1] - DWELL - s.dep[i]; return s.dep[i] + Math.min(full, runTime(p, a, x) / runTime(p, a, b) * full); };
+  for (const z of p.zones) if (z.q === other.legs[0].id) o.set(z.id, [at(z.s0, false), at(z.s1 + TRAM_LEN, true)]);
+  return o;
+}
+
 export function buildServices(net: Network, phase: number, plan: Plan = defaultPlan(), match = false): ServiceDef[] {
   const P = net.paths, mk = (id: Service, key: LineKey, legs: string[], from: string, to: string): ServiceDef => {
     const line: LineColour = key === 'B' ? 'blue' : key === 'E' ? 'green' : 'red';
@@ -70,7 +79,7 @@ export function buildServices(net: Network, phase: number, plan: Plan = defaultP
   const fit = (trip: number, lo: number, hi: number, target: number, h: number) => { let best = lo, e = 1e9; for (let x = lo; x <= Math.max(lo, hi); x += 5) { const d = Math.abs((((-(trip + x)) % h) + h) % h - target); if (d < e) { e = d; best = x; } } return best; };
   const pair = (u: ServiceDef, d: ServiceDef) => { u.t = day(u.key, () => 0); d.t = day(u.key, h => last(u) + fit(last(u) + last(d), 130, Math.min(330, h - 90), Math.min(220, h / 2), h)); out.push(u, d); };
   if (bU) pair(bU, mk('B-', 'B', ['BS'], 'alme', 'hvervB'));
-  if (gU) pair(gU, mk('E-', 'E', ['ES'], 'almeE', 'eggem'));
+  if (gU) out.push(gU, mk('E-', 'E', ['ES'], 'almeE', 'eggem'));   // their times are set last, when all the others are known
   if (phase === 2 && plan.RS.on) pair(mk('RS+', 'RS', ['RU'], 'hvervR', 'stasR'), mk('RS-', 'RS', ['RT'], 'stasR', 'hvervR'));
   let rlHold = 0, rlStop = -1;
   if (phase >= 3 && reds.length) {
@@ -109,10 +118,19 @@ export function buildServices(net: Network, phase: number, plan: Plan = defaultP
     for (const s of out) if (s.key !== 'E') spans(s, (z, a, b) => { for (const t of s.t) put(`z${z.id}/${z.side}`, t + a, t + b); });
     const single = [gU, gD].flatMap(s => { const o: { s: ServiceDef; l: [number, number][]; a: number; b: number }[] = []; spans(s, (z, a, b) => { const l = at.get(`z${z.id}/${1 - z.side}`); if (l) o.push({ s, l, a, b }); }); return o; });
     for (const l of at.values()) l.sort((a, b) => a[0] - b[0]);
-    const gap = (l: [number, number][], a: number, b: number) => { let lo = 0, hi = l.length; while (lo < hi) { const m = (lo + hi) >> 1; if (l[m][0] < a) lo = m + 1; else hi = m; } let g = 1e9; for (let j = Math.max(0, lo - 3); j < Math.min(l.length, lo + 2); j++) g = Math.min(g, Math.max(0, l[j][0] - b, a - l[j][1])); return g; };
-    const cost = (d: number) => { let c = 0; for (const s of [gU, gD]) s.calls.forEach((x, i) => { for (const l of [at.get(x.pf), x.stop === 'stas' ? at.get('west') : undefined]) if (l) for (const t of s.t) c += Math.max(0, 150 - gap(l, t + s.dep[i] - DWELL + d, t + s.dep[i] + d)) ** 2; }); for (const { s, l, a, b } of single) for (const t of s.t) c += Math.max(0, 60 - gap(l, t + a + d, t + b + d)) ** 2 * 4; return c; };
-    let best = 0, low = cost(0); for (let d = 15; d < H('E', 0); d += 15) { const c = cost(d); if (c < low - 1) { low = c; best = d; } }
-    for (const s of [gU, gD]) s.t = s.t.map(t => t + best);
+    /** Seconds from [a, b] to the nearest interval in l; below zero when they overlap, by as much as one of them would have to move. */
+    const gap = (l: [number, number][], a: number, b: number) => { let lo = 0, hi = l.length; while (lo < hi) { const m = (lo + hi) >> 1; if (l[m][0] < a) lo = m + 1; else hi = m; } let g = 1e9; for (let j = Math.max(0, lo - 3); j < Math.min(l.length, lo + 2); j++) g = Math.min(g, Math.max(l[j][0] - b, a - l[j][1])); return g; };
+    const cost = (s: ServiceDef, ts: number[], d: number) => { let c = 0; s.calls.forEach((x, i) => { for (const l of [at.get(x.pf), x.stop === 'stas' ? at.get('west') : undefined]) if (l) for (const t of ts) c += Math.max(0, 150 - gap(l, t + s.dep[i] - DWELL + d, t + s.dep[i] + d)) ** 2; }); for (const q of single) if (q.s === s) for (const t of ts) c += Math.max(0, 60 - gap(q.l, t + q.a + d, t + q.b + d)) ** 2 * 4; return c; };
+    // Two choices, made together: when the day starts, and how long trams stand at Almemoen at each headway. The layover also decides where green meets itself, which should be at the loops on the single track.
+    const trip = last(gU) + last(gD), U = singleTrack(gU, gD), D = singleTrack(gD, gU), hs = [...new Set(([0, 1] as const).map(p => H('E', p)))], STEP = 15;
+    const lays = hs.map(h => { const ts = day('E', q => q === h ? 0 : 1e7).filter(t => t < 1e7), seen = new Map<number, number>(), x: [number, number][] = [];
+      for (let w = 135; w <= h - 90; w += STEP) { const back = (((-(trip + w)) % h) + h) % h, shift = last(gU) + w; let c = Math.max(0, 130 - back) ** 2 * 100 + Math.abs(back - Math.min(220, h / 2)) + Math.max(0, w - 330);
+        for (const [id, [a, b]] of U) { const o = D.get(id); if (!o) continue; const n0 = Math.floor((a - o[1] - shift) / h) - 1; for (let n = n0; n < n0 + 5; n++) c += Math.max(0, Math.min(b, o[1] + shift + n * h) - Math.max(a, o[0] + shift + n * h) + 30) ** 2; }
+        x.push([w, c * ts.length]); }
+      return { h, x, down: (d: number) => { let c = seen.get(d); if (c === undefined) seen.set(d, c = cost(gD, ts, last(gU) + d)); return c; } }; });
+    const ups = day('E', () => 0), pick = (d: number) => { let c = cost(gU, ups, d); const w = lays.map(l => { let b = 135, low = 1e18; for (const [x, m] of l.x) { const v = m + l.down(d + x); if (v < low) { low = v; b = x; } } c += low; return b; }); return { c, w }; };
+    let best = 0, got = pick(0); for (let d = STEP; d < H('E', 0); d += STEP) { const g = pick(d); if (g.c < got.c - 1) { got = g; best = d; } }
+    gU.t = ups.map(t => t + best); gD.t = day('E', h => last(gU) + got.w[hs.indexOf(h)] + best);
   }
   return out;
 }

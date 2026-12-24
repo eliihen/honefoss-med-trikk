@@ -5,7 +5,7 @@ import type { BogieSpec, Look, ModSpec, Nose } from './build';
  * colours follow each city's livery (the Citadis is shown in a neutral livery, as it runs in many cities).
  * The sim keeps its 32 m slot: a model is centred in it, and its doors and top speed are handed to the sim.
  */
-export type ModelId = 'forslag' | 'sl18' | 'vario' | 'avenio' | 'citadis' | 'sm53' | 't3';
+export type ModelId = 'forslag' | 'sl18' | 'vario' | 'avenio' | 'citadis' | 'citylink' | 'sm53' | 't3';
 export interface TramModel {
   id: ModelId; look: Look | null; mods: ModSpec[]; joints: ('bellows' | 'coupler')[]; bogies: BogieSpec[];
   /** Four doors on the right-hand side, metres behind the front, that passengers use in the sim */
@@ -13,6 +13,8 @@ export interface TramModel {
   kmh: number; len: number; width: number; height: number; cap: number; seats: number; low: number; built: string; count: string;
   /** Colour of the swatch in the picker */
   swatch: string;
+  /** The count is what has been ordered, not built */
+  ordered?: boolean;
   /** Text on the roof boards, where the model has them */
   board?: string;
 }
@@ -77,6 +79,18 @@ const citadis: TramModel = {
   mods: [{ len: 8.75, front: 'nose', doors: [dbl(2.55, .85), dbl(6.9)], boxes: [[-3.2, .4, .3]] }, { len: 4.9, doors: [dbl(2.45)] }, { len: 5.1, doors: [], panto: 0 }, { len: 4.9, doors: [dbl(2.45)] }, { len: 8.75, front: 'nose', flip: true, doors: [dbl(2.55, .85), dbl(6.9)], boxes: [[-3.2, .4, .3]] }],
   joints: ['bellows', 'bellows', 'bellows', 'bellows'], bogies: [{ u: 4.3, base: 1.6, wheel: .59 }, { u: 16.2, base: 1.6, wheel: .59 }, { u: 28.1, base: 1.6, wheel: .59 }], sim: [6.9, 11.2, 21.2, 25.5],
 };
+// ---------------------------------------------------------------- Stadler Citylink, the VDV tram-train for AVG in Karlsruhe (class 492: 3 modules, the middle one on two bogies)
+// AVG's yellow with a red skirt, a black mask around the windscreen inside a yellow frame, and a dark grey roof (photos of car 401; figures from Stadler's data sheet)
+const CY = '#f6ab0c', CR = '#c8281c', CK = '#14171b', CG = '#3d4349';
+const clNose: Nose = { rows: [[.3, 1.12], [.62, 1.32], [.98, 1.34], [1.22, 1.24], [1.7, 1.12], [2.3, .94], [2.9, .7], [3.25, .48], [3.6, .1]], p: .48,
+  paint: (y, a) => y < .58 ? CR : y < .8 ? CY : y < 1.2 ? (a < .62 - (1.2 - y) * .35 ? CK : CY) : y > 3.3 ? CG : a < .6 ? (y < 1.28 || y > 3.0 ? CK : 'glass') : a < .72 ? CY : y > 1.3 && y < 2.86 ? 'glass' : y < 3.02 ? CK : CY, lamps: [[1.12, .5]], sign: [3.02, 3.22, .5] };
+const citylink: TramModel = {
+  id: 'citylink', swatch: CY, kmh: 100, len: 37.2, width: 2.65, height: 3.9, cap: 229, seats: 93, low: 100, built: '2025–', count: '75', ordered: true,
+  look: { W: 2.65, skirt: .3, floor: .55, winBot: 1.28, winTop: 2.66, roof: 3.58, doorTop: 2.66, shoulder: .4, lean: .06, tumble: .05, tumbleTop: .7, crown: .04,
+    bands: [[.58, CR], [3.4, CY]], frame: CY, pane: 1.7, pillar: .13, roofCol: CG, end: '#2a2e33', doorCol: CK, doorGlass: [.8, 2.54], doorEdge: CY, doorEdgeIn: true, seat: '#3c4148', floorCol: '#4b4f54', pole: '#c9ccce', nose: clNose, pan: 'arm', bellows: '#3a3f44' },
+  mods: [{ len: 13.6, front: 'nose', doors: [dbl(6.5), dbl(9.6)], boxes: [[-5.6, 3.4, .28, CG]] }, { len: 10, doors: [], panto: 2.6, boxes: [[-4.2, 1.2, .28, CG]] }, { len: 13.6, front: 'nose', flip: true, doors: [dbl(6.5), dbl(9.6)], boxes: [[-5.6, 3.4, .28, CG]] }],
+  joints: ['bellows', 'bellows'], bogies: [{ u: 3.9, base: 1.9, wheel: .7 }, { u: 15.6, base: 1.8, wheel: .7 }, { u: 21.6, base: 1.8, wheel: .7 }, { u: 33.3, base: 1.9, wheel: .7 }], sim: [6.5, 9.6, 27.6, 30.7],
+};
 // ---------------------------------------------------------------- SM53, bodies by Høka in Hønefoss. One-way cars: two coupled back to back here.
 // light blue below the windows, cream above and on the roof, a steel kick strip at the bottom (photo of car 248 on Østbanen)
 const SMB = '#86acd3', SMC = '#ede8d8', SMR = '#e2ddcd', SMS = '#a9afb3';
@@ -107,10 +121,10 @@ const t3: TramModel = {
   joints: ['coupler'], bogies: [{ u: 3.8, base: 1.9, wheel: .7 }, { u: 10.2, base: 1.9, wheel: .7 }, { u: 19.0, base: 1.9, wheel: .7 }, { u: 25.4, base: 1.9, wheel: .7 }], sim: [1.55, 6.95, 12.4, 12.4],
 };
 // ---------------------------------------------------------------- the tram drawn for the proposal (reference/tram-illustration.webp), the original model of this site
-const forslag: TramModel = { id: 'forslag', swatch: '#f4f4f1', look: null, mods: [], joints: [], bogies: [], sim: [5.5, 12, 20, 26.5], kmh: 70, len: 32, width: 2.65, height: 3.6, cap: 0, seats: 0, low: 100, built: '', count: '', };
+const forslag: TramModel = { id: 'forslag', swatch: '#f4f4f1', look: null, mods: [], joints: [], bogies: [], sim: [5.5, 12, 20, 26.5], kmh: 100, len: 32, width: 2.65, height: 3.6, cap: 0, seats: 0, low: 100, built: '', count: '', };
 
 // The one-way pairs only have doors on the right of the leading car, so passengers there share the rear door between two sim doors.
-export const MODELS: TramModel[] = [forslag, sl18, vario, avenio, citadis, sm53, t3];
+export const MODELS: TramModel[] = [forslag, sl18, vario, avenio, citadis, citylink, sm53, t3];
 export const modelOf = (id: string | null) => MODELS.find(m => m.id === id) ?? forslag;
 
 /** Where a module starts and ends, metres behind the front of the model. */
@@ -129,4 +143,4 @@ export function simLayout(m: TramModel) {
 /** Hands a model to the sim: its doors and seats, its top speed, how far it sticks out past the slot, and its floor height. */
 /** Where a rider sits to look ahead: u back from the front of the sim's slot, l to the right, h above the rail. Just behind the cab, at the model's own floor height. */
 export function rideEye(m: TramModel) { if (!m.look) return { u: 2.7, l: -.28, h: 1.92 }; return { u: (TRAM_LEN - m.len) / 2 + noseDepth(m.look.nose) + .55, l: -.28, h: Math.min(m.look.floor + 1.56, m.look.winTop - .36) }; } // high floors (T3, SM53) would put a standing eye above the windows, so sit a little lower
-export function useInSim(m: TramModel) { const l = simLayout(m); setLayout(l.doors, l.room, l.wide); FIT.vmax = m.look ? m.kmh / 3.6 : 99; FIT.over = Math.max(0, m.len - TRAM_LEN); FIT.floor = m.look?.floor ?? .36; }
+export function useInSim(m: TramModel) { const l = simLayout(m); setLayout(l.doors, l.room, l.wide); FIT.vmax = m.kmh / 3.6; FIT.over = Math.max(0, m.len - TRAM_LEN); FIT.floor = m.look?.floor ?? .36; }
