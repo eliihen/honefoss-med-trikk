@@ -1,11 +1,20 @@
 import * as THREE from 'three';
 import type { Bridge, Lines } from '../data'; import type { Ground } from './terrain'; import type { Water } from './water'; import { col, Mesher, RPoint } from './ribbon'; import { lanesOf, Markings, type MPoint } from './markings';
+import { C, OLD, OLD_REACH, R, replacedRoad } from '../sim/roundabout';
 const T = 512, key = (x: number, z: number) => `${Math.floor(x / T)},${Math.floor(z / T)}`;
 export const plain = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 /** Pulls a surface towards the camera in depth only, so that ground drawn with coarser triangles never cuts through it. */
 export const LIFT = (m: string) => `#include <project_vertex>\n{ float L=length(mvPosition.xyz); gl_Position=projectionMatrix*vec4(mvPosition.xyz*(1.-min(.4,(${m}+L*.005)/L)),1.); }`;
 export const flat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
 flat.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', LIFT('.5')); };
+/** 1 while the new roundabout shows: today's roads and tram paving are then left out inside it. */
+export const hole = { value: 0 };
+const HOLE = [[C, R.foot1], [OLD.c, OLD.r]].map(([o, r]) => `distance(vHole,vec2(${((o as number[])[0]).toFixed(2)},${(-(o as number[])[1]).toFixed(2)}))<${(r as number).toFixed(2)}`).join('||');
+function punch(m: THREE.Material) {
+  const first = m.onBeforeCompile; m.customProgramCacheKey = () => `hole${first}`; // the shader is told apart by what it was before
+  m.onBeforeCompile = (s, r) => { first.call(m, s, r); s.uniforms.uHole = hole; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vHole;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHole=(modelMatrix*vec4(position,1.)).xz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vHole; uniform float uHole;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\nif(uHole>.5&&(${HOLE})) discard;`); };
+}
+punch(flat);
 /** Tiles that only show within a certain distance. */
 export class Tiles { group = new THREE.Group(); private m = new Map<string, Mesher>(); constructor(private range: number, private mat: THREE.Material, private extra = false, private shadow = false, private receive = true) {}
   at(x: number, z: number) { const k = key(x, z); if (!this.m.has(k)) this.m.set(k, new Mesher(this.extra)); return this.m.get(k)!; }
@@ -17,9 +26,12 @@ function pieces<P extends RPoint>(q: P[], f: (part: P[]) => void) { let part = [
 export class Decks { // height of bridge decks, for cars and people
   private g = new Map<string, [number, number, number, number][]>(); add(x: number, y: number, z: number, w: number) { const k = `${Math.round(x / 12)},${Math.round(z / 12)}`; if (!this.g.has(k)) this.g.set(k, []); this.g.get(k)!.push([x, y, z, w]); }
   at(x: number, z: number, near = 1e9) { let best: number | null = null, bd = 1e9; const i = Math.round(x / 12), j = Math.round(z / 12); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [X, Y, Z, w] of this.g.get(`${i + a},${j + b}`) ?? []) { const d = Math.hypot(X - x, Z - z); if (d < w / 2 + 1.5 && d < bd && Math.abs(Y - near) < 1e8) { bd = d; best = Y; } } return best; } }
+/** Cuts a road where `far` changes; the pieces share the point between them. True for the near ones. */
+function split(q: MPoint[], far: (o: MPoint) => boolean) { const o: [MPoint[], boolean][] = [[[q[0]], !far(q[0])]]; for (let i = 1; i < q.length; i++) { const l = o[o.length - 1]; l[0].push(q[i]); if (!far(q[i]) !== l[1]) o.push([[q[i]], !far(q[i])]); } return o.filter(e => e[0].length > 1); }
 type Box = (x: number, z: number) => boolean;
 export class Roads {
   night = { value: 0 }; roads: Tiles; rails: Tiles; /** Stretches of siding that make way for the platforms of the green line in phase 4. */ sidings: Tiles; bridges: Tiles; decks = new Decks();
+  /** Streets that make way for the new roundabout, and their lines: east, north, and the width. */ old: Tiles; oldLines: { p: [number, number][]; w: number; kind: number }[] = [];
   constructor(lines: Lines, G: Ground, water: Water, railSkip: Box, painted: Box = () => false, own: (b: Bridge) => boolean = () => false, platform: Box = () => false) {
     const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
     mat.onBeforeCompile = s => { s.uniforms.uNight = this.night; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aR; attribute vec4 aM; varying vec3 vR; varying vec4 vM;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR=aR; vM=aM;').replace('#include <project_vertex>', LIFT('.22+.035*(5.-floor(aR.z/100.))'));
@@ -27,12 +39,13 @@ export class Roads {
         float m=0., lanes=floor(vM.w+.5), full=vM.x+hw;
         if(lanes>1.5){ float u=(vR.x+vM.x)/full*lanes, k=clamp(floor(u+.5),1.,lanes-1.); m=(1.-smoothstep(.06,.06+f,abs(u-k)*full/lanes))*step(fract(vR.y/9.),c<.5?.36:.2); }
         if(c<.5&&lanes>.5) m=max(m,1.-smoothstep(.06,.06+f,min(abs(vR.x+vM.x-vM.y),abs(hw-vM.z-vR.x)))); if(c<2.5&&c>.5) a=mix(a,vec3(.42,.41,.39),smoothstep(-f,f,abs(vR.x)-hw+.16)); diffuseColor.rgb=mix(a,vec3(.72),m*.8);`); };
-    this.roads = new Tiles(1100, mat, true); const W = col('#fff');
+    punch(mat); this.roads = new Tiles(1100, mat, true); this.old = new Tiles(1100, mat, true); const W = col('#fff');
     const marks = new Markings(lines.roads);
     lines.roads.forEach(([c, w, p, one], id) => { if (c === 5) return; const q: RPoint[] = []; for (let i = 0; i < p.length; i += 2) q.push({ x: p[i] / 10, y: 0, z: -p[i + 1] / 10 });
+      const gone = replacedRoad(c, q.map(o => [o.x, -o.z])), far = (o: RPoint) => Math.hypot(o.x - OLD.c[0], -o.z - OLD.c[1]) > OLD_REACH;
       const runs: MPoint[][] = [[]]; for (const o of marks.along(dense(q, 2.2), id, c, w, one)) painted(o.x, o.z) ? runs[runs.length - 1].length && runs.push([]) : runs[runs.length - 1].push(o);
       const cols = w > 45 ? [0, 1 / 3, 2 / 3, 1] : [0, .5, 1], lanes = lanesOf(c, w, one);
-      for (const run of runs) if (run.length > 1) pieces(run, s => this.surface(this.roads.at(s[0].x, s[0].z), s, cols, w / 20, .08 + (5 - c) * .012, c * 100 + w / 10, lanes, W, G)); }); this.roads.finish();
+      for (const run of runs) if (run.length > 1) for (const [part, tiles] of gone ? split(run, far) : [[run, false] as const]) { if (tiles) this.oldLines.push({ p: part.map(o => [o.x, -o.z]), w: w / 10, kind: c }); pieces(part as MPoint[], s => this.surface((tiles ? this.old : this.roads).at(s[0].x, s[0].z), s, cols, w / 20, .08 + (5 - c) * .012, c * 100 + w / 10, lanes, W, G)); } }); this.roads.finish(); this.old.finish();
     // existing railway: ballast, sleepers as a darker band, two rails
     this.rails = new Tiles(1500, flat); this.sidings = new Tiles(1500, flat); let gone = false; const bal = col('#8b8178'), sl = col('#5c524a'), st = col('#a7a29c');
     for (const [k, p] of lines.rails) { if (k === 2) continue; const q: RPoint[] = []; for (let i = 0; i < p.length; i += 2) q.push({ x: p[i] / 10, y: 0, z: -p[i + 1] / 10 }); let part: RPoint[] = []; const flush = () => { if (part.length > 1) pieces(part, s => { const m = (gone ? this.sidings : this.rails).at(s[0].x, s[0].z); if (k === 0) { m.strip(s, -1.9, 1.9, bal, .10); m.strip(s, -1.2, 1.2, sl, .14); } for (const r of [-.7175, .7175]) m.beam(s, r - .035, r + .035, .1, .3, st, false); }); part = []; };

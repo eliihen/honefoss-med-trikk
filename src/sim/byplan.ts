@@ -1,6 +1,7 @@
 /** Byplan 431: cycle tracks, river paths and new bridges. Lines, heights and cyclists only, no rendering here.
  *  Places are model metres, east and north. Heights are worked out from the ground that is passed in. */
 import { AREAS, CLEARED, CYCLE, WALKS } from './byplanData';
+import { HALVES } from './roundabout';
 export { AREAS, CLEARED };
 export type EN = [number, number];
 export interface Part { kind: 't' | 'x' | 's'; p: [number, number, number][] }
@@ -57,11 +58,11 @@ export function survey(ground: Height, water: (x: number, n: number) => number |
   });
   const deck = (x: number, n: number) => { for (const b of bridges) { const e = nearest(b.q, x, n); if (e.d < b.w / 2 && e.s > .01 && e.s < b.length - .01) return e.h; } return old(x, n); };
   const track = (id: string, plan: string, name: string, parts: { kind: 't' | 'x' | 's'; p: readonly (readonly number[])[] }[], w: number): Track => {
-    const q: Stop[] = []; let s = 0;
-    parts.forEach((part, k) => { const o = sample(part.p, 2, w); for (const e of o) { const g = ground(e.x, e.n), d = deck(e.x, e.n), l = water(e.x, e.n); q.push({ ...e, s: s + e.s, ground: g, h: d ?? Math.max(g, l === null ? -99 : l + .6), part: k, kind: part.kind, deck: d !== null }); } s += o[o.length - 1].s; });
+    const q: Stop[] = [], up = id.startsWith('rund') ? .08 : 0; let s = 0;   // the new paving of the roundabout lies on top of the old street
+    parts.forEach((part, k) => { const o = sample(part.p, 2, w); for (const e of o) { const g = ground(e.x, e.n), d = deck(e.x, e.n), l = water(e.x, e.n); q.push({ ...e, s: s + e.s, ground: g, h: d ?? Math.max(g + up, l === null ? -99 : l + .6), part: k, kind: part.kind, deck: d !== null }); } s += o[o.length - 1].s; });
     ramp(q, GRADE); return { id, plan, name, q };
   };
-  return { bridges, cycle: CYCLE.map(c => track(c.id, c.plan, c.name, c.parts, 1.1)), walks: WALKS.map(w => track(w.id, w.plan, w.id, [{ kind: 't', p: w.p }], w.w / 2)) };
+  return { bridges, cycle: [...CYCLE, ...HALVES].map(c => track(c.id, c.plan, c.name, c.parts, 1.1)), walks: WALKS.map(w => track(w.id, w.plan, w.id, [{ kind: 't', p: w.p }], w.w / 2)) };
 }
 /** Is a point on, or within `margin` of, anything the plan builds on the ground? Uses a coarse grid, so it is cheap to ask for every tree. */
 export function clearing(plan: Plan, margin = 1.2) {
@@ -71,8 +72,10 @@ export function clearing(plan: Plan, margin = 1.2) {
 }
 export const inside = (p: readonly (readonly number[])[], x: number, n: number) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > n) !== (p[j][1] > n) && x < (p[j][0] - p[i][0]) * (n - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
 
-/** Routes people ride from end to end: Gummikrysset to Osloveien, the station axis and Petersøya. */
-export const RIDES = [['nordsida', 'kongens', 'osloveien'], ['stasjonsaksen'], ['petersoya']];
+/** Routes people ride from end to end: Gummikrysset to Osloveien, the station axis and Petersøya. The last one is the way back from Osloveien, around the other side of the roundabout. */
+export const RIDES = [['nordsida', 'kongens', 'rund-vest', 'osloveien'], ['stasjonsaksen'], ['petersoya'], ['nordsida', 'kongens', 'rund-ost', 'osloveien']];
+/** Rides in one direction only, and the ride that goes back. */
+const ONE_WAY: Record<number, { dir: 1 | -1; back: number }> = { 0: { dir: 1, back: 3 }, 3: { dir: -1, back: 0 } };
 export interface Cyclist { ride: number; s: number; dir: 1 | -1; v: number; top: number; seed: number; x: number; n: number; h: number; hx: number; hn: number }
 /** People on bikes. They keep to the right, and wait at a crossing until no tram is near. */
 export class Cyclists {
@@ -80,7 +83,7 @@ export class Cyclists {
   constructor(plan: Plan, count: number) {
     this.lines = RIDES.map(ids => { const o: Stop[] = []; for (const id of ids) { const q = plan.cycle.find(c => c.id === id)!.q, s = o.length ? o[o.length - 1].s : 0; for (const e of q) if (!o.length || e.s > 0) o.push({ ...e, s: s + e.s }); } return o; });
     const total = this.lines.reduce((a, l) => a + l[l.length - 1].s, 0);
-    this.lines.forEach((l, ride) => { const L = l[l.length - 1].s, k = Math.max(2, Math.round(count * L / total)); for (let i = 0; i < k; i++) { const c: Cyclist = { ride, s: L * (i + .8 * this.rnd()) / k, dir: i % 2 ? 1 : -1, v: 4, top: 4 + 2.2 * this.rnd(), seed: this.rnd(), x: 0, n: 0, h: 0, hx: 1, hn: 0 }; this.place(c); this.all.push(c); } });
+    this.lines.forEach((l, ride) => { const L = l[l.length - 1].s, k = Math.max(2, Math.round(count * L / total)); for (let i = 0; i < k; i++) { const c: Cyclist = { ride, s: L * (i + .8 * this.rnd()) / k, dir: ONE_WAY[ride]?.dir ?? (i % 2 ? 1 : -1), v: 4, top: 4 + 2.2 * this.rnd(), seed: this.rnd(), x: 0, n: 0, h: 0, hx: 1, hn: 0 }; this.place(c); this.all.push(c); } });
   }
   private rnd() { return (this.r = (this.r * 16807) % 2147483647) / 2147483647; }
   /** Index of the stretch that holds s. */
@@ -96,7 +99,7 @@ export class Cyclists {
       let want = c.top; if (ahead && ahead.kind === 'x' && here.kind === 't' && busy(ahead.x, ahead.n)) want = 0;
       for (const o of this.all) if (o !== c && o.ride === c.ride && o.dir === c.dir) { const d = (o.s - c.s) * c.dir; if (d > 0 && d < 4) want = Math.min(want, d < 2.4 ? 0 : o.v); }
       c.v += Math.max(-5 * dt, Math.min(1.4 * dt, want - c.v)); c.s += c.dir * c.v * dt;
-      if (c.s >= L || c.s <= 0) { c.s = Math.max(0, Math.min(L, c.s)); c.dir = c.dir === 1 ? -1 : 1; }
+      if (c.s >= L || c.s <= 0) { c.s = Math.max(0, Math.min(L, c.s)); c.dir = c.dir === 1 ? -1 : 1; const turn = ONE_WAY[c.ride]; if (turn) { const end = c.s > 0; c.ride = turn.back; const m = this.lines[c.ride]; c.s = end ? m[m.length - 1].s : 0; } }
       this.place(c);
     }
   }

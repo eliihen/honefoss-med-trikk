@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { AREAS, clearing, nearest, SPANS, survey, type Bridge, type EN, type Plan, type Stop, type Track } from '../sim/byplan';
 import { tunnel } from '../sim/tangent';
+import { within } from '../sim/roundabout';
 import { surface } from './developments';
+import { Roundabout } from './roundabout';
 import { drawTunnel } from './tangent';
 import { frame, Kit, type P2, type P3 } from './kit';
 import { Foliage, leafMaterial } from './plants';
@@ -22,12 +24,12 @@ const rp = (o: Stop, dy = 0): RPoint => ({ x: o.x, y: o.h + dy, z: -o.n });
 
 export class Byplan {
   group = new THREE.Group(); readonly plan: Plan; readonly clear: (x: number, z: number) => boolean;
-  private K = new Kit(); private paint = new Mesher(); private leaf = new Foliage(); private on = true; private phase = 3;
+  private K = new Kit(); private paint = new Mesher(); private leaf = new Foliage(); private on = true; private phase = 3; readonly roundabout: Roundabout;
   /** tram: a track over Hønefoss bru, which gives the height of its deck. */
-  constructor(private G: Ground, private water: Water, private tram: Float32Array) {
+  constructor(private G: Ground, private water: Water, private tram: Float32Array, paths: Record<string, { xyz: ArrayLike<number> }>, oldRoads: ConstructorParameters<typeof Roundabout>[4]) {
     this.plan = survey((x, n) => G.h(x, -n), (x, n) => water.level(x, -n) ?? null, (x, n) => this.oldDeck(x, n));
-    const c = clearing(this.plan), t = tunnel(this.plan, (x, n) => G.h(x, -n)); this.clear = (x, z) => c(x, -z) || t.clear(x, -z);
-    for (const t of this.plan.cycle) this.cycle(t);
+    const c = clearing(this.plan), t = tunnel(this.plan, (x, n) => G.h(x, -n)); this.clear = (x, z) => c(x, -z) || t.clear(x, -z) || within(x, -z, 1);
+    for (const t of this.plan.cycle) if (!t.id.startsWith('rund')) this.cycle(t);
     for (const t of this.plan.walks) this.walk(t);
     for (const b of this.plan.bridges) this.bridge(b);
     drawTunnel(this.K, t, (x, n) => G.h(x, -n), (...a) => this.band(...a), (q, v, len, step) => this.dashes(q, v, len, step, .15), this.leaf);
@@ -35,12 +37,14 @@ export class Byplan {
     this.K.finish(); this.group.add(this.K.group);
     const ground = new THREE.Mesh(this.paint.geometry(), flat); ground.receiveShadow = true; this.group.add(ground);
     const leaves = new THREE.Mesh(this.leaf.geometry(), leafMaterial()); leaves.castShadow = leaves.receiveShadow = true; this.group.add(leaves);
+    this.roundabout = new Roundabout(G, paths, this.plan.cycle, water.uniforms, oldRoads); this.group.add(this.roundabout.group);
     this.group.traverse(o => { o.matrixAutoUpdate = false; });
   }
-  setPhase(phase: number) { this.phase = phase; this.group.visible = this.shown; }
-  set(on: boolean) { this.on = on; this.group.visible = this.shown; }
+  setPhase(phase: number) { this.phase = phase; this.roundabout.setPhase(phase); this.show(); }
+  private show() { this.group.visible = this.shown; this.roundabout.show(this.shown); }
+  set(on: boolean) { this.on = on; this.show(); }
   get shown() { return this.on && this.phase > 0; }
-  update(night: number, amb: number) { if (this.shown) this.K.light(night, amb); }
+  update(night: number, amb: number) { if (this.shown) { this.K.light(night, amb); this.roundabout.update(night, amb); } }
 
   private h(x: number, n: number) { return this.G.h(x, -n); }
   private oldDeck(x: number, n: number) {
