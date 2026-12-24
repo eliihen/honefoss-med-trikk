@@ -3,7 +3,7 @@ import type { Network } from './network'; import type { Rail } from './rail'; im
 export interface Ride { svc: ServiceDef; k: number; i: number; j: number; dep: number; arr: number }
 export interface Trip { start: number; end: number; access: number; egress: number; rides: Ride[]; train: { k: number; dep: number; arr: number; back: boolean } | null; walkOnly: boolean; changes: number }
 export interface Spot { x: number; z: number; tree: Tree }
-const SAME = 20, ACROSS = 80, TO_TRAIN = 170, STOPPED = 25;
+const SAME = 20, ACROSS = 80, TO_TRAIN = 210, STOPPED = 25;
 /** What the simulated traveller needs: legs, the way from the door to the first stop and the way from the last one. */
 export function itinerary(net: Network, walk: WalkNet, rail: Rail | null, t: Trip, from: Spot | 'oslo', to: Spot | 'oslo', h: (x: number, z: number) => number) {
   const legs = t.rides.map(r => ({ from: r.svc.calls[r.i].stop, pf: r.svc.calls[r.i].pf, to: r.svc.calls[r.j].stop })), last = t.rides[t.rides.length - 1], ground = (p: [number, number][]) => p.map(q => [q[0], h(q[0], q[1]), q[1]]);
@@ -16,7 +16,8 @@ export function itinerary(net: Network, walk: WalkNet, rail: Rail | null, t: Tri
 interface Mark { t: number; ride: Ride | null; prev: Mark | null; pf: string }
 export function planTrip(sim: Sim, net: Network, walk: WalkNet, rail: Rail | null, from: Spot | 'oslo', to: Spot | 'oslo', now: number): Trip | null {
   const pfs = Object.values(net.platforms).filter(p => sim.services.some(s => s.calls.some(c => c.pf === p.id))), foot = (s: Spot, id: string) => { const p = net.platforms[id], o = p.path.beside(p.s, p.side * 3, { x: 0, y: 0, z: 0 }); return walk.metres(s.tree, o.x, o.z) / WALK; };
-  if ((from === 'oslo' || to === 'oslo') && !rail) return null; let train: Trip['train'] = null, cur = new Map<string, Mark>(); const spot = rail ? rail.at(60, -3, { x: 0, y: 0, z: 0 }) : { x: 0, z: 0 }, toTrain = (s: Spot) => walk.metres(s.tree, spot.x, spot.z) / WALK + 40;
+  if ((from === 'oslo' || to === 'oslo') && !rail) return null; let train: Trip['train'] = null, cur = new Map<string, Mark>(); const spot = rail ? rail.at(60, -3, { x: 0, y: 0, z: 0 }) : { x: 0, z: 0 }, toTrain = (s: Spot) => walk.metres(s.tree, spot.x, spot.z) / WALK + 130;   // down through the hall and up onto the platform
+
   if (from === 'oslo') { const k = rail!.nextArr(now + RIDE); train = { k, dep: rail!.arr(k) - RIDE, arr: rail!.arr(k), back: true }; for (const p of pfs) if (p.stop === 'stas') cur.set(p.id, { t: train.arr + TO_TRAIN, ride: null, prev: null, pf: p.id }); }
   else for (const p of pfs) { const w = foot(from, p.id); if (w < 7200) cur.set(p.id, { t: now + w, ride: null, prev: null, pf: p.id }); }
   const best = new Map(cur), ends: Mark[] = [], t0 = Math.min(...[...cur.values()].map(m => m.t)); if (!cur.size) return null;

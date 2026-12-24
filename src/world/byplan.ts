@@ -24,7 +24,7 @@ const rp = (o: Stop, dy = 0): RPoint => ({ x: o.x, y: o.h + dy, z: -o.n });
 
 export class Byplan {
   group = new THREE.Group(); readonly plan: Plan; readonly clear: (x: number, z: number) => boolean;
-  private K = new Kit(); private paint = new Mesher(); private leaf = new Foliage(); private on = true; private phase = 3; readonly roundabout: Roundabout;
+  private K = new Kit(); /** The plan's station square, which makes way for the new station of Ringeriksbanen. */ private square = new Kit(); private paint = new Mesher(); private leaf = new Foliage(); private on = true; private phase = 3; readonly roundabout: Roundabout;
   /** tram: a track over Hønefoss bru, which gives the height of its deck. */
   constructor(private G: Ground, private water: Water, private tram: Float32Array, paths: Record<string, { xyz: ArrayLike<number> }>, oldRoads: ConstructorParameters<typeof Roundabout>[4]) {
     this.plan = survey((x, n) => G.h(x, -n), (x, n) => water.level(x, -n) ?? null, (x, n) => this.oldDeck(x, n));
@@ -34,7 +34,7 @@ export class Byplan {
     for (const b of this.plan.bridges) this.bridge(b);
     drawTunnel(this.K, t, (x, n) => G.h(x, -n), (...a) => this.band(...a), (q, v, len, step) => this.dashes(q, v, len, step, .15), this.leaf);
     this.footway(); this.squares(); this.busStreet(); this.stationSquare(); this.rainBeds(); this.zone();
-    this.K.finish(); this.group.add(this.K.group);
+    this.K.finish(); this.square.finish(); this.group.add(this.K.group, this.square.group);
     const ground = new THREE.Mesh(this.paint.geometry(), flat); ground.receiveShadow = true; this.group.add(ground);
     const leaves = new THREE.Mesh(this.leaf.geometry(), leafMaterial()); leaves.castShadow = leaves.receiveShadow = true; this.group.add(leaves);
     this.roundabout = new Roundabout(G, paths, this.plan.cycle, water.uniforms, oldRoads); this.group.add(this.roundabout.group);
@@ -43,8 +43,10 @@ export class Byplan {
   setPhase(phase: number) { this.phase = phase; this.roundabout.setPhase(phase); this.show(); }
   private show() { this.group.visible = this.shown; this.roundabout.show(this.shown); }
   set(on: boolean) { this.on = on; this.show(); }
+  /** on: the new station stands, and its models replace the square of the plan. */
+  station(on: boolean) { this.square.group.visible = !on; }
   get shown() { return this.on && this.phase > 0; }
-  update(night: number, amb: number) { if (this.shown) { this.K.light(night, amb); this.roundabout.update(night, amb); } }
+  update(night: number, amb: number) { if (this.shown) { for (const k of [this.K, this.square]) k.light(night, amb); this.roundabout.update(night, amb); } }
 
   private h(x: number, n: number) { return this.G.h(x, -n); }
   private oldDeck(x: number, n: number) {
@@ -155,8 +157,8 @@ export class Byplan {
 
   // ---------------------------------------------------------------- squares, buses, rain beds
   private squares() {
-    const color: Record<string, string> = { 'nordre torg': '#b9ada0', skolegangen: '#b4aca0', stasjonstorg: '#aea79b', norderhovsgata: '#b08f7f' };
-    for (const a of AREAS) surface(this.K, this.G, a.p as EN[], color[a.id], a.id === 'norderhovsgata' ? 'cobbles' : 'pavers', .1);
+    const color: Record<string, string> = { 'nordre torg': '#b9ada0', skolegangen: '#b4aca0', norderhovsgata: '#b08f7f' };
+    for (const a of AREAS) if (a.id !== 'stasjonstorg') surface(this.K, this.G, a.p as EN[], color[a.id], a.id === 'norderhovsgata' ? 'cobbles' : 'pavers', .1);
     // the gatetun: trees and benches in turn, no kerbs
     for (const [x, n, k] of [[-94, -578, 0], [-88.5, -590, 1], [-88, -603, 0], [-81, -612, 1], [-80, -624, 0]]) k ? this.bench(x, n, [.27, -.96]) : this.tree(x, n, 6);
     for (const [x, n] of [[34, 224], [42, 240]]) this.tree(x, n, 5.5); this.bench(37, 235, [.5, .86]);
@@ -192,7 +194,7 @@ export class Byplan {
     const sign = this.spot(q, 3), S = frame([sign.x, sign.n], sign.d); for (const v of [-4, 4]) { const p = S(0, v, 0), y = this.h(p[0], p[1]); this.K.tube(p.slice(0, 2).concat(y) as P3, [p[0], p[1], y + 2.8], .04, '#8d9698'); this.K.bx(S, -.03, .03, v - .32, v + .32, y + 2.1, y + 2.75, 'plain', '#1f5aa6'); this.K.bx(S, -.05, .05, v - .2, v + .2, y + 2.25, y + 2.55, 'plain', '#f1f1ec'); }
   }
   /** Bays for buses, shelters and bicycle parking in front of the station (plan 529). */
-  private stationSquare() { const F = frame([-425, 90], [.93, -.37]); for (const u of [4, 22]) { this.bus(F, u, 3.4); this.shelter(F, u, -1.2, 9); } this.racks(F, 40, -1.2, 16); this.racks(frame([-385, 56], [.83, -.56]), 0, 0, 16); }
+  private stationSquare() { const all = this.K; this.K = this.square; for (const a of AREAS) if (a.id === 'stasjonstorg') surface(this.K, this.G, a.p as EN[], '#aea79b', 'pavers', .1); const F = frame([-425, 90], [.93, -.37]); for (const u of [4, 22]) { this.bus(F, u, 3.4); this.shelter(F, u, -1.2, 9); } this.racks(F, 40, -1.2, 16); this.racks(frame([-385, 56], [.83, -.56]), 0, 0, 16); this.K = all; }
   /** Rain beds with trees between the cycle track and the traffic in Kongens gate. */
   private rainBeds() {
     for (const t of TREES) { const q = this.plan.cycle.find(c => c.id === t.route)!.q.filter(o => o.n <= t.from && o.n >= t.to); if (q.length < 4) continue; const l = (o: Stop) => t.side * (o.w + .25), r = (o: Stop) => t.side * (o.w + 1.35); this.band(q, l, r, GREEN, .13); this.band(q, r, o => r(o) + t.side * .12, col('#b8b2a6'), .16);

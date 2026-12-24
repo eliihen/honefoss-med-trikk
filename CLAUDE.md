@@ -65,6 +65,11 @@ npm run data                         # rebuild public/data from open map data (n
   - Any OSM building id listed in `HERO` there is skipped by the generic building code.
   - Ground kept free of automatic trees and parked cars is defined by `heroClear` (and `developmentClear`), plus the `plots` list in `main.ts`.
 - **Landmarks with their own file:** `twist`, `glassverk`, `verkevika`, `fengselet`, `hoka` and `ringkollen` in `world/`. Each has a gag: the timing is a pure, tested loop in `sim/gags.ts` or `sim/snow.ts`, drawn by a `Scene` in `actors/gags.ts` or `actors/snow.ts` (`at(t)` jumps to a moment).
+- **The new Hønefoss station** exists only while Ringeriksbanen is shown (`railShown()` in `main.ts`, phase 2 and up).
+  - `world/stationplan.ts` holds its outlines and levels (no drawing, tested in `tests/newstation.test.ts`) and `world/newstation.ts` draws it.
+  - `world/cut.ts` leaves out the ground and roads where the square and the car park are dug in. Trees, parked cars (`stationMakesWay`) and sidings (`yardGone`, `roads.yard`) are hidden by the same switch, so today's station comes back unchanged.
+  - `stationFrame` in `main.ts` does the switching. The train, two coupled sets (`SET`, `CARS_N`), stands at the 250 m island platform (`FRONT` in `sim/rail.ts`), and riders reach it from below (`up`, `down` and `hall` in `sim/sim.ts`).
+  - It takes precedence over other models on the same ground. Byplan's station square (`stasjonstorg`, its buses, shelters, racks and label) is a kit of its own that `byplan.station(on)` hides; with Ringeriksbanen off it is back.
 - **Landmarks built on approach:** Riddergården, the schools, USN, Klækken, Follum, Eggemoen and the industrial halls by the railway (`gruva.ts`) are subclasses of `Place` (`world/place.ts`), listed in `world/places.ts` and built the first time the camera comes within about 5 km. Their gags are timed in `sim/pranks.ts` and drawn in `actors/pranks.ts` (the bitcoin mine in `actors/mine.ts`), each on a `Stage` with its own axes (x left, z ahead). The Eggemoen runway and its paint are in the terrain shader (`world/terrain.ts`).
 - **Byplan 431:** cycle tracks, river paths, bridges, squares and the bus street from the city plan.
   - S1 north of Nordre Torg, along Hønengata to Gummikrysset, is our own extension. It passes under the railway bridge, so there is no rail crossing there. Part kinds: `t` track, `x` tram crossing (cyclists wait for trams), `s` side street.
@@ -101,5 +106,5 @@ npm run data                         # rebuild public/data from open map data (n
 - Visual work is checked in the browser against reference images. `reference/` holds the network map and the tram illustration; `design-qa.md` is an earlier QA note.
 - A repeatable view:
   - `app.rig.to(app.V(x, app.G.h(x, -n) + 3, -n), dist, pitch, yaw, .1)` sets an orbit view.
-  - `app.rig.pose(app.V(e, y, -n), bearing, down, roll, hfov, ground)` sets an eye-level view.
+  - `app.rig.pose(app.V(e, y, -n), bearing, down, roll, hfov, ground)` sets an eye-level view. All its angles, `hfov` included, are in radians.
   - Hide `#ui` before taking screenshots.

@@ -2,7 +2,7 @@
  *  Places are model metres, east and north. Heights are worked out from the ground that is passed in. */
 import { AREAS, CLEARED, CYCLE, WALKS } from './byplanData';
 import { HALVES } from './roundabout';
-export { AREAS, CLEARED };
+export { AREAS, CLEARED, CYCLE, WALKS };
 export type EN = [number, number];
 export interface Part { kind: 't' | 'x' | 's'; p: [number, number, number][] }
 export interface Walk { id: string; plan: string; w: number; p: EN[] }
