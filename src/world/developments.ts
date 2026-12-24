@@ -304,9 +304,9 @@ function lloyds(K: Kit, G: Ground, greenery: Foliage) {
 }
 
 /** Øya goes into K; Lloyds into L, so it can be swapped for the buildings standing there today. */
-export function buildDevelopments(K: Kit, G: Ground, L: Kit) {
+export function* buildDevelopments(K: Kit, G: Ground, L: Kit) {
   for (const [kit, build] of [[K, oya], [L, lloyds]] as const) {
-    const foliage = new Foliage(); build(kit, G, foliage);
-    const trees = new THREE.Mesh(foliage.geometry(), leafMaterial()); trees.castShadow = true; kit.group.add(trees);
+    const foliage = new Foliage(); build(kit, G, foliage); yield;
+    const trees = new THREE.Mesh(foliage.geometry(), leafMaterial()); trees.castShadow = true; kit.group.add(trees); yield;
   }
 }

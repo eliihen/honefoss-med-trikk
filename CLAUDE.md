@@ -86,6 +86,13 @@ npm run data                         # rebuild public/data from open map data (n
   - `Centre` has a `kit` shown in every phase, an `existing` kit shown only in phase 0 (today) and a `planned` kit shown from phase 1.
   - Planned developments (Øya, Lloyds) live in `world/developments.ts`. They are built into `planned`.
   - `PHASE_PATHS` in `tramway.ts` decides which tram paths exist in each phase.
+- **Loading (`load/`)** must never hold up the page:
+  - `jobs.ts` is the heavy work without any DOM: warming up the sim (`trams`), the terrain and roads (`ground`), and houses, trees and parked cars (`town`). It runs in three copies of `worker.ts`, or on the page in small pieces if workers are missing. Classes such as `Roads`, `Terrain`, `Trees`, `Parked` and `Buildings` only put up what the jobs return (`pack.ts`). `clear.ts` decides where trees and parked cars may not stand.
+  - `sim/parcel.ts` moves a running `Sim` from the worker to the page. Its state must stay plain data; anything the page has its own copy of goes in `OWN`.
+  - On the page, `await breathe()` (`crew.ts`) goes between two pieces of work. Long builders (`Centre`, `Tramway`, `Byplan`) are generators run with `steps()`: `yield` between buildings.
+  - `warm.ts` compiles shaders and sends pictures and shapes to the graphics card behind the loading screen (`warmUp`), and the rest a little per frame afterwards (`trickle`). Load pictures with `picture()`, which unpacks them in the background.
+  - `world/atlas.ts`: painted walls (`K.wall`) are packed onto shared pages. The drawing function runs later, from a queue (`paint(ms)`), so it must not depend on variables that change after the call. The canvas is emptied once it is uploaded; `repaint` draws it again if the graphics context is lost.
+  - `tests/load.test.ts` runs the jobs and checks that a sim from the worker goes on exactly like one made on the page.
 - **`actors/`** draws trams, trains, people and traffic from the sim state.
 - **`ui/`, `camera.ts`, `main.ts`:**
   - `ui/` holds the map, texts, the trip planner and the frequency page.

@@ -1,13 +1,20 @@
-import * as THREE from 'three'; import type { Patch } from './terrain';
+import * as THREE from 'three'; import type { Patch } from './terrain'; import { cell, normals } from './ribbon';
+/** The measured water: points in decimetres, their heights in fiftieths of a metre, and triangles. */
+const read = (buf: ArrayBuffer) => { const dv = new DataView(buf), n = dv.getUint32(0, true), ni = dv.getUint32(4, true); return { n, xy: new Int32Array(buf, 8, n * 2), h: new Uint16Array(buf, 8 + n * 8, n), ix: new Uint32Array(buf, 8 + n * 8 + n * 2 + (n % 2 ? 2 : 0), ni) }; };
+/** Water level lookup on a 16 m hash, for bridge piers and cameras. */
+export class Levels {
+  private cells = new Map<number, number>();
+  constructor(buf: ArrayBuffer, private patch: Patch | null = null) { const { n, xy, h } = read(buf); for (let i = 0; i < n; i++) this.cells.set(cell(Math.round(xy[i * 2] / 160), Math.round(-xy[i * 2 + 1] / 160)), h[i] / 50); }
+  level(x: number, z: number) { if (this.patch?.has(x, z)) return this.patch.level(x, z); const i = Math.round(x / 16), j = Math.round(z / 16); for (let r = 0; r < 2; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) { const v = this.cells.get(cell(i + a, j + b)); if (v !== undefined) return v; } return null; }
+}
 /** River and lakes. Colour and foam follow the slope of the measured water surface, so the falls whiten by themselves. */
-export class Water {
+export class Water extends Levels {
   mesh: THREE.Group = new THREE.Group(); mist: THREE.Points; uniforms = { uTime: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uSky: { value: new THREE.Color('#9fc4d8') }, uAmb: { value: 1 }, uGain: { value: 1.9 }, uNoise: { value: null as THREE.Texture | null }, fogColor: { value: new THREE.Color() }, fogDensity: { value: 0 }, uCut: { value: new THREE.Vector4(1e9, 1e9, 1e9, 1e9) } };
-  /** Water level lookup on a 16 m hash, for bridge piers and cameras. */
-  private cells = new Map<string, number>(); falls = new THREE.Vector3(-120, 80, 0);
-  constructor(buf: ArrayBuffer, noise: THREE.Texture, private patch: Patch | null = null) {
-    const dv = new DataView(buf), n = dv.getUint32(0, true), ni = dv.getUint32(4, true), xy = new Int32Array(buf, 8, n * 2), h = new Uint16Array(buf, 8 + n * 8, n), ix = new Uint32Array(buf, 8 + n * 8 + n * 2 + (n % 2 ? 2 : 0), ni);
-    const p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p[i * 3] = xy[i * 2] / 10; p[i * 3 + 1] = h[i] / 50; p[i * 3 + 2] = -xy[i * 2 + 1] / 10; this.cells.set(`${Math.round(p[i * 3] / 16)},${Math.round(p[i * 3 + 2] / 16)}`, h[i] / 50); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.computeVertexNormals(); this.uniforms.uNoise.value = noise;
+  falls = new THREE.Vector3(-120, 80, 0);
+  constructor(buf: ArrayBuffer, noise: THREE.Texture, patch: Patch | null = null) {
+    super(buf, patch); const { n, xy, h, ix } = read(buf);
+    const p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p[i * 3] = xy[i * 2] / 10; p[i * 3 + 1] = h[i] / 50; p[i * 3 + 2] = -xy[i * 2 + 1] / 10; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.setAttribute('normal', new THREE.BufferAttribute(normals(p, ix), 3)); this.uniforms.uNoise.value = noise;
     if (patch) this.uniforms.uCut.value.copy(patch.box()); g.setAttribute('aF', new THREE.BufferAttribute(new Float32Array(n).fill(-1), 1)); const make = (hero: boolean) => new THREE.ShaderMaterial({ defines: hero ? { HERO: 1 } : {}, uniforms: this.uniforms, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
       vertexShader: `attribute float aF; varying float vF; varying vec3 vP; varying vec3 vN; void main(){ vF=aF; vP=position; vN=normal; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
       fragmentShader: `varying float vF; uniform vec4 uCut; varying vec3 vP; varying vec3 vN; uniform float uTime,uAmb,fogDensity; uniform float uGain; uniform vec3 uSun,uSunCol,uSky,fogColor; uniform sampler2D uNoise;
@@ -38,7 +45,7 @@ export class Water {
       }` });
     const o = new THREE.Mesh(g, make(false)); o.frustumCulled = false; o.renderOrder = 1; this.mesh.add(o);
     if (patch) { const { w, n: N, wy, foam } = patch, id = new Int32Array(w * N).fill(-1), P: number[] = [], F: number[] = [], I: number[] = [], v = (k: number) => { if (id[k] < 0) { id[k] = F.length; P.push(patch.x0 + k % w, wy[k], patch.z0 + Math.floor(k / w)); F.push(foam[k] / 255); } return id[k]; }; for (let r = 0; r + 1 < N; r++) for (let c = 0; c + 1 < w; c++) { const a = r * w + c, b = a + 1, d = a + w, e = d + 1; if (wy[a] > 1 && wy[b] > 1 && wy[d] > 1 && wy[e] > 1) { const A = v(a), B = v(b), D = v(d), E = v(e); I.push(A, D, B, B, D, E); } }
-      const h = new THREE.BufferGeometry(); h.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); h.setAttribute('aF', new THREE.Float32BufferAttribute(F, 1)); h.setIndex(I); h.computeVertexNormals(); const q = new THREE.Mesh(h, make(true)); q.renderOrder = 1; this.mesh.add(q); }
+      const h = new THREE.BufferGeometry(); h.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); h.setAttribute('aF', new THREE.Float32BufferAttribute(F, 1)); h.setIndex(I); h.setAttribute('normal', new THREE.BufferAttribute(normals(h.getAttribute('position').array as Float32Array, h.getIndex()!.array as Uint32Array), 3)); const q = new THREE.Mesh(h, make(true)); q.renderOrder = 1; this.mesh.add(q); }
     // spray where the drop is steepest near the town falls
     const nn = g.getAttribute('normal'), spots: number[] = []; for (let i = 0; i < n; i++) if (Math.abs(p[i * 3] + 90) < 130 && Math.abs(p[i * 3 + 2] + 75) < 130 && Math.abs(nn.getY(i)) < .93) spots.push(i);
     if (spots.length) { this.falls.set(0, 0, 0); for (const i of spots) this.falls.add(new THREE.Vector3(p[i * 3], p[i * 3 + 1], p[i * 3 + 2])); this.falls.divideScalar(spots.length); }
@@ -48,5 +55,4 @@ export class Water {
       vertexShader: `attribute float seed; uniform float uTime,uH; varying float vA; void main(){ float t=fract(uTime*.16+seed); vec3 p=position+vec3(sin(seed*40.)*4.*t,t*(5.+6.*seed),cos(seed*60.)*4.*t+1.5*t); vec4 m=viewMatrix*vec4(p,1.); gl_Position=projectionMatrix*m; gl_PointSize=min(220.,uH*(2.+7.*t)/-m.z); vA=t*(1.-t)*.5*smoothstep(4.,30.,-m.z); }`,
       fragmentShader: `varying float vA; uniform float uAmb; void main(){ float r=length(gl_PointCoord-.5)*2.; gl_FragColor=vec4(vec3(.92,.95,.97)*(.25+.75*uAmb),vA*smoothstep(1.,0.,r)); }` })); this.mist.frustumCulled = false; this.mist.renderOrder = 5;
   }
-  level(x: number, z: number) { if (this.patch?.has(x, z)) return this.patch.level(x, z); const i = Math.round(x / 16), j = Math.round(z / 16); for (let r = 0; r < 2; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) { const v = this.cells.get(`${i + a},${j + b}`); if (v !== undefined) return v; } return null; }
 }

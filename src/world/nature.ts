@@ -19,24 +19,39 @@ export function sortTrees(buf: ArrayBuffer, G: Ground, sets: number, set: (x: nu
   const out = n.map(k => new Uint8Array(k * 6)), at = n.map(() => 0); for (let i = 0; i < N; i++) { const k = to[i]; if (k >= 0) { out[k].set(src.subarray(i * 6, i * 6 + 6), at[k]); at[k] += 6; } }
   return out.map(o => o.buffer as ArrayBuffer);
 }
+/** Where the trees of one set stand, tile by tile: a place, size and shade for each. guests: numbers of the trees that make way for the new station. */
+export interface TreesData { c: [number, number, number]; kinds: { kind: number; n: number; m: Float32Array; col: Float32Array; guests: number[] }[] }
+const TILE = 384;
+export function plant(buf: ArrayBuffer, G: Ground, guest: (x: number, z: number) => boolean = stationMakesWay): TreesData[] {
+  const dv = new DataView(buf), T = TILE, by = new Map<string, number[][]>(); let a = 12345; const rnd = () => ((a = (a * 16807) % 2147483647) / 2147483647);
+  for (let o = 0; o + 6 <= buf.byteLength; o += 6) { const x = dv.getUint16(o, true) / 4 + G.m.x0, z = -(dv.getUint16(o + 2, true) / 4 + G.m.y0), k = `${Math.floor(x / T)},${Math.floor(z / T)}`; if (!by.has(k)) by.set(k, []); by.get(k)!.push([x, z, dv.getUint8(o + 4) / 6, dv.getUint8(o + 5) & 1]); }
+  const M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), out: TreesData[] = [];
+  for (const [k, l] of by) {
+    const [i, j] = k.split(',').map(Number), x = (i + .5) * T, z = (j + .5) * T, tile: TreesData = { c: [x, G.h(x, z), z], kinds: [] }; l.sort(() => rnd() - .5);
+    for (const kind of [0, 1]) { const t = l.filter(e => e[3] === kind); if (!t.length) continue; const m = new Float32Array(t.length * 16), col = new Float32Array(t.length * 3), guests: number[] = [];
+      t.forEach(([x, z, h], e) => { const w = h * (kind ? .85 + rnd() * .35 : .8 + rnd() * .45); M.compose(p.set(x, G.h(x, z) - .15, z), q.setFromAxisAngle(up, rnd() * 6.28), s.set(kind ? w : Math.min(w, 13), h, kind ? w : Math.min(w, 13))).toArray(m, e * 16); if (guest(x, z)) guests.push(e); const v = .82 + rnd() * .36; col[e * 3] = v * (.94 + rnd() * .16); col[e * 3 + 1] = v; col[e * 3 + 2] = v * (.9 + rnd() * .12); }); tile.kinds.push({ kind, n: t.length, m, col, guests }); }
+    out.push(tile);
+  }
+  return out;
+}
+/** The tree models, shared by every set. */
+let models: { s: ReturnType<typeof shapes>; cards: THREE.Material; cardG: THREE.BufferGeometry } | null = null;
 export class Trees {
   group = baked(new THREE.Group()); private tiles: { c: THREE.Vector3; r: number; near: THREE.InstancedMesh[]; far: THREE.InstancedMesh[]; n: number[] }[] = [];
   private guests: { m: THREE.InstancedMesh; i: number; M: THREE.Matrix4 }[] = [];
-  /** guest: trees that stand today but make way for the new station. */
-  constructor(buf: ArrayBuffer, G: Ground, /** today: the tree makes way for the tram, so it stands in today's town only. */ clear: (x: number, z: number, today: boolean) => boolean, noise: THREE.Texture, guest: (x: number, z: number) => boolean = stationMakesWay) {
+  constructor(data: TreesData[], noise: THREE.Texture) {
     // up close the crowns get leafy: mottled colour, and an outline eaten away by noise
     const leafy = new THREE.MeshLambertMaterial({ vertexColors: true }); leafy.onBeforeCompile = s => { s.uniforms.uN = { value: noise }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW,vO;').replace('#include <project_vertex>', '#include <project_vertex>\nvW=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz; vO=color;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW,vO; uniform sampler2D uN;').replace('#include <color_fragment>', `#include <color_fragment>
         if(vO.g>vO.r*1.02){ vec3 w=abs(normalize(vNormal)); float d=length(cameraPosition-vW), k=smoothstep(170.,60.,d); float a=texture2D(uN,vW.xy/9.+vW.z*.03).r, b=texture2D(uN,vW.zy/9.+vW.x*.03).r, c=texture2D(uN,vW.xz/31.).r, m=(a+b)*.5;
           float rim=abs(dot(normalize(vNormal),normalize(vViewPosition))); if(rim<(m-.36)*2.2*k) discard; diffuseColor.rgb*=mix(1.,clamp(.35+(m-.5)*3.2+c*1.15,.35,1.6),k); }`); };
-    const s = shapes(), cards = leafMaterial(), cardG = cardTree(), mat = new THREE.MeshLambertMaterial({ vertexColors: true }), dv = new DataView(buf), T = 384, by = new Map<string, number[][]>(); let a = 12345; const rnd = () => ((a = (a * 16807) % 2147483647) / 2147483647);
-    for (let o = 0; o + 6 <= buf.byteLength; o += 6) { const x = dv.getUint16(o, true) / 4 + G.m.x0, z = -(dv.getUint16(o + 2, true) / 4 + G.m.y0), h = dv.getUint8(o + 4) / 6, code = dv.getUint8(o + 5), c = code & 1; if (clear(x, z, code > 1)) continue; const k = `${Math.floor(x / T)},${Math.floor(z / T)}`; if (!by.has(k)) by.set(k, []); by.get(k)!.push([x, z, h, c]); }
-    const M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), cl = new THREE.Color();
-    for (const [k, l] of by) {
-      const [i, j] = k.split(',').map(Number), c = new THREE.Vector3((i + .5) * T, 0, (j + .5) * T); c.y = G.h(c.x, c.z); l.sort(() => rnd() - .5); const near: THREE.InstancedMesh[] = [], far: THREE.InstancedMesh[] = [], n: number[] = [];
-      for (const kind of [0, 1]) { const t = l.filter(e => e[3] === kind); if (!t.length) continue; const A = new THREE.InstancedMesh(kind ? s.pineN : cardG, kind ? leafy : cards, t.length), B = new THREE.InstancedMesh(kind ? s.pineF : s.leafF, mat, 0); t.forEach(([x, z, h], e) => { const w = h * (kind ? .85 + rnd() * .35 : .8 + rnd() * .45); M.compose(new THREE.Vector3(x, G.h(x, z) - .15, z), q.setFromAxisAngle(up, rnd() * 6.28), new THREE.Vector3(kind ? w : Math.min(w, 13), h, kind ? w : Math.min(w, 13))); A.setMatrixAt(e, M); if (guest(x, z)) this.guests.push({ m: A, i: e, M: M.clone() }); const v = .82 + rnd() * .36; A.setColorAt(e, cl.setRGB(v * (.94 + rnd() * .16), v, v * (.9 + rnd() * .12))); });
-        B.instanceMatrix = A.instanceMatrix; B.instanceColor = A.instanceColor; B.count = t.length; for (const m of [A, B]) { m.frustumCulled = true; m.boundingSphere = new THREE.Sphere(c.clone().setY(c.y + 8), T * .78); m.receiveShadow = false; m.matrixAutoUpdate = false; this.group.add(m); } A.castShadow = true; near.push(A); far.push(B); n.push(t.length); }
-      this.tiles.push({ c, r: T * .7, near, far, n });
+    const { s, cards, cardG } = models ??= { s: shapes(), cards: leafMaterial(), cardG: cardTree() }, mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    for (const d of data) {
+      const c = new THREE.Vector3(...d.c), near: THREE.InstancedMesh[] = [], far: THREE.InstancedMesh[] = [], n: number[] = [];
+      for (const { kind, n: count, m: at, col, guests } of d.kinds) {
+        const A = new THREE.InstancedMesh(kind ? s.pineN : cardG, kind ? leafy : cards, 0), B = new THREE.InstancedMesh(kind ? s.pineF : s.leafF, mat, 0); A.instanceMatrix = B.instanceMatrix = new THREE.InstancedBufferAttribute(at, 16); A.instanceColor = B.instanceColor = new THREE.InstancedBufferAttribute(col, 3); A.count = B.count = count; for (const i of guests) this.guests.push({ m: A, i, M: new THREE.Matrix4().fromArray(at, i * 16) });
+        for (const m of [A, B]) { m.frustumCulled = true; m.boundingSphere = new THREE.Sphere(c.clone().setY(c.y + 8), TILE * .78); m.receiveShadow = false; m.matrixAutoUpdate = false; this.group.add(m); } A.castShadow = true; near.push(A); far.push(B); n.push(count); }
+      this.tiles.push({ c, r: TILE * .7, near, far, n });
     }
   }
   station(on: boolean) { const none = new THREE.Matrix4().makeScale(0, 0, 0); for (const g of this.guests) { g.m.setMatrixAt(g.i, on ? none : g.M); g.m.instanceMatrix.needsUpdate = true; } }
@@ -53,12 +68,18 @@ export function carGeometry() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); return g;
 }
 export const CARS = ['#d9dadb', '#f0f0ee', '#34383d', '#1f2226', '#85898d', '#6b2b2a', '#2f4a6b', '#5b6b62', '#a9a294', '#3c5568', '#c2c5c7', '#7f1f1f'].map(c => new THREE.Color(c));
+/** Parked cars in groups: k is where they stand and when they go, m their places, col their colours. */
+export interface ParkedData { k: string; n: number; m: Float32Array; col: Float32Array }
+type Test = (x: number, z: number) => boolean;
+export function park(buf: ArrayBuffer, G: Ground, net: Network, o: { /** Gone with the tram. */ blocked: Test; /** Never there: the ground is modelled by hand. */ omit: Test; /** No cars along the kerb here. */ noKerb: Test; /** Gone from phase 1, and from phase 2. */ first: Test; second: Test; /** Gone while the new station stands. */ guest?: Test }): ParkedData[] {
+  const { blocked, omit, noKerb, first, second, guest = stationMakesWay } = o, dv = new DataView(buf), sets = new Map<string, number[][]>(), near = (ids: string[], x: number, z: number) => ids.some(id => { const a = net.paths[id].xyz; for (let i = 0; i < a.length; i += 9) if (Math.hypot(a[i] - x, a[i + 2] - z) < 8.5) return true; return false; });
+  for (let o = 0; o + 12 <= buf.byteLength; o += 12) { const x = dv.getInt32(o, true) / 20, z = -dv.getInt32(o + 4, true) / 20, a = dv.getInt16(o + 8, true) / 1000, k = dv.getInt16(o + 10, true); if (omit(x, z) || (k && noKerb(x, z))) continue; const g = first(x, z) ? 's1' : k ? (near(['BN'], x, z) ? 's1' : 's2') : blocked(x, z) ? 's1' : second(x, z) ? 's2' : guest(x, z) ? 'g' : `l${Math.floor(x / 700)},${Math.floor(z / 700)}`; if (!sets.has(g)) sets.set(g, []); sets.get(g)!.push([x, z, a]); }
+  const M = new THREE.Matrix4(); let s = 1; return [...sets].map(([k, l]) => { const m = new Float32Array(l.length * 16), col = new Float32Array(l.length * 3); l.forEach(([x, z, a], i) => { M.makeRotationY(a).setPosition(x, G.h(x, z) + .07, z).toArray(m, i * 16); CARS[(s = (s * 7919 + 13) % 10007) % CARS.length].toArray(col, i * 3); }); return { k, n: l.length, m, col }; });
+}
 export class Parked {
   group = new THREE.Group(); lots: THREE.InstancedMesh[] = []; street: THREE.InstancedMesh[] = [];
-  constructor(buf: ArrayBuffer, G: Ground, net: Network, mat: THREE.Material, blocked: (x: number, z: number) => boolean, omit: (x: number, z: number) => boolean = () => false, noKerb: (x: number, z: number) => boolean = () => false, /** Gone from phase 1, and from phase 2. */ first: (x: number, z: number) => boolean = () => false, second: (x: number, z: number) => boolean = () => false, /** Gone while the new station stands. */ guest: (x: number, z: number) => boolean = stationMakesWay) {
-    const dv = new DataView(buf), geo = carGeometry(), sets = new Map<string, number[][]>(), near = (ids: string[], x: number, z: number) => ids.some(id => { const a = net.paths[id].xyz; for (let i = 0; i < a.length; i += 9) if (Math.hypot(a[i] - x, a[i + 2] - z) < 8.5) return true; return false; });
-    for (let o = 0; o + 12 <= buf.byteLength; o += 12) { const x = dv.getInt32(o, true) / 20, z = -dv.getInt32(o + 4, true) / 20, a = dv.getInt16(o + 8, true) / 1000, k = dv.getInt16(o + 10, true); if (omit(x, z) || (k && noKerb(x, z))) continue; const g = first(x, z) ? 's1' : k ? (near(['BN'], x, z) ? 's1' : 's2') : blocked(x, z) ? 's1' : second(x, z) ? 's2' : guest(x, z) ? 'g' : `l${Math.floor(x / 700)},${Math.floor(z / 700)}`; if (!sets.has(g)) sets.set(g, []); sets.get(g)!.push([x, z, a]); }
-    const M = new THREE.Matrix4(); let s = 1; for (const [k, l] of sets) { const m = new THREE.InstancedMesh(geo, mat, l.length); l.forEach(([x, z, a], i) => { M.makeRotationY(a).setPosition(x, G.h(x, z) + .07, z); m.setMatrixAt(i, M); m.setColorAt(i, CARS[(s = (s * 7919 + 13) % 10007) % CARS.length]); }); m.castShadow = true; m.computeBoundingSphere(); m.userData.k = k; this.group.add(m); (k[0] === 's' ? this.street : this.lots).push(m); }
+  constructor(data: ParkedData[], mat: THREE.Material) {
+    const geo = carGeometry(); for (const { k, n, m: at, col } of data) { const m = new THREE.InstancedMesh(geo, mat, 0); m.instanceMatrix = new THREE.InstancedBufferAttribute(at, 16); m.instanceColor = new THREE.InstancedBufferAttribute(col, 3); m.count = n; m.castShadow = true; m.computeBoundingSphere(); m.userData.k = k; this.group.add(m); (k[0] === 's' ? this.street : this.lots).push(m); }
   }
   phase = 0; /** The new station stands: cars on its ground are gone. */ station = false; update(cam: THREE.Vector3, f: number) { for (const m of this.group.children as THREE.InstancedMesh[]) { const s = m.boundingSphere!, k = m.userData.k as string; m.visible = s.center.distanceTo(cam) - s.radius < 1500 * f && !(k === 'g' && this.station) && !(k === 's1' && this.phase > 0) && !(k === 's2' && this.phase > 1); } }
 }

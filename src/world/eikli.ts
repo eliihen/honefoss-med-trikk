@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import type { Network } from '../sim/network';
 import { at, CROSSING, DECK, eikli, SQUARE, type EikliPlan, type EikliWay } from '../sim/eikli';
-import { built, PATHS, SITE } from '../sim/eikliSite';
-import { inside, sample } from '../sim/byplan';
+import { eikliClear, PATHS } from '../sim/eikliSite';
+import { sample } from '../sim/byplan';
 import { surface } from './developments';
 import { eikliSite } from './eikliSite';
 import { Foliage, leafMaterial } from './plants';
@@ -18,7 +18,7 @@ export class Eiklibrua {
   group = new THREE.Group(); readonly plan: EikliPlan; /** Trees go here. */ readonly clear: (x: number, z: number) => boolean; /** Parked cars go here. */ readonly noCars: (x: number, z: number) => boolean; private K = new Kit(); private paint = new Mesher();
   /** taken: ground used by the rest of the plan, where no tree is planted. */
   constructor(net: Network, private G: Ground, taken: (x: number, z: number) => boolean) {
-    this.plan = eikli(net.paths.RU, (x, n) => G.h(x, -n)); this.clear = (x, z) => this.plan.clear(x, -z) || built(x, -z); this.noCars = (x, z) => this.clear(x, z) || inside(SITE, x, -z);
+    this.plan = eikli(net.paths.RU, (x, n) => G.h(x, -n)); ({ clear: this.clear, noCars: this.noCars } = eikliClear(this.plan));
     surface(this.K, G, SQUARE as P2[], '#b9ada0', 'pavers', .1);
     const leaf = new Foliage(); eikliSite(this.K, G, leaf, (x, n) => this.plan.clear(x, n) || taken(x, -n)); const leaves = new THREE.Mesh(leaf.geometry(), leafMaterial()); leaves.castShadow = leaves.receiveShadow = true; this.group.add(leaves);
     const yard = PATHS.map((w): EikliWay => ({ ...w, q: sample(w.p, 2, w.w).map(o => { const g = G.h(o.x, -o.n); return { ...o, ground: g, h: g, part: 0, kind: 't', deck: false }; }) }));

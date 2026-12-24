@@ -11,13 +11,8 @@ async function raw(name: string): Promise<ArrayBuffer> {
   if (h[0] !== 0x1f || h[1] !== 0x8b) return b;             // some servers unpack it for us
   return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
-const json = async <T>(n: string): Promise<T> => JSON.parse(new TextDecoder().decode(await raw(n)));
 export const url = (n: string) => base + n;
-export const loadCore = async () => { const [meta, terrain, lines, water, centre] = await Promise.all([json<Meta>('meta.json'), raw('terrain.bin'), json<Lines>('lines.json'), raw('water.bin'), raw('centre.bin')]); return { meta, terrain, lines, water, centre }; };
-export const loadNetwork = () => json<RawNetwork>('network.json');
-import type { RawRail } from './sim/rail';
-export const loadRail = () => json<RawRail>('rail.json');
+/** The files as they come, unpacked but not read: most of them are only needed by the workers (load/jobs.ts). */
+export const loadBytes = raw;
+export const readJson = <T>(b: ArrayBuffer): T => JSON.parse(new TextDecoder().decode(b));
 export const loadWalk = () => raw('walk.bin');
-export const loadBuildings = () => json<RawBuilding[]>('buildings.json');
-export const loadTrees = () => raw('trees.bin');
-export const loadCars = () => raw('cars.bin');

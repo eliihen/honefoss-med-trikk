@@ -1,6 +1,6 @@
 /** Nordre tangent (B6): the tunnel from the bridge over Begna, under Vestergata and the railway, to the street that meets Hønengata north of Nordre Torg. The line is a proposal, not part of the plan. No rendering here.
  *  The terrain is never changed: it is the same in today's town. Instead both mouths stand on the ground, and earth is laid over the roof until the hill takes over. */
-import { sample, type EN, type Plan } from './byplan';
+import { clearing, sample, type EN, type Plan } from './byplan'; import { within } from './roundabout';
 
 type Height = (x: number, n: number) => number;
 /** Underground, from the west mouth to the east mouth. */
@@ -31,3 +31,5 @@ export function tunnel(plan: Plan, ground: Height): Tunnel {
   const clear: Tunnel['clear'] = (x, n) => x > x0 && x < x1 && n > n0 && n < n1 && (lines.some(o => Math.hypot(o.x - x, o.n - n) < o.w + 1.5) || mouths.some(m => { const e = m.at[0] - x, f = m.at[1] - n, u = e * m.d[0] + f * m.d[1], v = e * m.d[1] - f * m.d[0]; return u > -8 && u < m.reach && Math.abs(v) < TUBE.out + 3; }));
   return { mouths, q, clear };
 }
+/** Ground that Byplan 431 builds on (scene x and z), the tunnel mouths and the new roundabout included: no tree or parked car of today's stays there. */
+export function byplanClear(plan: Plan, ground: Height) { const c = clearing(plan), t = tunnel(plan, ground); return (x: number, z: number) => c(x, -z) || t.clear(x, -z) || within(x, -z, 1); }

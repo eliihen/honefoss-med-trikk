@@ -31,15 +31,20 @@ export class Centre {
   setPhase(phase: number) { this.phase = phase; this.planned.group.visible = phase > 0; this.existing.group.visible = phase === 0; this.lloydsNew.group.visible = phase > 0 && this.lloyds; this.lloydsNow.group.visible = !this.lloydsNew.group.visible; }
   /** With the tram: the planned Lloyds development (on), or the Lloyds buildings as they stand today (off). */
   setLloyds(on: boolean) { this.lloyds = on; this.setPhase(this.phase); }
-  kit = new Kit(); group = this.kit.group; lamps: P3[] = []; private leaf: THREE.MeshLambertMaterial; falls: THREE.ShaderMaterial; private glow: THREE.Points | null = null; private memorial: Memorial;
-  constructor(private G: Ground, private tram: Float32Array, carMat: THREE.Material, time: { value: number }, amb: { value: number }, noise: THREE.Texture) {
+  kit = new Kit(); group = this.kit.group; lamps: P3[] = []; private leaf: THREE.MeshLambertMaterial; falls: THREE.ShaderMaterial; private glow: THREE.Points | null = null; private memorial!: Memorial;
+  constructor(private G: Ground, private tram: Float32Array, time: { value: number }, amb: { value: number }, noise: THREE.Texture) {
     this.leaf = leafMaterial(); this.falls = new THREE.ShaderMaterial({ uniforms: { uTime: time, uAmb: amb, uN: { value: noise }, uCol: { value: new THREE.Color('#ffffff') } }, transparent: true, side: THREE.DoubleSide, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
       fragmentShader: `varying vec2 u; uniform float uTime,uAmb; uniform sampler2D uN; uniform vec3 uCol; void main(){ float a=texture2D(uN,vec2(u.x/2.6,u.y/26.+uTime*.16)).r, b=texture2D(uN,vec2(u.x/.9+.3,u.y/17.+uTime*.23)).r; float f=smoothstep(.36,.66,a*.55+b*.5); vec3 c=mix(vec3(.20,.19,.165),uCol*1.15,f)*uAmb; gl_FragColor=vec4(c,mix(.55,.97,f));
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       }` });
-    buildStation(this.kit, this.existing, (x, n) => this.h(x, n)); this.gable(); this.south(); this.factory(); this.office(); this.small(); this.gledeshuset(); this.shops(); this.church(); this.townHall(); this.bridge(); this.river(); this.viaduct(); this.far(); this.street(carMat); this.plants(); buildKuben(this.kit); buildSentrum(this.kit, G); buildK13(this.kit, G); buildTorv(this.kit, G, time); buildKvartalet(this.kit, G); this.memorial = new Memorial(G); this.group.add(this.memorial.group); this.kit.finish(); this.lampGlow();
-    buildDevelopments(this.planned, G, this.lloydsNew); for (const k of [this.planned, this.existing, this.lloydsNew, this.lloydsNow]) { k.finish(); this.group.add(k.group); } this.setPhase(3);
+  }
+  /** Puts up the buildings, one at a time. */
+  *build(carMat: THREE.Material, time: { value: number }) {
+    const K = this.kit, G = this.G; buildStation(K, this.existing, (x, n) => this.h(x, n)); yield;
+    for (const part of [this.gable, this.south, this.factory, this.office, this.small, this.gledeshuset, this.shops, this.church, this.townHall, this.bridge, this.river, this.viaduct, this.far]) { part.call(this); yield; }
+    this.street(carMat); yield; this.plants(); yield; buildKuben(K); yield; buildSentrum(K, G); yield; buildK13(K, G); yield; buildTorv(K, G, time); yield; buildKvartalet(K, G); yield; this.memorial = new Memorial(G); this.group.add(this.memorial.group); yield; K.finish(); yield; this.lampGlow();
+    yield* buildDevelopments(this.planned, G, this.lloydsNew); for (const k of [this.planned, this.existing, this.lloydsNew, this.lloydsNow]) { k.finish(); this.group.add(k.group); yield; } this.setPhase(3);
   }
   private h(x: number, n: number) { return this.G.h(x, -n); }
   // ---------------------------------------------------------------- Hønefoss kirke (LINK arkitektur, 2017): a low glazed entrance faces the town, the roof rises in a curve to the east, where a tall end wall hides the bells

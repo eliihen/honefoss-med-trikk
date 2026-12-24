@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-import { AREAS, clearing, nearest, SPANS, survey, type Bridge, type EN, type Plan, type Stop, type Track } from '../sim/byplan';
-import { tunnel } from '../sim/tangent';
-import { within } from '../sim/roundabout';
+import { alongOld as along, AREAS, nearest, OLD, oldDeck, SPANS, survey, type Bridge, type EN, type Plan, type Stop, type Track } from '../sim/byplan';
+import { byplanClear, tunnel } from '../sim/tangent';
 import { surface } from './developments';
 import { Roundabout } from './roundabout';
 import { drawTunnel } from './tangent';
@@ -17,27 +16,28 @@ const RED = col('#a4553c'), EDGE = col('#e4dfd3'), PATH = col('#8f8a80'), WOOD =
 const STEEL = '#4a5354', TIMBER = '#b98d5b', CONCRETE = '#b3ada2';
 const TREES: { route: string; side: 1 | -1; from: number; to: number }[] = [
   { route: 'kongens', side: -1, from: -385, to: -432 }, { route: 'kongens', side: -1, from: -446, to: -490 }, { route: 'kongens', side: -1, from: -514, to: -574 }, { route: 'kongens', side: -1, from: -604, to: -632 }];
-/** Hønefoss bru in its own axes: metres along it from the middle of the river, and metres to the east. */
-const OLD = { o: [-30.6, 45.3], u: [.399, .917], r: [.917, -.399], from: -58, to: 158 };
-const along = (x: number, n: number) => { const e = x - OLD.o[0], f = n - OLD.o[1]; return [e * OLD.u[0] + f * OLD.u[1], e * OLD.r[0] + f * OLD.r[1]]; };
 const rp = (o: Stop, dy = 0): RPoint => ({ x: o.x, y: o.h + dy, z: -o.n });
 
 export class Byplan {
   group = new THREE.Group(); readonly plan: Plan; readonly clear: (x: number, z: number) => boolean;
-  private K = new Kit(); /** The plan's station square, which makes way for the new station of Ringeriksbanen. */ private square = new Kit(); private paint = new Mesher(); private leaf = new Foliage(); private on = true; private phase = 3; readonly roundabout: Roundabout;
+  private K = new Kit(); /** The plan's station square, which makes way for the new station of Ringeriksbanen. */ private square = new Kit(); private paint = new Mesher(); private leaf = new Foliage(); private on = true; private phase = 3; roundabout!: Roundabout;
   /** tram: a track over Hønefoss bru, which gives the height of its deck. */
-  constructor(private G: Ground, private water: Water, private tram: Float32Array, paths: Record<string, { xyz: ArrayLike<number> }>, oldRoads: ConstructorParameters<typeof Roundabout>[4]) {
-    this.plan = survey((x, n) => G.h(x, -n), (x, n) => water.level(x, -n) ?? null, (x, n) => this.oldDeck(x, n));
-    const c = clearing(this.plan), t = tunnel(this.plan, (x, n) => G.h(x, -n)); this.clear = (x, z) => c(x, -z) || t.clear(x, -z) || within(x, -z, 1);
-    for (const t of this.plan.cycle) if (!t.id.startsWith('rund')) this.cycle(t);
-    for (const t of this.plan.walks) this.walk(t);
-    for (const b of this.plan.bridges) this.bridge(b);
+  constructor(private G: Ground, private water: Water, private tram: Float32Array) {
+    this.plan = survey((x, n) => G.h(x, -n), (x, n) => water.level(x, -n) ?? null, oldDeck(this.tram));
+    this.clear = byplanClear(this.plan, (x, n) => G.h(x, -n));
+  }
+  /** Draws it all, one thing at a time. */
+  *build(paths: Record<string, { xyz: ArrayLike<number> }>, oldRoads: ConstructorParameters<typeof Roundabout>[4]) {
+    const G = this.G, t = tunnel(this.plan, (x, n) => G.h(x, -n)); yield;
+    for (const t of this.plan.cycle) if (!t.id.startsWith('rund')) { this.cycle(t); yield; }
+    for (const t of this.plan.walks) { this.walk(t); yield; }
+    for (const b of this.plan.bridges) { this.bridge(b); yield; }
     drawTunnel(this.K, t, (x, n) => G.h(x, -n), (...a) => this.band(...a), (q, v, len, step) => this.dashes(q, v, len, step, .15), this.leaf);
-    this.footway(); this.squares(); this.busStreet(); this.stationSquare(); this.rainBeds(); this.zone();
-    this.K.finish(); this.square.finish(); this.group.add(this.K.group, this.square.group);
+    yield; for (const part of [this.footway, this.squares, this.busStreet, this.stationSquare, this.rainBeds, this.zone]) { part.call(this); yield; }
+    this.K.finish(); this.square.finish(); this.group.add(this.K.group, this.square.group); yield;
     const ground = new THREE.Mesh(this.paint.geometry(), flat); ground.receiveShadow = true; this.group.add(ground);
-    const leaves = new THREE.Mesh(this.leaf.geometry(), leafMaterial()); leaves.castShadow = leaves.receiveShadow = true; this.group.add(leaves);
-    this.roundabout = new Roundabout(G, paths, this.plan.cycle, water.uniforms, oldRoads); this.group.add(this.roundabout.group);
+    const leaves = new THREE.Mesh(this.leaf.geometry(), leafMaterial()); leaves.castShadow = leaves.receiveShadow = true; this.group.add(leaves); yield;
+    this.roundabout = new Roundabout(G, paths, this.plan.cycle, this.water.uniforms, oldRoads); this.group.add(this.roundabout.group);
     this.group.traverse(o => { o.matrixAutoUpdate = false; });
   }
   setPhase(phase: number) { this.phase = phase; this.roundabout.setPhase(phase); this.show(); }
@@ -49,10 +49,6 @@ export class Byplan {
   update(night: number, amb: number) { if (this.shown) { for (const k of [this.K, this.square]) k.light(night, amb); this.roundabout.update(night, amb); } }
 
   private h(x: number, n: number) { return this.G.h(x, -n); }
-  private oldDeck(x: number, n: number) {
-    const [s, v] = along(x, n); if (s < OLD.from || s > OLD.to || v < -2.6 || v > 10.3) return null;
-    let best = 1e9, y = 0; const T = this.tram; for (let i = 0; i < T.length; i += 3) { const d = Math.abs(along(T[i], -T[i + 2])[0] - s); if (d < best && Math.abs(along(T[i], -T[i + 2])[1]) < 12) { best = d; y = T[i + 1]; } } return y;
-  }
   /** A flat band between two sideways distances, following the ground where the line does. */
   private band(q: Stop[], l: (o: Stop) => number, r: (o: Stop) => number, c: THREE.Color, dy: number, cols = 1) {
     const M = this.paint; let prev = -1;
@@ -148,7 +144,7 @@ export class Byplan {
   }
   /** Hønefoss bru: the western pavement becomes the cycle track, so people on foot get a new, wider one outside the railing, towards the falls. */
   private footway() {
-    const K = this.K, v0 = -2.75, at = (s: number, v: number, dy: number): P3 => { const x = OLD.o[0] + OLD.u[0] * s + OLD.r[0] * v, n = OLD.o[1] + OLD.u[1] * s + OLD.r[1] * v, m = this.oldDeck(OLD.o[0] + OLD.u[0] * s, OLD.o[1] + OLD.u[1] * s)!; return [x, n, m + dy]; };
+    const K = this.K, v0 = -2.75, deck = oldDeck(this.tram), at = (s: number, v: number, dy: number): P3 => { const x = OLD.o[0] + OLD.u[0] * s + OLD.r[0] * v, n = OLD.o[1] + OLD.u[1] * s + OLD.r[1] * v, m = deck(OLD.o[0] + OLD.u[0] * s, OLD.o[1] + OLD.u[1] * s)!; return [x, n, m + dy]; };
     const wide = (s: number) => v0 - 1.5 - 1.6 * Math.max(0, Math.min(1, (s + 14) / 18)), q: P3[] = [], inner: P3[] = [];
     for (let s = -22; s <= 128; s += 3) { inner.push(at(s, v0, .1)); q.push(at(s, wide(s), .1)); }
     for (let i = 0; i + 1 < q.length; i++) { K.quad('pavers', inner[i], inner[i + 1], q[i + 1], q[i], '#bdb6aa'); const d = (p: P3): P3 => [p[0], p[1], p[2] - .3]; K.quad('plain', d(q[i]), d(q[i + 1]), q[i + 1], q[i], '#8f8a81'); K.quad('plain', d(inner[i]), d(q[i]), d(q[i + 1]), d(inner[i + 1]), '#8f8a81'); if (i % 2 === 0) { const a = d(inner[i]), b = d(q[i]); K.tube([a[0], a[1], a[2] - .9], b, .08, STEEL); } }

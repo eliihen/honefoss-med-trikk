@@ -1,0 +1,57 @@
+import * as THREE from 'three';
+/** Painted walls share a few large pictures, so that a whole street is drawn in one go, and all painting waits in a queue that can be worked off a little at a time. */
+
+const jobs: (() => void)[] = []; let next = 0;
+/** Puts off some painting. Everything is painted in the order it was asked for, so the random numbers it uses come out the same however the work is divided. */
+export const later = (job: () => void) => { jobs.push(job); };
+/** Paints for about this many milliseconds. True when nothing is left. */
+export function paint(ms: number) { const t = performance.now(); while (next < jobs.length) { jobs[next++](); if (performance.now() - t >= ms) break; } if (next < jobs.length) return false; jobs.length = next = 0; return true; }
+
+/** A wall that waits for its place: its size in pixels, its triangles with the picture's own coordinates (0 to 1), and what paints it. */
+export interface Panel { w: number; h: number; pos: number[]; nor: number[]; uv: number[]; /** Returns the picture and what glows in it at night, which may be reused for the next wall. */ draw: () => [HTMLCanvasElement, HTMLCanvasElement]; put?: (a: HTMLCanvasElement, b: HTMLCanvasElement) => void }
+/** The edge of every picture is repeated this many pixels outwards, so that the neighbour does not shine through when the wall is seen from afar. */
+export const PAD = 4; export const PAGE = 2048;
+/** Places boxes, the tallest first, each as low as it can go on top of those already there. Gives the corner of each and the height used; corners are even, since the glow has half the size. */
+export function shelves(box: { w: number; h: number }[], width: number) {
+  const at: [number, number][] = []; let top: { x: number; y: number; w: number }[] = [{ x: 0, y: 0, w: width }], height = 0;
+  for (const i of box.map((_, i) => i).sort((a, b) => box[b].h - box[a].h || a - b)) {
+    const w = even(box[i].w + 2 * PAD), h = even(box[i].h + 2 * PAD); let y = Infinity, k = -1;
+    for (let a = 0; a < top.length && top[a].x + w <= width; a++) { let m = 0; for (let b = a, left = w; left > 0; left -= top[b++].w) m = Math.max(m, top[b].y); if (m < y) { y = m; k = a; } }
+    const x = top[k].x, next = top.slice(0, k); next.push({ x, y: y + h, w }); for (const t of top.slice(k)) { const r = t.x + t.w; if (r > x + w) next.push({ x: Math.max(t.x, x + w), y: t.y, w: r - Math.max(t.x, x + w) }); }
+    top = next; at[i] = [x, y]; height = Math.max(height, y + h);
+  }
+  return { at, height };
+}
+const even = (v: number) => Math.ceil(v / 2) * 2;
+/** Divides walls into pages, in the order they come, so that neighbours end up together. */
+export function pages<T extends { w: number; h: number }>(all: T[]) {
+  const o: { l: T[]; width: number }[] = []; for (const p of all) { const last = o[o.length - 1], width = Math.max(PAGE, even(p.w + 2 * PAD)); if (last && width <= last.width && shelves([...last.l, p], last.width).height <= PAGE) last.l.push(p); else o.push({ l: [p], width }); } return o;
+}
+/** The width that wastes least for these walls. */
+export function fit(box: { w: number; h: number }[], width: number) {
+  const least = Math.max(...box.map(b => even(b.w + 2 * PAD))); let best = width, area = Infinity; for (let w = width; w >= least; w -= 128) { const h = shelves(box, w).height; if (h <= Math.max(PAGE, shelves(box, width).height) && w * h < area) { best = w; area = w * h; } } return best;
+}
+/** The picture with its edges and corners drawn out into the border. */
+function stamp(g: CanvasRenderingContext2D, c: HTMLCanvasElement, x: number, y: number, w: number, h: number, pad: number) {
+  const W = c.width, H = c.height; g.drawImage(c, 0, 0, W, H, x + pad, y + pad, w, h);
+  g.drawImage(c, 0, 0, 1, H, x, y + pad, pad, h); g.drawImage(c, W - 1, 0, 1, H, x + pad + w, y + pad, pad, h); g.drawImage(c, 0, 0, W, 1, x + pad, y, w, pad); g.drawImage(c, 0, H - 1, W, 1, x + pad, y + pad + h, w, pad);
+  for (const [a, b, X, Y] of [[0, 0, x, y], [W - 1, 0, x + pad + w, y], [0, H - 1, x, y + pad + h], [W - 1, H - 1, x + pad + w, y + pad + h]]) g.drawImage(c, a, b, 1, 1, X, Y, pad, pad);
+}
+const again: (() => void)[] = [];
+/** Paints every page anew, for when the browser has thrown away what was on the graphics card. */
+export const repaint = () => { for (const f of again) f(); };
+/** Meshes for the walls of one kit. A mesh stays hidden until everything on its page is painted. */
+export function mount(all: Panel[]): THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>[] {
+  return pages(all).map(({ l, width: full }) => {
+    const width = fit(l, full), { at, height } = shelves(l, width), a = sheet(width, height), b = sheet(width / 2, height / 2), pos: number[] = [], nor: number[] = [], uv: number[] = []; let left = l.length;
+    const m = new THREE.MeshLambertMaterial({ map: a.t, emissiveMap: b.t, emissive: '#fff', emissiveIntensity: 0, side: THREE.DoubleSide }), g = new THREE.BufferGeometry(), mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.visible = false;
+    l.forEach((p, i) => {
+      const [x, y] = at[i]; for (const v of p.pos) pos.push(v); for (const v of p.nor) nor.push(v); for (let k = 0; k < p.uv.length; k += 2) uv.push((x + PAD + p.uv[k] * p.w) / width, 1 - (y + PAD + (1 - p.uv[k + 1]) * p.h) / height);
+      p.put = (c, d) => { stamp(a.g, c, x, y, p.w, p.h, PAD); stamp(b.g, d, x / 2, y / 2, p.w / 2, p.h / 2, PAD / 2); if (!--left) { a.t.needsUpdate = b.t.needsUpdate = true; mesh.visible = true; } };
+    });
+    again.push(() => { if (left) return; left = l.length; mesh.visible = false; a.open(); b.open(); for (const p of l) later(() => p.put!(...p.draw())); });
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2)); return mesh;
+  });
+}
+/** A page. Once the picture is on the graphics card the canvas is emptied: together they would take some hundred megabytes. */
+function sheet(w: number, h: number) { const c = document.createElement('canvas'), open = () => { c.width = w; c.height = h; }; open(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.onUpdate = () => { c.width = c.height = 0; }; return { g: c.getContext('2d')!, t, open }; }

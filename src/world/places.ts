@@ -7,8 +7,10 @@ const ALL: { name: string; at: [number, number]; make: (G: Ground) => Place }[] 
 export class Places {
   group = new THREE.Group(); built: Record<string, Place> = {};
   constructor(private G: Ground) {}
+  /** Builds the nearest one that is missing. False if there is none within reach. */
+  build(cam: THREE.Vector3) { let next: typeof ALL[number] | null = null, best = 5200; for (const p of ALL) { if (this.built[p.name]) continue; const d = Math.hypot(cam.x - p.at[0], cam.z + p.at[1]); if (d < best) { best = d; next = p; } } if (!next) return false; const p = next.make(this.G); this.built[next.name] = p; this.group.add(p.group); return true; }
   update(night: number, amb: number, hour: number, cam: THREE.Vector3, dt: number, range: number) {
-    let next: typeof ALL[number] | null = null, best = 5200; for (const p of ALL) { if (this.built[p.name]) continue; const d = Math.hypot(cam.x - p.at[0], cam.z + p.at[1]); if (d < best) { best = d; next = p; } } if (next) { const p = next.make(this.G); this.built[next.name] = p; this.group.add(p.group); }
+    this.build(cam);
     for (const p of Object.values(this.built)) p.update(night, amb, hour, cam, dt, range);
   }
 }
