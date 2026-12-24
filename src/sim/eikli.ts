@@ -1,7 +1,7 @@
 /** Eiklibrua (B4 in Byplan 431): one bridge for trams and people, on the plan's line from Rådhuset to Schjongslunden, with the paths at both ends and the way to the stadium.
  *  It opens with the red line in phase 2. The track itself comes from pipeline/routes.py (EIKLI). No rendering here. */
 import type { Path } from './network';
-import { inside, ramp, sample, type EN, type Stop } from './byplan';
+import { around, inside, ramp, sample, type EN, type Stop } from './byplan';
 
 /** The old school stands on the plan's line, and a house where the plan has a new block. Both are there until phase 2, and the school's north wing stays (SCHOOL in eikliSite.ts). */
 export const EIKLI_CLEARED = [681415634, 1041655019];
@@ -39,6 +39,8 @@ export function eikli(ru: Path, ground: (x: number, n: number) => number): Eikli
     const q = sample(w.p, 2, w.w).map((o): Stop => { const [s] = along(o.x, o.n), g = ground(o.x, o.n), deck = w.id === 'bru'; return { ...o, ground: g, h: deck ? rail(s) + .08 : g, part: 0, kind: 't', deck }; });
     if (w.id === 'torg') q[q.length - 1].h = Math.max(q[q.length - 1].h, rail(67) - .1); if (w.id === 'ringeriksgata') q[0].h = Math.max(q[0].h, rail(204)); ramp(q, .08); return { ...w, q };
   });
-  const clear = (x: number, n: number) => { const [s, v] = along(x, n); return s > DECK.from - 3 && s < DECK.to + 3 && v > DECK.left - 3 && v < DECK.right + 3 || inside(SQUARE, x, n) || ways.some(w => w.q.some(o => Math.hypot(o.x - x, o.n - n) < w.w + 1.8)); };
+  // asked for every tree in the model, nearly all of them far away. The metre extra keeps rounding on the safe side.
+  const box = around([...[DECK.from - 3, DECK.to + 3].flatMap(s => [DECK.left - 3, DECK.right + 3].map(v => [...at(s, v), 1] as const)), ...SQUARE.map(p => [...p, 1] as const), ...ways.flatMap(w => w.q.map(o => [o.x, o.n, w.w + 2.8] as const))]);
+  const clear = (x: number, n: number) => { if (!box(x, n)) return false; const [s, v] = along(x, n); return s > DECK.from - 3 && s < DECK.to + 3 && v > DECK.left - 3 && v < DECK.right + 3 || inside(SQUARE, x, n) || ways.some(w => w.q.some(o => Math.hypot(o.x - x, o.n - n) < w.w + 1.8)); };
   return { ways, rail, clear };
 }

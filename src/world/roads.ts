@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Bridge, Lines } from '../data'; import type { Ground } from './terrain'; import type { Water } from './water'; import { col, Mesher, RPoint } from './ribbon'; import { lanesOf, Markings, type MPoint } from './markings';
+import type { Bridge, Lines } from '../data'; import type { Ground } from './terrain'; import type { Water } from './water'; import { cell, col, Mesher, RPoint } from './ribbon'; import { baked } from './still'; import { lanesOf, Markings, type MPoint } from './markings';
 import { C, OLD, OLD_REACH, R, replacedRoad } from '../sim/roundabout';
 const T = 512, key = (x: number, z: number) => `${Math.floor(x / T)},${Math.floor(z / T)}`;
 export const plain = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
@@ -16,7 +16,7 @@ function punch(m: THREE.Material) {
 }
 punch(flat);
 /** Tiles that only show within a certain distance. */
-export class Tiles { group = new THREE.Group(); private m = new Map<string, Mesher>(); constructor(private range: number, private mat: THREE.Material, private extra = false, private shadow = false, private receive = true) {}
+export class Tiles { group = baked(new THREE.Group()); private m = new Map<string, Mesher>(); constructor(private range: number, private mat: THREE.Material, private extra = false, private shadow = false, private receive = true) {}
   at(x: number, z: number) { const k = key(x, z); if (!this.m.has(k)) this.m.set(k, new Mesher(this.extra)); return this.m.get(k)!; }
   finish() { for (const m of this.m.values()) if (m.n) { const o = new THREE.Mesh(m.geometry(), this.mat); o.castShadow = this.shadow; o.receiveShadow = this.receive; o.matrixAutoUpdate = false; this.group.add(o); } this.m.clear(); return this; }
   update(c: THREE.Vector3, f: number) { for (const o of this.group.children as THREE.Mesh[]) { const s = o.geometry.boundingSphere!; o.visible = s.center.distanceTo(c) - s.radius < this.range * f; } } }
@@ -24,8 +24,8 @@ export function dense(p: RPoint[], st: number) { const o: RPoint[] = [p[0]]; for
 /** Cut a line into pieces that stay inside one tile. */
 function pieces<P extends RPoint>(q: P[], f: (part: P[]) => void) { let part = [q[0]], k = key(q[0].x, q[0].z); for (let i = 1; i < q.length; i++) { part.push(q[i]); const n = key(q[i].x, q[i].z); if (n !== k || i === q.length - 1) { if (part.length > 1) f(part); part = [q[i]]; k = n; } } }
 export class Decks { // height of bridge decks, for cars and people
-  private g = new Map<string, [number, number, number, number][]>(); add(x: number, y: number, z: number, w: number) { const k = `${Math.round(x / 12)},${Math.round(z / 12)}`; if (!this.g.has(k)) this.g.set(k, []); this.g.get(k)!.push([x, y, z, w]); }
-  at(x: number, z: number, near = 1e9) { let best: number | null = null, bd = 1e9; const i = Math.round(x / 12), j = Math.round(z / 12); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [X, Y, Z, w] of this.g.get(`${i + a},${j + b}`) ?? []) { const d = Math.hypot(X - x, Z - z); if (d < w / 2 + 1.5 && d < bd && Math.abs(Y - near) < 1e8) { bd = d; best = Y; } } return best; } }
+  private g = new Map<number, [number, number, number, number][]>(); add(x: number, y: number, z: number, w: number) { const k = cell(Math.round(x / 12), Math.round(z / 12)); if (!this.g.has(k)) this.g.set(k, []); this.g.get(k)!.push([x, y, z, w]); }
+  at(x: number, z: number, near = 1e9) { let best: number | null = null, bd = 1e9; const i = Math.round(x / 12), j = Math.round(z / 12); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = this.g.get(cell(i + a, j + b)); if (l) for (const [X, Y, Z, w] of l) { const d = Math.hypot(X - x, Z - z); if (d < w / 2 + 1.5 && d < bd && Math.abs(Y - near) < 1e8) { bd = d; best = Y; } } } return best; } }
 /** Cuts a road where `far` changes; the pieces share the point between them. True for the near ones. */
 function split(q: MPoint[], far: (o: MPoint) => boolean) { const o: [MPoint[], boolean][] = [[[q[0]], !far(q[0])]]; for (let i = 1; i < q.length; i++) { const l = o[o.length - 1]; l[0].push(q[i]); if (!far(q[i]) !== l[1]) o.push([[q[i]], !far(q[i])]); } return o.filter(e => e[0].length > 1); }
 type Box = (x: number, z: number) => boolean;

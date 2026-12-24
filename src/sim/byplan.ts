@@ -64,11 +64,16 @@ export function survey(ground: Height, water: (x: number, n: number) => number |
   };
   return { bridges, cycle: [...CYCLE, ...HALVES].map(c => track(c.id, c.plan, c.name, c.parts, 1.1)), walks: WALKS.map(w => track(w.id, w.plan, w.id, [{ kind: 't', p: w.p }], w.w / 2)) };
 }
+/** Box around points with a margin each, for a quick no before a costly test; m widens it. */
+export function around(p: readonly (readonly [x: number, n: number, margin: number])[]) {
+  let x0 = 1e9, x1 = -1e9, n0 = 1e9, n1 = -1e9; for (const [x, n, m] of p) { x0 = Math.min(x0, x - m); x1 = Math.max(x1, x + m); n0 = Math.min(n0, n - m); n1 = Math.max(n1, n + m); }
+  return (x: number, n: number, m = 0) => x >= x0 - m && x <= x1 + m && n >= n0 - m && n <= n1 + m;
+}
 /** Is a point on, or within `margin` of, anything the plan builds on the ground? Uses a coarse grid, so it is cheap to ask for every tree. */
 export function clearing(plan: Plan, margin = 1.2) {
-  const cells = new Set<string>(), S = 2;
-  for (const t of [...plan.cycle, ...plan.walks, ...plan.bridges]) for (const o of t.q) { const r = o.w + margin; for (let x = -r; x <= r; x += S / 2) for (let n = -r; n <= r; n += S / 2) if (x * x + n * n <= r * r) cells.add(`${Math.round((o.x + x) / S)},${Math.round((o.n + n) / S)}`); }
-  return (x: number, n: number) => cells.has(`${Math.round(x / S)},${Math.round(n / S)}`) || AREAS.some(a => inside(a.p, x, n));
+  const cells = new Set<number>(), S = 2, key = (i: number, j: number) => (i + 32768) * 65536 + j + 32768;
+  for (const t of [...plan.cycle, ...plan.walks, ...plan.bridges]) for (const o of t.q) { const r = o.w + margin; for (let x = -r; x <= r; x += S / 2) for (let n = -r; n <= r; n += S / 2) if (x * x + n * n <= r * r) cells.add(key(Math.round((o.x + x) / S), Math.round((o.n + n) / S))); }
+  return (x: number, n: number) => cells.has(key(Math.round(x / S), Math.round(n / S))) || AREAS.some(a => inside(a.p, x, n));
 }
 export const inside = (p: readonly (readonly number[])[], x: number, n: number) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > n) !== (p[j][1] > n) && x < (p[j][0] - p[i][0]) * (n - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
 

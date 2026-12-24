@@ -14,13 +14,14 @@ export interface RawNetwork {
 export const TRAM_LEN = 32, SECTIONS = 4, SEC = TRAM_LEN / SECTIONS;
 export const ACC = 1.1, BRK = 1.0;
 /** The chosen tram model, as far as the sim cares: its top speed caps every speed limit (m/s), and the part of it that sticks out past the 32 m slot keeps following trams further back; passengers stand on its floor. */
-export const FIT = { vmax: 99, over: 0, floor: .36 };
+export const FIT = { vmax: 100 / 3.6, over: 0, floor: .36 };
 
 export interface P3 { x: number; y: number; z: number }
 /** q: the other path through the zone. */
 export interface ZoneRef { id: number; side: 0 | 1; s0: number; s1: number; q: string }
 export interface SharedRef { s0: number; s1: number; q: Path; t0: number }
 
+const A: P3 = { x: 0, y: 0, z: 0 };
 export class Path {
   n: number; length: number; v: Float32Array; zones: ZoneRef[] = []; shared: SharedRef[] = [];
   xyz: Float32Array;
@@ -40,9 +41,10 @@ export class Path {
   }
   /** Point beside the track: lat metres to the right of the running direction. */
   beside(s: number, lat: number, o: P3): P3 & { hx: number; hz: number } {
-    const a = this.at(s - 1, { x: 0, y: 0, z: 0 }), b = this.at(s + 1, { x: 0, y: 0, z: 0 });
-    let hx = b.x - a.x, hz = b.z - a.z; const l = Math.hypot(hx, hz) || 1; hx /= l; hz /= l; this.at(s, o);
-    o.x += -hz * lat; o.z += hx * lat; return Object.assign(o, { hx, hz });
+    // called for every rider in every step, so it makes no objects of its own
+    const a = this.at(s - 1, A), ax = a.x, az = a.z, b = this.at(s + 1, A);
+    let hx = b.x - ax, hz = b.z - az; const l = Math.hypot(hx, hz) || 1; hx /= l; hz /= l; this.at(s, o);
+    const r = o as P3 & { hx: number; hz: number }; r.x += -hz * lat; r.z += hx * lat; r.hx = hx; r.hz = hz; return r;
   }
 }
 

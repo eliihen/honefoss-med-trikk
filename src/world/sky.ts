@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three'; import { shadowView } from './still';
 const C = (h: string) => new THREE.Color(h), mix = (a: THREE.Color, b: THREE.Color, t: number) => a.clone().lerp(b, Math.max(0, Math.min(1, t)));
 const ss = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Sun, sky and light for mid-May in Hønefoss (60.17° N, solar noon about 13:15 summer time). */
@@ -17,7 +17,7 @@ export class Sky {
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` })); this.dome.frustumCulled = false; this.dome.renderOrder = -10;
-    this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -.0005; this.sun.shadow.normalBias = .12; scene.add(this.sun, this.sun.target, this.hemi, this.dome); scene.fog = this.fog;
+    this.sun.castShadow = true; shadowView.frustum = this.sun.shadow.getFrustum(); this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -.0005; this.sun.shadow.normalBias = .12; scene.add(this.sun, this.sun.target, this.hemi, this.dome); scene.fog = this.fog;
   }
   set(hour: number, focus: THREE.Vector3, radius: number, t: number) {
     const lat = 60.17 * Math.PI / 180, dec = 19 * Math.PI / 180, H = (hour - 13.25) * Math.PI / 12, sinA = Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(H), alt = Math.asin(sinA);

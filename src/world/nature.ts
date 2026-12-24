@@ -1,5 +1,5 @@
 import * as THREE from 'three'; import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { Foliage, leafMaterial } from './plants'; import type { Ground } from './terrain'; import type { Network } from '../sim/network';
+import { Foliage, leafMaterial } from './plants'; import { baked } from './still'; import type { Ground } from './terrain'; import type { Network } from '../sim/network';
 const paint = (g: THREE.BufferGeometry, c: string, k = .12) => { const n = g.index ? g.toNonIndexed() : g, p = n.getAttribute('position'), a = new Float32Array(p.count * 3), C = new THREE.Color(c); let lo = 1e9, hi = -1e9; for (let i = 0; i < p.count; i++) { lo = Math.min(lo, p.getY(i)); hi = Math.max(hi, p.getY(i)); } for (let i = 0; i < p.count; i++) { const f = 1 - k + 2 * k * (p.getY(i) - lo) / (hi - lo || 1); a[i * 3] = C.r * f; a[i * 3 + 1] = C.g * f; a[i * 3 + 2] = C.b * f; } n.setAttribute('color', new THREE.BufferAttribute(a, 3)); n.deleteAttribute('uv'); return n; };
 const lump = (r: number, d: number, s: number) => { const g = new THREE.IcosahedronGeometry(r, d), p = g.getAttribute('position'); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), f = 1 + .2 * Math.sin(x * 9 + s) * Math.sin(y * 8 + s * 2) + .12 * Math.sin(z * 11 + s * 3); p.setXYZ(i, x * f, y * f, z * f); } const nr = g.getAttribute('normal'), v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); nr.setXYZ(i, v.x, v.y, v.z); } return g; };
 /** Unit tree of leaf cards: trunk plus clusters, shaded as one crown. */
@@ -20,7 +20,7 @@ export function sortTrees(buf: ArrayBuffer, G: Ground, sets: number, set: (x: nu
   return out.map(o => o.buffer as ArrayBuffer);
 }
 export class Trees {
-  group = new THREE.Group(); private tiles: { c: THREE.Vector3; r: number; near: THREE.InstancedMesh[]; far: THREE.InstancedMesh[]; n: number[] }[] = [];
+  group = baked(new THREE.Group()); private tiles: { c: THREE.Vector3; r: number; near: THREE.InstancedMesh[]; far: THREE.InstancedMesh[]; n: number[] }[] = [];
   constructor(buf: ArrayBuffer, G: Ground, /** today: the tree makes way for the tram, so it stands in today's town only. */ clear: (x: number, z: number, today: boolean) => boolean, noise: THREE.Texture) {
     // up close the crowns get leafy: mottled colour, and an outline eaten away by noise
     const leafy = new THREE.MeshLambertMaterial({ vertexColors: true }); leafy.onBeforeCompile = s => { s.uniforms.uN = { value: noise }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW,vO;').replace('#include <project_vertex>', '#include <project_vertex>\nvW=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz; vO=color;');
