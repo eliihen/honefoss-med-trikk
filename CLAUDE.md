@@ -86,6 +86,7 @@ npm run data                         # rebuild public/data from open map data (n
 - **Phases:**
   - `Centre` has a `kit` shown in every phase, an `existing` kit shown only in phase 0 (today) and a `planned` kit shown from phase 1.
   - Planned developments (Øya, Lloyds) live in `world/developments.ts`. They are built into `planned`.
+  - The Lloyds checkbox swaps two kits in `Centre`: `lloydsNew` and `lloydsNow` (the north wing, the rear of the factory and today's planting). `world/lloydsSquares.ts` draws the two squares in `lloydsNew` after Snøhetta's 2019 study: Tømmertorget between the gables and the street, and Pipeplassen round the chimney, with the green wall and the stair. `tests/lloydsSquares.test.ts` checks heights and clearances.
   - `PHASE_PATHS` in `tramway.ts` decides which tram paths exist in each phase.
 - **Loading (`load/`)** must never hold up the page:
   - `jobs.ts` is the heavy work without any DOM: warming up the sim (`trams`), the terrain and roads (`ground`), and houses, trees and parked cars (`town`). It runs in three copies of `worker.ts`, or on the page in small pieces if workers are missing. Classes such as `Roads`, `Terrain`, `Trees`, `Parked` and `Buildings` only put up what the jobs return (`pack.ts`). `clear.ts` decides where trees and parked cars may not stand.

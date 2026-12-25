@@ -59,9 +59,10 @@ export const skyEnv = () => { if (ENV) return ENV; const c = canvas(512, 256), g
 export const frame = (o: P2, d: P2) => { const L = Math.hypot(...d), x = d[0] / L, y = d[1] / L; return (u: number, v: number, h: number): P3 => [o[0] + x * u - y * v, o[1] + y * u + x * v, h]; };
 export class Kit {
   group = new THREE.Group(); solid = new Mesher(); night = { value: 0 }; private b = new Map<string, Buf>(); private glow: THREE.MeshLambertMaterial[] = []; private walls: Panel[] = []; private rails: number[][] = []; /** Triangles of the painted walls by square of 160 m, for their shadows. */ private shade = new Map<string, number[]>();
-  tri(k: string, a: P3, b: P3, c: P3, color: THREE.Color, uv?: [P2, P2, P2]) {
+  /** nrm: normals (east, north, up) of a curved surface; without them the triangle is shaded flat. */
+  tri(k: string, a: P3, b: P3, c: P3, color: THREE.Color, uv?: [P2, P2, P2], nrm?: [P3, P3, P3]) {
     if (!this.b.has(k)) this.b.set(k, { p: [], n: [], u: [], c: [] }); const B = this.b.get(k)!, e1 = [b[0] - a[0], b[2] - a[2], -(b[1] - a[1])], e2 = [c[0] - a[0], c[2] - a[2], -(c[1] - a[1])], n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], L = Math.hypot(...n) || 1;
-    [a, b, c].forEach((q, i) => { B.p.push(q[0], q[2], -q[1]); B.n.push(n[0] / L, n[1] / L, n[2] / L); B.c.push(color.r, color.g, color.b); B.u.push(...(uv ? uv[i] : [q[0] / 2, q[1] / 2] as P2)); });
+    [a, b, c].forEach((q, i) => { B.p.push(q[0], q[2], -q[1]); if (nrm) B.n.push(nrm[i][0], nrm[i][2], -nrm[i][1]); else B.n.push(n[0] / L, n[1] / L, n[2] / L); B.c.push(color.r, color.g, color.b); B.u.push(...(uv ? uv[i] : [q[0] / 2, q[1] / 2] as P2)); });
   }
   /** a-b-c-d seen from outside, counterclockwise; pattern runs along a-b. */
   quad(k: string, a: P3, b: P3, c: P3, d: P3, color: string) { const D = (p: P3, q: P3) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]), x = D(a, b) || 1, ax = [(b[0] - a[0]) / x, (b[1] - a[1]) / x, (b[2] - a[2]) / x], uv = (p: P3): P2 => { const e = [p[0] - a[0], p[1] - a[1], p[2] - a[2]], u = e[0] * ax[0] + e[1] * ax[1] + e[2] * ax[2]; return [u / 2, Math.sqrt(Math.max(0, e[0] ** 2 + e[1] ** 2 + e[2] ** 2 - u * u)) / 2]; }, C = col(color); this.tri(k, a, b, c, C, [uv(a), uv(b), uv(c)]); this.tri(k, a, c, d, C, [uv(a), uv(c), uv(d)]); }
