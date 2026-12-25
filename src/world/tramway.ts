@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import { lean } from '../load/lean'; import * as THREE from 'three';
 import type { Bridge, Meta } from '../data'; import { Network, Path, Platform } from '../sim/network'; import { GARAGE_NORTH } from './north'; import { DECK } from '../sim/eikli'; import { within } from '../sim/roundabout'; import type { Ground } from './terrain'; import type { Water } from './water'; import { cell, col, Mesher, RPoint } from './ribbon'; import { Decks, dense, flat, plain, Tiles } from './roads';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js'; import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js'; import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 export const RED = '#CB0000', BLUE = '#2E4DFD', GREEN_LINE = '#1E9E3E', NAVY = '#0B1464';
@@ -11,6 +11,8 @@ export function tramRail(net: Network, meta: Meta, G: Ground) { const pts = new 
 const phaseOf = (net: Network, pf: Platform) => { for (const ph of [1, 2, 3, 4]) if (PHASE_PATHS[ph].some(k => net.paths[k].stops.some(s => s.pf === pf.id))) return ph; return 3; };
 /** Under a platform that comes with phase 4, or right beside it: old sidings there have to go. */
 export function newPlatform(net: Network) { const at = Object.values(net.platforms).filter(pf => phaseOf(net, pf) === 4).map(pf => pf.path.beside(pf.s, pf.side * 3, { x: 0, y: 0, z: 0 })); return (x: number, z: number) => at.some(o => { const dx = x - o.x, dz = z - o.z; return Math.abs(dx * o.hx + dz * o.hz) < 26 && Math.abs(dz * o.hx - dx * o.hz) < 4; }); }
+/** There are some fifty of these signs, so on phones they have half the size. drawSigns in main.ts draws as if they were 512 x 256. */
+export const SIGN = lean ? .5 : 1;
 export interface StopView { pf: Platform; group: THREE.Group; canvas: HTMLCanvasElement; tex: THREE.CanvasTexture; x: number; y: number; z: number; phase: number; last: string }
 export const onRail = (m: Meta, p: string, i: number, k: 'rail' | 'bridge' | 'tunnel') => m.track[p]?.[k].some(([a, b]) => i >= a && i <= b) ?? false;
 /** True on the brick viaduct of Begna bru (axis as in centre.ts): the track there is drawn on its deck instead of being left to roads.ts. */
@@ -80,7 +82,7 @@ export class Tramway {
     M.tube(P(3, 4.1, .3), P(3, 4.1, 3.6), .06, dark); M.tube(P(12, 4.1, .3), P(12, 4.1, 5), .05, dark); M.tube(P(12, 4.1, 5), P(12, 2.8, 5), .04, dark); M.beam([P(2.94, 0, 0), P(3.06, 0, 0)], sd > 0 ? 4.02 : -4.18, sd > 0 ? 4.18 : -4.02, 3.6, 3.75, line);
     const mesh = new THREE.Mesh(M.geometry(), plain); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh);
     const gm = new Mesher(); gm.beam([P(-9.4, 0, 0), P(-3, 0, 0)], sd > 0 ? 4.13 : -4.16, sd > 0 ? 4.16 : -4.13, .5, 2.6, glass); const gl = new THREE.Mesh(gm.geometry(), new THREE.MeshLambertMaterial({ color: '#cfe3ea', transparent: true, opacity: .28, depthWrite: false })); gl.renderOrder = 3; g.add(gl);
-    const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 256; const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const canvas = document.createElement('canvas'); canvas.width = 512 * SIGN; canvas.height = 256 * SIGN; const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     const c = at(3, 3.05, 2.75), h = pf.path.beside(pf.s + 3, 0, { x: 0, y: 0, z: 0 }), sm = new THREE.MeshBasicMaterial({ map: tex }); for (const f of [1, -1]) { const s = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.1), sm); s.position.set(c.x + h.hx * f * .04, c.y, c.z + h.hz * f * .04); s.lookAt(c.x + h.hx * f, c.y, c.z + h.hz * f); g.add(s); }
     const ph = phaseOf(this.net, pf), o = at(0, 3); this.groups[ph].add(g); this.stops.push({ pf, group: g, canvas, tex, x: o.x, y: o.y, z: o.z, phase: ph, last: '' });
   }

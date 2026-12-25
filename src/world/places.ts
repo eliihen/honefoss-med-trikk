@@ -1,4 +1,4 @@
-import * as THREE from 'three'; import type { Ground } from './terrain'; import type { Place } from './place';
+import * as THREE from 'three'; import { slim } from '../load/lean'; import type { Ground } from './terrain'; import type { Place } from './place';
 import { RIDDER_BUILDINGS, Riddergarden, ridderClear } from './riddergarden'; import { Benterud, BENTERUD_BUILDINGS, benterudClear, Helgerud, HELGERUD_BUILDINGS, helgerudClear, Hvs, HVS_BUILDINGS, hvsClear } from './schools'; import { Usn, USN_BUILDINGS, usnClear } from './usn'; import { Klekken, KLEKKEN_BUILDINGS, klekkenClear } from './klekken'; import { Follum, FOLLUM_BUILDINGS, follumClear } from './follum'; import { EGGE_BUILDINGS, eggeClear, Eggemoen } from './eggemoen'; import { Gruva, GRUVA_BUILDINGS, gruvaClear } from './gruva';
 export const PLACES_BUILDINGS = [...RIDDER_BUILDINGS, ...HVS_BUILDINGS, ...BENTERUD_BUILDINGS, ...HELGERUD_BUILDINGS, ...USN_BUILDINGS, ...KLEKKEN_BUILDINGS, ...FOLLUM_BUILDINGS, ...EGGE_BUILDINGS, ...GRUVA_BUILDINGS];
 export const placesClear = (x: number, z: number) => ridderClear(x, z) || hvsClear(x, z) || benterudClear(x, z) || helgerudClear(x, z) || usnClear(x, z) || klekkenClear(x, z) || follumClear(x, z) || eggeClear(x, z) || gruvaClear(x, z);
@@ -8,7 +8,7 @@ export class Places {
   group = new THREE.Group(); built: Record<string, Place> = {};
   constructor(private G: Ground) {}
   /** Builds the nearest one that is missing. False if there is none within reach. */
-  build(cam: THREE.Vector3) { let next: typeof ALL[number] | null = null, best = 5200; for (const p of ALL) { if (this.built[p.name]) continue; const d = Math.hypot(cam.x - p.at[0], cam.z + p.at[1]); if (d < best) { best = d; next = p; } } if (!next) return false; const p = next.make(this.G); this.built[next.name] = p; this.group.add(p.group); return true; }
+  build(cam: THREE.Vector3) { let next: typeof ALL[number] | null = null, best = 5200; for (const p of ALL) { if (this.built[p.name]) continue; const d = Math.hypot(cam.x - p.at[0], cam.z + p.at[1]); if (d < best) { best = d; next = p; } } if (!next) return false; const p = next.make(this.G); slim(p.group); this.built[next.name] = p; this.group.add(p.group); return true; }
   update(night: number, amb: number, hour: number, cam: THREE.Vector3, dt: number, range: number) {
     this.build(cam);
     for (const p of Object.values(this.built)) p.update(night, amb, hour, cam, dt, range);

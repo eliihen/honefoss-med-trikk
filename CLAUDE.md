@@ -93,6 +93,10 @@ npm run data                         # rebuild public/data from open map data (n
   - On the page, `await breathe()` (`crew.ts`) goes between two pieces of work. Long builders (`Centre`, `Tramway`, `Byplan`) are generators run with `steps()`: `yield` between buildings.
   - `warm.ts` compiles shaders and sends pictures and shapes to the graphics card behind the loading screen (`warmUp`), and the rest a little per frame afterwards (`trickle`). Load pictures with `picture()`, which unpacks them in the background.
   - `world/atlas.ts`: painted walls (`K.wall`) are packed onto shared pages. The drawing function runs later, from a queue (`paint(ms)`), so it must not depend on variables that change after the call. The canvas is emptied once it is uploaded; `repaint` draws it again if the graphics context is lost.
+  - `lean.ts`: phones and tablets reload a page that uses too much memory, so `lean` (also `?lean` on a computer) keeps the town small there: about 0.7 GB instead of 1.4 and growing. Measured in Chromium, not on a phone.
+    - Terrain tiles close up are made around the camera (`tileSheet`) and removed again, facade pages have half the size, and `slim(group)` lets go of the page's copy of shapes once they are uploaded. Call `slim` on new static groups before they are first drawn. A slimmed attribute has `array === null`: anything read later (ray casting, bending) must be in `keep` or left out.
+    - If the graphics context is lost, a lean page reloads itself and returns to the same place; others repaint.
+    - On every device pictures are closed after upload (`picture`/`drop`/`refetch`), ground tiles far away are dropped, and `Mesher.geometry()`/`Foliage.geometry()` empty their lists, so they are called once.
   - `tests/load.test.ts` runs the jobs and checks that a sim from the worker goes on exactly like one made on the page.
 - **`actors/`** draws trams, trains, people and traffic from the sim state.
 - **`ui/`, `camera.ts`, `main.ts`:**
@@ -106,6 +110,7 @@ npm run data                         # rebuild public/data from open map data (n
 |---|---|
 | `?fase=0..3` | Phase |
 | `?t=7.5` | Time of day in hours |
+| `?lean` | Uses the phone's memory-saving mode on a computer |
 | `?fixed` | Disables automatic quality scaling; use it for consistent screenshots |
 | `#frekvens` | Opens the frequency subpage |
 

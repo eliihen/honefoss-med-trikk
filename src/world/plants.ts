@@ -26,6 +26,7 @@ export class Foliage {
   bush(x: number, y: number, z: number, r: number, h: number, leaf: string, dens = 1) { this.crown(x, y + h * .45, z, r, h * .6, r, Math.round(46 * dens * Math.max(1, r * r * .8)), .3 + r * .07, leaf); }
   /** Clipped hedge along a line. */
   hedge(p: number[][], w: number, h: number, leaf: string, dens = 1) { for (let i = 0; i + 1 < p.length; i++) { const a = p[i], b = p[i + 1], L = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.max(1, Math.round(L / (w * .7))); for (let k = 0; k < n; k++) { const t = (k + .5) / n; this.crown(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + h * .45, a[2] + (b[2] - a[2]) * t, w * .62, h * .58, w * .62, Math.round(44 * dens * w), .3, leaf); } } }
-  geometry() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setIndex(this.ix); return g; }
+  /** The finished shape. Empties the lists it was collected in, so call it once. */
+  geometry() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setIndex(this.ix); this.p = []; this.n = []; this.u = []; this.c = []; this.ix = []; return g; }
 }
 export const leafMaterial = () => new THREE.MeshLambertMaterial({ map: leaves(), alphaTest: .42, vertexColors: true, side: THREE.DoubleSide });

@@ -1,4 +1,4 @@
-import * as THREE from 'three'; import { col, Mesher, RPoint } from './ribbon'; import { ShadowCaster, still } from './still'; import { later, mount, Panel } from './atlas';
+import * as THREE from 'three'; import { col, Mesher, RPoint } from './ribbon'; import { ShadowCaster, still } from './still'; import { later, mount, Panel, tidy } from './atlas';
 export type P2 = [number, number]; export type P3 = [number, number, number];       // local metres: east, north (, height)
 let scratch: [HTMLCanvasElement, HTMLCanvasElement] | null = null;
 let seed = 7, drawn = 0; const rnd = () => { drawn++; return (seed = (seed * 16807) % 2147483647) / 2147483647; };
@@ -26,7 +26,7 @@ function tile(kind: string) {
 let bars: THREE.Texture | null = null; const barsTex = () => { if (bars) return bars; const c = canvas(64, 64), g = c.getContext('2d')!; g.fillStyle = 'rgba(52,56,60,1)'; for (let i = 0; i < 8; i++) g.fillRect(i * 8 + 3, 0, 2, 64); return bars = tex(c, true); };
 /** Draws a facade in metres, y up from the foot of the wall. */
 export class Paint {
-  g: CanvasRenderingContext2D; e: CanvasRenderingContext2D; private static bp = new Map<string, HTMLCanvasElement>();
+  g: CanvasRenderingContext2D; e: CanvasRenderingContext2D; private static bp = new Map<string, HTMLCanvasElement>(); static forget() { for (const c of Paint.bp.values()) c.width = c.height = 0; Paint.bp.clear(); }
   /** on: canvases to use again instead of new ones; setting their size wipes them. */
   constructor(public w: number, public h: number, public s: number, on?: [HTMLCanvasElement, HTMLCanvasElement]) { const [a, b] = on ?? [canvas(1, 1), canvas(1, 1)]; a.width = Math.ceil(w * s); a.height = Math.ceil(h * s); b.width = Math.ceil(w * s / 2); b.height = Math.ceil(h * s / 2); this.g = a.getContext('2d')!; this.e = b.getContext('2d')!; this.e.fillStyle = '#000'; this.e.fillRect(0, 0, b.width, b.height); this.e.scale(s / 2, s / 2); this.g.scale(s, s); for (const c of [this.g, this.e]) { c.translate(0, h); c.scale(1, -1); } }
   rect(x: number, y: number, w: number, h: number, c: string) { this.g.fillStyle = c; this.g.fillRect(x, y, w, h); }
@@ -46,6 +46,8 @@ export class Paint {
   poly(p: P2[], c: string) { const g = this.g; g.beginPath(); p.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); g.fillStyle = c; g.fill(); }
   text(s: string, x: number, y: number, size: number, c: string, w?: number, font = '700') { const g = this.g; g.save(); g.translate(x, y); g.scale(1, -1); g.font = `${font} ${size * 100}px "PT Sans", sans-serif`; g.scale(.01, .01); g.fillStyle = c; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, 0, 0, w ? w * 100 : undefined); g.restore(); }
 }
+// brick patterns take a megabyte for each colour, and the canvases walls are painted on have the size of the largest one
+tidy.push(() => { Paint.forget(); for (const c of scratch ?? []) c.width = c.height = 1; });
 interface Buf { p: number[]; n: number[]; u: number[]; c: number[] }
 /** Frame along a wall: u metres along it, v metres into the building (left of the direction), h height. */
 /** A blue summer sky over dark ground, as an equirectangular map: what glass panes reflect. */

@@ -1,11 +1,13 @@
-import * as THREE from 'three';
+import * as THREE from 'three'; import { lean } from '../load/lean';
 /** Painted walls share a few large pictures, so that a whole street is drawn in one go, and all painting waits in a queue that can be worked off a little at a time. */
 
 const jobs: (() => void)[] = []; let next = 0;
 /** Puts off some painting. Everything is painted in the order it was asked for, so the random numbers it uses come out the same however the work is divided. */
 export const later = (job: () => void) => { jobs.push(job); };
 /** Paints for about this many milliseconds. True when nothing is left. */
-export function paint(ms: number) { const t = performance.now(); while (next < jobs.length) { jobs[next++](); if (performance.now() - t >= ms) break; } if (next < jobs.length) return false; jobs.length = next = 0; return true; }
+export function paint(ms: number) { const t = performance.now(); while (next < jobs.length) { jobs[next++](); if (performance.now() - t >= ms) break; } if (next < jobs.length) return false; if (next && lean) for (const f of tidy) f(); jobs.length = next = 0; return true; }
+/** What to clear away on phones when the painting is done for now. */
+export const tidy: (() => void)[] = [];
 
 /** A wall that waits for its place: its size in pixels, its triangles with the picture's own coordinates (0 to 1), and what paints it. */
 export interface Panel { w: number; h: number; pos: number[]; nor: number[]; uv: number[]; /** Returns the picture and what glows in it at night, which may be reused for the next wall. */ draw: () => [HTMLCanvasElement, HTMLCanvasElement]; put?: (a: HTMLCanvasElement, b: HTMLCanvasElement) => void }
@@ -22,7 +24,8 @@ export function shelves(box: { w: number; h: number }[], width: number) {
   }
   return { at, height };
 }
-const even = (v: number) => Math.ceil(v / 2) * 2;
+/** On phones the pages are painted at half the size, which is a quarter of the memory. */
+const K = lean ? .5 : 1, STEP = 2 / K, even = (v: number) => Math.ceil(v / STEP) * STEP;
 /** Divides walls into pages, in the order they come, so that neighbours end up together. */
 export function pages<T extends { w: number; h: number }>(all: T[]) {
   const o: { l: T[]; width: number }[] = []; for (const p of all) { const last = o[o.length - 1], width = Math.max(PAGE, even(p.w + 2 * PAD)); if (last && width <= last.width && shelves([...last.l, p], last.width).height <= PAGE) last.l.push(p); else o.push({ l: [p], width }); } return o;
@@ -43,15 +46,15 @@ export const repaint = () => { for (const f of again) f(); };
 /** Meshes for the walls of one kit. A mesh stays hidden until everything on its page is painted. */
 export function mount(all: Panel[]): THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>[] {
   return pages(all).map(({ l, width: full }) => {
-    const width = fit(l, full), { at, height } = shelves(l, width), a = sheet(width, height), b = sheet(width / 2, height / 2), pos: number[] = [], nor: number[] = [], uv: number[] = []; let left = l.length;
+    const width = fit(l, full), { at, height } = shelves(l, width), a = sheet(width * K, height * K), b = sheet(width * K / 2, height * K / 2), pos: number[] = [], nor: number[] = [], uv: number[] = []; let left = l.length;
     const m = new THREE.MeshLambertMaterial({ map: a.t, emissiveMap: b.t, emissive: '#fff', emissiveIntensity: 0, side: THREE.DoubleSide }), g = new THREE.BufferGeometry(), mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.visible = false;
     l.forEach((p, i) => {
       const [x, y] = at[i]; for (const v of p.pos) pos.push(v); for (const v of p.nor) nor.push(v); for (let k = 0; k < p.uv.length; k += 2) uv.push((x + PAD + p.uv[k] * p.w) / width, 1 - (y + PAD + (1 - p.uv[k + 1]) * p.h) / height);
-      p.put = (c, d) => { stamp(a.g, c, x, y, p.w, p.h, PAD); stamp(b.g, d, x / 2, y / 2, p.w / 2, p.h / 2, PAD / 2); if (!--left) { a.t.needsUpdate = b.t.needsUpdate = true; mesh.visible = true; } };
+      p.put = (c, d) => { if (left === l.length) { a.open(); b.open(); } const s = K / 2; stamp(a.g, c, x * K, y * K, p.w * K, p.h * K, PAD * K); stamp(b.g, d, x * s, y * s, p.w * s, p.h * s, PAD * s); if (!--left) { a.t.needsUpdate = b.t.needsUpdate = true; mesh.visible = true; } };
     });
-    again.push(() => { if (left) return; left = l.length; mesh.visible = false; a.open(); b.open(); for (const p of l) later(() => p.put!(...p.draw())); });
+    again.push(() => { if (left) return; left = l.length; mesh.visible = false; for (const p of l) later(() => p.put!(...p.draw())); });
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2)); return mesh;
   });
 }
-/** A page. Once the picture is on the graphics card the canvas is emptied: together they would take some hundred megabytes. */
-function sheet(w: number, h: number) { const c = document.createElement('canvas'), open = () => { c.width = w; c.height = h; }; open(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.onUpdate = () => { c.width = c.height = 0; }; return { g: c.getContext('2d')!, t, open }; }
+/** A page. The canvas gets its size when the first wall is painted. Once the picture is on the graphics card the canvas is emptied: together they would take some hundred megabytes. */
+function sheet(w: number, h: number) { const c = document.createElement('canvas'), open = () => { c.width = w; c.height = h; }; c.width = c.height = 0; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.onUpdate = () => { c.width = c.height = 0; }; return { g: c.getContext('2d')!, t, open }; }

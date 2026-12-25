@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three'; import { lean } from '../load/lean';
 import { frame, Kit, type P2, type P3, type Paint } from './kit';
 import { col } from './ribbon';
 import type { Ground } from './terrain';
@@ -14,7 +14,7 @@ export const arenaClear = (x: number, z: number) => { const [u, v] = uv(x, z); r
 
 const DARK = '#5d473e', DARKER = '#453631', WHITE = '#eceeec', ROOF = '#c3c8ca', WOOD = '#c39a55', GREEN = '#17814a', CONCRETE = '#a9aaa5';
 const flood = (m: THREE.MeshLambertMaterial, u: { value: number }) => { m.onBeforeCompile = s => { s.uniforms.uFlood = u; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFlood;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*uFlood;'); }; return m; };
-const picture = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')!); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+const picture = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')!); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (lean) t.onUpdate = () => { c.width = c.height = 0; }; return t; };
 
 export class Arena {
   group = new THREE.Group(); football = new Football(); private K = new Kit(); private field = new THREE.Group(); private lamps: THREE.MeshBasicMaterial; private glow: THREE.PointsMaterial; private seats!: THREE.InstancedMesh; private centre: THREE.Vector3;

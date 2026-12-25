@@ -6,7 +6,7 @@ const drawn = (o: THREE.Object3D): o is Drawn => !!((o as THREE.Mesh).isMesh || 
 const materials = (o: Drawn) => Array.isArray(o.material) ? o.material : [o.material];
 /** What a material's shader depends on. */
 const kind = (o: Drawn, m: THREE.Material) => `${m.uuid} ${!!o.isInstancedMesh} ${!!o.instanceColor} ${Object.keys(o.geometry.attributes)}`;
-const size = (o: Drawn) => { let n = 0; for (const a of Object.values(o.geometry.attributes)) n += (a as THREE.BufferAttribute).array?.byteLength ?? 0; return n + (o.geometry.index?.array.byteLength ?? 0) + (o.isInstancedMesh ? (o as THREE.InstancedMesh).instanceMatrix.array.byteLength : 0); };
+const size = (o: Drawn) => { let n = 0; for (const a of Object.values(o.geometry.attributes)) n += (a as THREE.BufferAttribute).array?.byteLength ?? 0; return n + (o.geometry.index?.array?.byteLength ?? 0) + (o.isInstancedMesh ? (o as THREE.InstancedMesh).instanceMatrix.array.byteLength : 0); };
 /** Waits until the graphics card has done what it was asked so far, without holding up the page: the next request would otherwise have to stand in line. */
 async function settle(R: THREE.WebGLRenderer) { const gl = R.getContext() as WebGL2RenderingContext, s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (!s) return; gl.flush(); for (let i = 0; i < 500 && gl.getSyncParameter(s, gl.SYNC_STATUS) !== gl.SIGNALED && !gl.isContextLost(); i++) await new Promise(r => setTimeout(r, 1)); gl.deleteSync(s); }
 const seen = new Set<string>(), ready: Promise<unknown>[] = [];
