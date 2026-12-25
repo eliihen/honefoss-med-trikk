@@ -19,6 +19,14 @@ export class Patch {
       const k = Math.round(-n - this.z0) * this.w + Math.round(e - this.x0); if (hit) this.y[k] = Math.max(this.y[k], top(e, n));
     }
   }
+  /** The other way round: cut the ground down to `top` inside a polygon, where the scan has a soft slope instead of a wall; lower ground is kept. */
+  dig(p: [number, number][], top: (e: number, n: number) => number) {
+    const es = p.map(q => q[0]), ns = p.map(q => q[1]);
+    for (let n = Math.ceil(Math.min(...ns)); n <= Math.max(...ns); n++) for (let e = Math.ceil(Math.min(...es)); e <= Math.max(...es); e++) {
+      let hit = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > n) !== (p[j][1] > n) && e < (p[j][0] - p[i][0]) * (n - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) hit = !hit;
+      const k = Math.round(-n - this.z0) * this.w + Math.round(e - this.x0); if (hit) this.y[k] = Math.min(this.y[k], top(e, n));
+    }
+  }
   box() { return new THREE.Vector4(this.x0, this.z0, this.x0 + this.w - 1, this.z0 + this.n - 1); }
 }
 export class Ground {

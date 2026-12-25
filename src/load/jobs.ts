@@ -1,6 +1,6 @@
 import { type Bridge, type Lines, type Meta, type RawBuilding, readJson as json } from '../data'; import { Network, type RawNetwork } from '../sim/network'; import { openingS, toCrossing } from '../sim/opening'; import { parcel, type Parcel } from '../sim/parcel'; import { Rail, type RawRail } from '../sim/rail'; import { Sim } from '../sim/sim'; import type { Plan } from '../sim/timetable'; import { modelOf, useInSim } from '../trams/models';
 import { CLEARED } from '../sim/byplan'; import { EIKLI_CLEARED } from '../sim/eikli'; import { SCHOOL } from '../sim/eikliSite';
-import { houses } from '../world/buildings'; import { fillBridgehead, HERO, heroBridge } from '../world/centre'; import { k13Clear } from '../world/k13'; import { park, type ParkedData, plant, sortTrees, type TreesData } from '../world/nature'; import { Roads, type RoadsData } from '../world/roads'; import { Ground, Patch, terrainData, type TerrainData } from '../world/terrain'; import { torvClear } from '../world/torv'; import { newPlatform, tramRail } from '../world/tramway'; import { digPier } from '../world/verkevika'; import { Levels } from '../world/water';
+import { houses } from '../world/buildings'; import { fillBridgehead, HERO, heroBridge } from '../world/centre'; import { k13Clear } from '../world/k13'; import { park, type ParkedData, plant, sortTrees, type TreesData } from '../world/nature'; import { Roads, type RoadsData } from '../world/roads'; import { Ground, Patch, terrainData, type TerrainData } from '../world/terrain'; import { torvClear } from '../world/torv'; import { newPlatform, tramRail } from '../world/tramway'; import { digPier } from '../world/verkevika'; import { Levels } from '../world/water'; import { digPassage } from '../world/alles'; import { digPodium } from '../world/brutorget';
 import { clearings } from './clear'; import type { Packed } from './pack';
 /** The heavy work of loading the page. Nothing here touches the page itself, so it runs in workers (worker.ts); each job hands over its results as they are ready. */
 
@@ -14,7 +14,7 @@ export type Houses = 'always' | 'school' | 'wing' | 'replaced' | 'inWay';
 export interface Result { /** The footpaths to every platform, moved onto the pavements. */ walks?: RawNetwork['approaches']; sim?: Parcel; bridges?: Bridge[]; terrain?: TerrainData; roads?: RoadsData; houses?: { set: Houses; g: Packed }; trees?: TreesData[][]; parked?: ParkedData[] }
 
 /** The ground as the rest of the page sees it. */
-export function groundOf(meta: Meta, terrain: Bytes, centre: Bytes) { const G = new Ground(meta, terrain); fillBridgehead(G.patch = new Patch(centre)); digPier(G); return G; }
+export function groundOf(meta: Meta, terrain: Bytes, centre: Bytes) { const G = new Ground(meta, terrain); fillBridgehead(G.patch = new Patch(centre)); digPodium(G.patch); digPassage(G.patch); digPier(G); return G; }
 /** The footpaths are moved onto the pavements only where people walk, so not here. */
 export const tracks = (b: Bytes) => { const raw = json<RawNetwork>(b); raw.moved = true; return new Network(raw); };
 /** Puts the moved footpaths into a network without them. */
