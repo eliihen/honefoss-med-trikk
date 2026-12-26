@@ -1,4 +1,4 @@
-import * as THREE from 'three'; import { col, Mesher, RPoint } from './ribbon'; import { ShadowCaster, still } from './still'; import { later, mount, Panel, tidy } from './atlas';
+import * as THREE from 'three'; import { col, Mesher, RPoint } from './ribbon'; import { ShadowCaster, still } from './still'; import { ask, later, mount, Panel, tidy } from './atlas';
 export type P2 = [number, number]; export type P3 = [number, number, number];       // local metres: east, north (, height)
 let scratch: [HTMLCanvasElement, HTMLCanvasElement] | null = null;
 let seed = 7, drawn = 0; const rnd = () => { drawn++; return (seed = (seed * 16807) % 2147483647) / 2147483647; };
@@ -78,7 +78,7 @@ export class Kit {
     const F = frame(o, d), u0 = Math.min(...shape.map(p => p[0])), u1 = Math.max(...shape.map(p => p[0])), h0 = Math.min(...shape.map(p => p[1])), h1 = Math.max(...shape.map(p => p[1])), L = Math.hypot(...d), n = [d[1] / L, 0, d[0] / L];
     const pos: number[] = [], nor: number[] = [], uv: number[] = []; for (const t of THREE.ShapeUtils.triangulateShape(shape.map(p => new THREE.Vector2(...p)), [])) { const [a, b, c] = t.map(i => shape[i]), ccw = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0; for (const p of ccw ? [a, b, c] : [a, c, b]) { const q = F(p[0], 0, p[1]); pos.push(q[0], q[2], -q[1]); nor.push(...n); uv.push((p[0] - u0) / (u1 - u0), (p[1] - h0) / (h1 - h0)); } }
     const p: Panel = { w: Math.ceil((u1 - u0) * s), h: Math.ceil((h1 - h0) * s), pos, nor, uv, draw: () => { const g = new Paint(u1 - u0, h1 - h0, s, scratch ??= [canvas(1, 1), canvas(1, 1)]); g.g.translate(-u0, 0); g.e.translate(-u0, 0); draw(g, h0); return scratch; } };
-    later(() => { const c = p.draw(); p.put?.(...c); }); if (pos.length) { this.walls.push(p); const k = `${Math.floor(pos[0] / 160)},${Math.floor(pos[2] / 160)}`, near = this.shade.get(k); if (near) near.push(...pos); else this.shade.set(k, [...pos]); }
+    ask(p); if (pos.length) { this.walls.push(p); const k = `${Math.floor(pos[0] / 160)},${Math.floor(pos[2] / 160)}`, near = this.shade.get(k); if (near) near.push(...pos); else this.shade.set(k, [...pos]); }
     if (thick) shape.forEach((a, i) => { const b = shape[(i + 1) % shape.length]; if (Math.max(a[1], b[1]) < h0 + .6) return; this.quad('plain', F(b[0], -.06, b[1]), F(a[0], -.06, a[1]), F(a[0], thick, a[1]), F(b[0], thick, b[1]), edge); }); return F;
   }
   /** Railing: posts, top bar and a veil of thin uprights. */
