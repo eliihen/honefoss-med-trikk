@@ -326,6 +326,16 @@ for i, j in [(i, j) for j in range(1, 15) for i in range(12, NT)]:
 EX = cKDTree(np.vstack(TR)[:, :2] + [LX, LY]); area = unary_union(SNOW + [Point(7240, -70)]).buffer(170); x0, y0, x1, y1 = area.bounds; X, Y = np.meshgrid(np.arange(x0, x1, 7), np.arange(y0, y1, 7)); x, y = [(a.ravel() + rr.uniform(-2.8, 2.8, a.size)) for a in (X, Y)]; hh = (DOM.at(x + E0, y + N0) - DTM.at(x + E0, y + N0)); ok = (hh > 4) & (hh < 38) & (EX.query(np.c_[x, y])[0] > 4); x, y, hh = x[ok], y[ok], hh[ok]
 pts = [Point(a, b) for a, b in zip(x, y)]; ok = np.array([area.contains(p) and all(g.distance(p) > 1.5 for g in SNOW) for p in pts]); ok[BT.query(pts, predicate="dwithin", distance=2.2)[0]] = False; ok[RLt.query(pts, predicate="dwithin", distance=3.5)[0]] = False; ok[Wtree.query(pts, predicate="intersects")[0]] = False
 TR.append(np.c_[x - LX, y - LY, hh, rr.random(len(x)) < .88][ok])
+# the woods north of the centre that are too far from the trams and the railway to be town (Risesletta, Hensmoen, up to Jevnaker): as thick as the woods next to them, from the 4 m scan, with random numbers of their own
+rn = np.random.default_rng(17); n0 = sum(map(len, TR))
+for i, j in [(i, j) for j in range(13, NT) for i in range(NT)]:
+    if town[max(0, j - 1):j + 2, max(0, i - 1):i + 2].any() or (i >= 12 and j < 15): continue      # done above
+    x0, y1 = LX + i * TILE, LY + (j + 1) * TILE; h = canopy(x0, y1, 4, 128); hs = ndi.gaussian_filter(h, .1); mk = (hs == ndi.maximum_filter(hs, 5)) & (hs > 3.2) & (hs < 38); r, c = np.where(mk)
+    x = x0 + (c + rn.random(len(c))) * 4; y = y1 - (r + rn.random(len(r))) * 4; hh = hs[r, c]; dens = ndi.uniform_filter((h > 4).astype(np.float32), 11)[r, c]; keep = rn.random(len(x)) < np.where(dens > .75, .6, np.where(dens > .4, .7, 1)); x, y, hh, dens = x[keep], y[keep], hh[keep], dens[keep]
+    if not len(x): continue
+    pts = [Point(a, b) for a, b in zip(x, y)]; bad = np.zeros(len(x), bool); bad[BT.query(pts, predicate="dwithin", distance=1.8)[0]] = True; bad[RLt.query(pts, predicate="dwithin", distance=3)[0]] = True; bad[Wtree.query(pts, predicate="intersects")[0]] = True
+    x, y, hh, dens = x[~bad], y[~bad], hh[~bad], dens[~bad]; TR.append(np.c_[x - LX, y - LY, hh, (rn.random(len(x)) < np.where(hh > 9, .3 + .5 * dens, .2)).astype(int)])
+log(sum(map(len, TR)) - n0, "trees in the woods to the north")
 TR = np.vstack(TR + TD); log(len(TR), "trees", sum(map(len, TD)), "of them today only"); q = np.zeros(len(TR), dtype=[("x", "<u2"), ("y", "<u2"), ("h", "u1"), ("c", "u1")]); q["x"] = np.round(TR[:, 0] * 4); q["y"] = np.round(TR[:, 1] * 4); q["h"] = np.clip(TR[:, 2] * 6, 0, 255); q["c"] = TR[:, 3]; gz("trees.bin", q.tobytes())
 # ------------------------------------------------------------------ parked cars: rows inside real parking areas, plus kerbside along the tram streets
 log("parking"); CA = []
