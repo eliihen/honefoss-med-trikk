@@ -1,0 +1,13 @@
+/** Everything from the plans that has a question mark over it: the bridges, our own roundabout, and streets, squares and paths. `over` is the Norwegian name on the map each one hangs over. Petersøya has two bridges but one mark, over the long one.
+ *  The texts are in bridges.ts and places.ts, which are fetched when the first of them is opened. */
+export const PLAN_ASKS = [
+  { id: 'honefoss', over: 'Hønefoss bru' }, { id: 'petersoya', over: 'Petersøya bru øst' }, { id: 'kvernbergsund', over: 'Kvernbergsund sykkelbru' },
+  { id: 'eikli', over: 'Eiklibrua' }, { id: 'krakstad', over: 'Krakstadbrua' }, { id: 'tangent', over: 'Nordre tangent' }, { id: 'rundkjoring', over: 'Nederlandsk rundkjøring' },
+  { id: 'sykkelrute', over: 'Sykkelveien i Kongens gate' }, { id: 'stasjon', over: 'Stasjonstorget' }, { id: 'eiklisida', over: 'Nye Eikli' }, { id: 'elvelangs', over: 'Elvelangs' }, { id: 'gatetun', over: 'Norderhovsgata gatetun' }, { id: 'nordretorg', over: 'Torget på Nordre torg' },
+] as const;
+export type AskId = typeof PLAN_ASKS[number]['id'];
+/** Eiklibrua carries trams from phase 2, with or without the rest of the plan, and the houses by it come with it. The others follow the plan. Nothing shows today, in phase 0. */
+export const askShown = (id: AskId, phase: number, plan: boolean) => id === 'eikli' || id === 'eiklisida' ? phase >= 2 : plan && phase > 0;
+/** How clearly a question mark shows at a distance in metres from the camera: fully up close, then fading, and gone far away. */
+export const ASK_NEAR = 450, ASK_FAR = 1300;
+export const askFade = (d: number) => { const t = Math.max(0, Math.min(1, (ASK_FAR - d) / (ASK_FAR - ASK_NEAR))); return t * t * (3 - 2 * t); };

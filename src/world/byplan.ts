@@ -8,6 +8,7 @@ import { frame, Kit, type P2, type P3 } from './kit';
 import { Foliage, leafMaterial } from './plants';
 import { col, Mesher, type RPoint } from './ribbon';
 import { flat } from './roads';
+import { bank, parapets, squares as weaveSquares } from './weave'; import { BANK } from '../sim/weave';
 import type { Ground } from './terrain';
 import type { Water } from './water';
 
@@ -91,7 +92,7 @@ export class Byplan {
   private walk(t: Track) {
     const road = this.plan.bridges.find(b => b.land)!, on = (o: Stop) => { const e = nearest(road.q, o.x, o.n); return e.d < road.w / 2 && e.s > road.land!; };   // paths stop at the kerb of a road on the ground, and cross on a zebra
     { const c = t.q.filter(on); if (c.length) { const s = nearest(road.q, c[c.length >> 1].x, c[c.length >> 1].n).s, p = this.spot(road.q, s); for (let v = -4.3; v < 1.8; v += 1) this.dash(p, v, 3, .25, EDGE, .09); } }
-    for (const r of this.runs(t.q, (a, b) => on(a) === on(b) && (a.h > a.ground + .3) === (b.h > b.ground + .3))) { if (on(r[0])) continue; const lifted = r[0].h > r[0].ground + .3; this.band(r, o => -o.w, o => o.w, lifted ? WOOD : PATH, .08, 3); }
+    for (const r of this.runs(t.q, (a, b) => on(a) === on(b) && (a.h > a.ground + .3) === (b.h > b.ground + .3))) { if (on(r[0])) continue; const next = t.q[t.q.indexOf(r[r.length - 1]) + 1]; if (next && !on(next)) r.push(next); /* no gap where a path leaves the ground */ const lifted = r[0].h > r[0].ground + .3; this.band(r, o => -o.w, o => o.w, lifted ? WOOD : PATH, .08, 3); }
     this.boardwalk(t.q);
     const L = t.q[t.q.length - 1].s; for (let s = 14; s < L - 5; s += 32) { const p = this.spot(t.q, s), v = p.at.w + .7, x = p.x + p.d[1] * v, n = p.n - p.d[0] * v, wet = this.water.level(x, -n) ?? -99, y = this.h(x, n); if (y > wet + .2) this.lamp(x, n, y); if (Math.round(s / 32) % 2 && y > wet + .4) this.bench(x + p.d[0] * 4, n + p.d[1] * 4, p.d); }
   }
@@ -111,13 +112,14 @@ export class Byplan {
 
   // ---------------------------------------------------------------- bridges
   private bridge(b: Bridge) {
-    const K = this.K, q = b.q, w = b.w / 2, line = q.map(o => rp(o)), road = b.look === 'road', deep = road ? 1.5 : b.look === 'girder' ? 1 : b.look === 'weave' ? .55 : .7;
+    const K = this.K, q = b.q, w = b.w / 2, line = q.map(o => rp(o)), road = b.look === 'road', deep = road ? 1.5 : b.look === 'girder' ? 1 : b.look === 'weave' ? .8 : .7;
     if (b.look === 'slender') { K.solid.beam(line, -w, w, -.24, 0, col('#c4bfb4')); K.solid.beam(line, -w * .45, w * .45, -deep, -.22, col('#8a5a44')); }
     else if (b.look === 'girder') { K.solid.beam(line, -w, w, -.28, 0, col('#c4bfb4')); for (const v of [-w * .62, w * .62]) K.solid.beam(line, v - .2, v + .2, -deep, -.26, col(STEEL)); }
-    else K.solid.beam(line, -w, w, -deep, 0, col(road ? CONCRETE : '#7c6549'));
-    this.band(q, () => -w, () => w, road ? col('#4a4b4f') : b.look === 'weave' ? WOOD : PATH, .03, 2);
+    else if (b.look === 'weave') { K.solid.beam(line, -w, w, -.34, 0, col('#d3cabb')); K.solid.beam(line, -w * .62, w * .62, -deep, -.32, col('#c3b9a9')); }
+    else K.solid.beam(line, -w, w, -deep, 0, col(CONCRETE));
+    this.band(q, () => -w, () => w, road ? col('#4a4b4f') : PATH, .03, 2);
     if (road) { this.band(q.filter(o => o.s < b.length - 10), () => w - 3, () => w, RED, .05); K.solid.beam(line, w - 3.35, w - 3.05, 0, .16, col('#a9a59b')); this.dashes(q, -1.65, 3, 9); }
-    if (b.look === 'weave') this.weave(b); else for (const r of road ? this.runs(q, (a, c) => a.h - a.ground > 1 && c.h - c.ground > 1) : [q]) for (const s of [-1, 1]) K.rail(this.side(r, s * (w - .1), .02), 1.2, 2.2, STEEL);
+    if (b.look === 'weave') { const from = b.id === 'petersoya-vest' ? BANK : 0; this.band(q, () => -w + .12, () => 0, RED, .05, 2); parapets(K, q.filter(o => o.s >= from), w); if (from) bank(K, q.filter(o => o.s <= from), w, (x, n) => this.h(x, n)); } else for (const r of road ? this.runs(q, (a, c) => a.h - a.ground > 1 && c.h - c.ground > 1) : [q]) for (const s of [-1, 1]) K.rail(this.side(r, s * (w - .1), .02), 1.2, 2.2, STEEL);
     this.piers(b, deep);
   }
   private dashes(q: Stop[], v: number, len: number, step: number, dy = .06) { for (let s = step; s < q[q.length - 1].s - step; s += step) this.dash(this.spot(q, s), v, len, .06, EDGE, dy); }
@@ -125,22 +127,12 @@ export class Byplan {
   private piers(b: Bridge, deep: number) {
     const K = this.K, L = b.length, bays = Math.max(1, Math.round(L / b.gap));
     for (let i = 1; i < bays; i++) {
-      const p = this.spot(b.q, L * i / bays), foot = Math.min(this.h(p.x, p.n), this.water.level(p.x, -p.n) ?? 1e9) - 1.5, top = p.h - deep, F = frame([p.x, p.n], p.d); if (top - foot < 2.4) continue;
+      const p = this.spot(b.q, L * i / bays), foot = Math.min(this.h(p.x, p.n), this.water.level(p.x, -p.n) ?? 1e9) - 1.5, top = p.h - deep, F = frame([p.x, p.n], p.d); if (top - foot < 2.4 || b.id === 'petersoya-vest' && L * i / bays < BANK + 5) continue;
       if (b.look === 'slender') for (const s of [-1, 1]) K.tube([p.x, p.n, foot], F(0, s * b.w * .36, top), .34, CONCRETE, .2);
       else if (b.look === 'road') { for (const v of [-2.6, 2.6]) K.bx(F, -.75, .75, v - .75, v + .75, foot, top - 1, 'concrete', CONCRETE); K.bx(F, -.9, .9, -4.2, 4.2, top - 1, top, 'concrete', CONCRETE); }
       else K.bx(F, -.55, .55, -b.w * .34, b.w * .34, foot, top, 'concrete', CONCRETE);
     }
     for (const s of [0, L]) { const p = this.spot(b.q, s), F = frame([p.x, p.n], p.d); K.bx(F, -.9, .9, -b.w / 2 - .2, b.w / 2 + .2, p.h - deep - 1.6, p.h - .06, 'concrete', CONCRETE); }
-  }
-  /** «Å veve sammen»: two layers of crossing timber laths as parapets, rising towards the middle of the span. */
-  private weave(b: Bridge) {
-    const K = this.K, L = b.length, top = (s: number) => 1.25 + 1.5 * Math.sin(Math.PI * s / L) ** 2;
-    for (const e of [-1, 1]) {
-      const at = (s: number, up: number, out = 0): P3 => { const p = this.spot(b.q, Math.max(0, Math.min(L, s))), v = e * (b.w / 2 - .12 + out); return [p.x + p.d[1] * v, p.n - p.d[0] * v, p.h + up]; };
-      const n = Math.round(L / 1.1), chord: P3[] = [], sill: P3[] = []; for (let i = 0; i <= n; i++) { const s = L * i / n; chord.push(at(s, top(s))); sill.push(at(s, .1)); }
-      K.beam(chord, -.09, .09, -.07, .07, TIMBER); K.beam(sill, -.09, .09, -.1, .08, TIMBER);
-      for (let i = 0; i < n; i++) { const s = L * i / n, run = 1.5 * top(s) / 1.6; if (s + run <= L) K.tube(at(s, .1, .05), at(s + run, top(s + run), .05), .045, '#c79a66'); if (s - run >= 0) K.tube(at(s, .1, -.05), at(s - run, top(s - run), -.05), .045, '#a97d4d'); }
-    }
   }
   /** Hønefoss bru: the western pavement becomes the cycle track, so people on foot get a new, wider one outside the railing, towards the falls. */
   private footway() {
@@ -153,8 +145,9 @@ export class Byplan {
 
   // ---------------------------------------------------------------- squares, buses, rain beds
   private squares() {
-    const color: Record<string, string> = { 'nordre torg': '#b9ada0', skolegangen: '#b4aca0', norderhovsgata: '#b08f7f' };
-    for (const a of AREAS) if (a.id !== 'stasjonstorg') surface(this.K, this.G, a.p as EN[], color[a.id], a.id === 'norderhovsgata' ? 'cobbles' : 'pavers', .1);
+    const color: Record<string, string> = { 'nordre torg': '#b9ada0', skolegangen: '#b4aca0', norderhovsgata: '#b08f7f', petersplassen: '#c9b795', 'ole thorkelsens plass': '#cdbfb4' };
+    weaveSquares(this.K, this.leaf, (x, n) => this.h(x, n));
+    for (const a of AREAS) if (a.id !== 'stasjonstorg' && a.id !== 'trapp') surface(this.K, this.G, a.p as EN[], color[a.id], a.id === 'norderhovsgata' ? 'cobbles' : 'pavers', a.id === 'ole thorkelsens plass' ? .32 : .1);   // the edge of the bank is uneven there
     // the gatetun: trees and benches in turn, no kerbs
     for (const [x, n, k] of [[-94, -578, 0], [-88.5, -590, 1], [-88, -603, 0], [-81, -612, 1], [-80, -624, 0]]) k ? this.bench(x, n, [.27, -.96]) : this.tree(x, n, 6);
     for (const [x, n] of [[34, 224], [42, 240]]) this.tree(x, n, 5.5); this.bench(37, 235, [.5, .86]);
@@ -209,4 +202,5 @@ const NAME_ONLY = new Set(['petersoya-vest', 'petersoya-ost', 'krakstad', 'tange
 /** Names to show over the map: x, z, Norwegian and English, with the status of the other bridges. */
 export const BYPLAN_LABELS: [number, number, string, string][] = [
   ...SPANS.map((b): [number, number, string, string] => { const m = b.p[Math.floor(b.p.length / 2)], e = b.p.length === 2 ? [(b.p[0][0] + b.p[1][0]) / 2, (b.p[0][1] + b.p[1][1]) / 2] : b.id === 'tangent' ? [-490, 302] : m; const label = (i: 0 | 1) => NAME_ONLY.has(b.id) ? b.name[i] : `${b.name[i]} (${b.status[i]})`; return [e[0], -e[1], label(0), label(1)]; }),
-  [133, -421, 'Nordre tangent, tunnel', 'Nordre tangent, tunnel'], [-385, -90, 'Stasjonstorget', 'Station square'], [-85, 598, 'Norderhovsgata gatetun', 'Norderhovsgata shared street']];
+  [133, -421, 'Nordre tangent, tunnel', 'Nordre tangent, tunnel'], [-385, -90, 'Stasjonstorget', 'Station square'], [17.8, 694, 'Nederlandsk rundkjøring', 'Dutch roundabout'], [-85, 598, 'Norderhovsgata gatetun', 'Norderhovsgata shared street'],
+  [84, 445, 'Sykkelveien i Kongens gate', 'Kongens gate cycle track'], [490, 645, 'Elvelangs', 'Elvelangs river path'], [38, -234, 'Torget på Nordre torg', 'Nordre torg square']];

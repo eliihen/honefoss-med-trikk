@@ -1,6 +1,7 @@
 // Traced from the maps in Byplan 431 (status December 2026) and fitted to the tram tracks and buildings of the model.
 // Points are local metres, east and north. Generated once; edit by hand from here on.
 import type { Part, Walk } from './byplan';
+import { beside, BIKES, PLASS_EDGE, STEPS_AREA, TORG, WEAVE } from './weave';
 type Q = [number, number, number];
 /** Cycle tracks: t = own track, x = crossing of tram tracks, s = crossing of a side street. Third number: half the width there. */
 export const CYCLE: { id: string; plan: string; name: string; parts: Part[] }[] = [
@@ -114,26 +115,21 @@ export const CYCLE: { id: string; plan: string; name: string; parts: Part[] }[] 
       [-662.9, 214.1, 1.1], [-665.8, 214.8, 1.1], [-671.8, 215.2, 1.1], [-674.8, 215.3, 1.1], [-713.7, 212.5, 1.1], [-722.7, 211.8, 1.1]] as Q[] },
   ] },
   { id: 'petersoya', plan: 'S5', name: 'Kong Rings gate–Petersøya–Vesterntangen', parts: [
-    { kind: 't', p: [
-      [283.5, -283.2, 1.1], [288.8, -280.3, 1.1], [291.2, -278.6, 1.1], [293.3, -276.5, 1.1], [298.3, -268.9, 1.1], [299.7, -266.3, 1.1],
-      [301.9, -257.5, 1.1], [302.7, -251.6, 1.1], [303, -242.6, 1.1], [302.1, -215.5, 1.1], [302.4, -212.5, 1.1], [303.5, -206.6, 1.1],
-      [304.6, -203.8, 1.1], [305.9, -201.1, 1.1], [307.5, -198.6, 1.1], [309.2, -196.1, 1.1], [313.4, -191.8, 1.1], [315.7, -189.9, 1.1],
-      [318.2, -188.1, 1.1], [320.9, -186.8, 1.1], [326.5, -184.6, 1.1], [332.2, -182.7, 1.1], [370, -172.8, 1.1], [396.3, -166.2, 1.1],
-      [434.3, -157.1, 1.1], [472.3, -147.9, 1.1], [510.3, -138.7, 1.1], [548.4, -129.9, 1.1], [560.1, -127.2, 1.1], [574.6, -123.2, 1.1],
-      [612.7, -114.1, 1.1], [639, -107.8, 1.1], [650.2, -103.5, 1.1], [671.4, -92.1, 1.1]] as Q[] },
+    // beside Hovsgårds gate to the church, then along the curve of the winning proposal
+    { kind: 't', p: ([
+      [283.5, -283.2], [288.2, -280.6], [290.4, -276], [291, -270], [289.4, -246], [287.6, -220], [286.4, -204], [286, -192], [286.6, -184],
+      ...beside(WEAVE, BIKES), [662, -77]] as [number, number][]).map(([x, n]) => [x, n, 1.1] as Q) },
   ] },
 ];
 /** Footpaths along the river (elvelangs) and the links to the bridges. */
 export const WALKS: Walk[] = [
-  { id: 'elvelangs-ost', plan: 'G1', w: 3, p: [
-    [150, -65], [200, -70], [248, -77], [272, -93], [300, -125], [317, -145], [326, -165], [329, -184], [329, -200], [318, -225], [316, -250],
-    [322, -275], [345, -310], [380, -360], [415, -410], [437, -460], [450, -505], [462, -545], [473, -590], [483, -625], [490, -645], [507, -683],
-    [524, -718], [541, -757], [556, -795], [566, -825], [577, -858]] },
+  // Elvelangs from Petersøya to Schjongslunden (G1) opened in autumn 2022, so it is in the map data and not here
   { id: 'schjongslunden', plan: 'G1', w: 3, p: [
     [577, -858], [583, -890], [592, -925], [603, -960], [613, -990], [618, -1020], [612, -1055], [598, -1090]] },
   { id: 'petersoya-rundt', plan: 'G1', w: 2.5, p: [
-    [398, -166], [378, -190], [366, -230], [372, -275], [395, -315], [425, -360], [450, -400], [468, -420], [490, -400], [510, -360], [530, -310],
-    [538, -255], [530, -215], [510, -180], [480, -172], [430, -178], [398, -166]] },
+    [406.5, -171], [391, -180], [378, -193], [366, -230], [372, -275], [395, -315], [425, -360], [450, -400], [468, -420], [490, -400], [510, -360],
+    [530, -310], [538, -255], [530, -215], [510, -182], [480, -175], [452, -172], [431, -168]] },
+  { id: 'petersoya-midt', plan: 'G1', w: 2.8, p: beside(WEAVE, -BIKES).slice(17, 21) },
   { id: 'ringeriksgata', plan: 'G1', w: 3.5, p: [
     [258, -962], [373, -928], [560, -874], [577, -858]] },
   { id: 'krakstad', plan: 'G1', w: 3, p: [
@@ -152,6 +148,7 @@ export const WALKS: Walk[] = [
 ];
 /** Squares, the walkway by the school and the new gatetun. */
 export const AREAS: { id: string; plan: string; p: [number, number][] }[] = [
+  { id: 'petersplassen', plan: 'SAAHA', p: PLASS_EDGE }, { id: 'ole thorkelsens plass', plan: 'SAAHA', p: TORG.edge }, { id: 'trapp', plan: 'SAAHA', p: STEPS_AREA },
   { id: 'nordre torg', plan: 'ST', p: [
     [27.4, 237.1], [44, 250], [50, 238], [41, 221], [30, 217], [27.2, 230.4], [27.6, 236.5]] },
   { id: 'skolegangen', plan: 'SGG1', p: [

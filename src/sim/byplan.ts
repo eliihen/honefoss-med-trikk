@@ -2,17 +2,18 @@
  *  Places are model metres, east and north. Heights are worked out from the ground that is passed in. */
 import { AREAS, CLEARED, CYCLE, WALKS } from './byplanData';
 import { HALVES } from './roundabout';
+import { DECK_W, LEVEL, LONG, SHORT } from './weave';
 export { AREAS, CLEARED, CYCLE, WALKS };
 export type EN = [number, number];
 export interface Part { kind: 't' | 'x' | 's'; p: [number, number, number][] }
 export interface Walk { id: string; plan: string; w: number; p: EN[] }
 export type Look = 'weave' | 'girder' | 'slender' | 'road';
-export interface Span { id: string; plan: string; name: [string, string]; status: [string, string]; look: Look; w: number; /** How far the middle rises above the line between the ends. */ rise: number; /** Distance between piers. */ gap: number; /** Where the bridge ends and the rest is a road on the ground. */ land?: number; p: EN[] }
+export interface Span { id: string; plan: string; name: [string, string]; status: [string, string]; look: Look; w: number; /** How far the middle rises above the line between the ends. */ rise: number; /** Distance between piers. */ gap: number; /** Where the bridge ends and the rest is a road on the ground. */ land?: number; /** Levels the deck passes through between its ends, instead of `rise`: metres along the bridge (below 0: before the end) and height above the sea. */ levels?: [s: number, h: number][]; p: EN[] }
 const OPEN: [string, string] = ['ikke finansiert', 'not funded'], LATER: [string, string] = ['på lang sikt', 'long term'], MAYBE: [string, string] = ['mulig, bare båndlagt', 'possible, land reserved only'], PLAN: [string, string] = ['planlagt', 'planned'];
 /** The new bridges. Ends meet the ground. B1, Hønefoss bru, already stands in the model. B4, Eiklibrua, is shared with the tram: see eikli.ts. B6 runs into a tunnel: see tangent.ts. */
 export const SPANS: Span[] = [
-  { id: 'petersoya-vest', plan: 'B2', name: ['Petersøya bru vest', 'Petersøya bridge west'], status: OPEN, look: 'weave', w: 4.6, rise: 1, gap: 40, p: [[326.5, -184.6], [332.2, -182.7], [370, -172.8], [398, -165.8]] },
-  { id: 'petersoya-ost', plan: 'B2', name: ['Petersøya bru øst', 'Petersøya bridge east'], status: OPEN, look: 'weave', w: 4.6, rise: 1.2, gap: 44, p: [[466, -149.4], [510.3, -138.7], [548.4, -129.9], [560.1, -127.2], [574.6, -123.2], [612.7, -114.1], [639, -107.8], [650.2, -103.5]] },
+  { id: 'petersoya-vest', plan: 'B2', name: ['Petersøya bru vest', 'Petersøya bridge west'], status: OPEN, look: 'weave', w: DECK_W, rise: 0, gap: 30, levels: [[8, LEVEL], [-32, LEVEL]], p: SHORT },
+  { id: 'petersoya-ost', plan: 'B2', name: ['Petersøya bru øst', 'Petersøya bridge east'], status: OPEN, look: 'weave', w: DECK_W, rise: 0, gap: 36, levels: [[34, LEVEL]], p: LONG },
   { id: 'kvernbergsund', plan: 'B3', name: ['Kvernbergsund sykkelbru', 'Kvernbergsund cycle bridge'], status: PLAN, look: 'girder', w: 4.4, rise: .5, gap: 38, p: [[9.8, -752], [9.8, -762.6], [9.2, -765.6], [-3.3, -802.7], [-6.2, -811.3], [-10.9, -828.8], [-12.6, -837.7], [-14, -849.6], [-14.5, -858.7], [-13.5, -879.7], [-14.8, -894.8], [-18.5, -910.5]] },
   { id: 'krakstad', plan: 'B5', name: ['Krakstadbrua', 'Krakstad bridge'], status: LATER, look: 'slender', w: 4, rise: 1.8, gap: 40, p: [[577, -858], [603, -853.5], [630, -847], [655, -836], [675, -818], [690, -798], [704, -781]] },
   { id: 'tangent', plan: 'B6', name: ['Nordre tangent', 'Nordre tangent'], status: MAYBE, look: 'road', w: 10, rise: 1.2, gap: 46, land: 204, p: [[-654, 217], [-651, 229], [-641, 239.5], [-625, 246.3], [-600, 257], [-394, 340.5]] },
@@ -61,7 +62,8 @@ export interface Plan { cycle: Track[]; walks: Track[]; bridges: Bridge[] }
 export function survey(ground: Height, water: (x: number, n: number) => number | null, old: (x: number, n: number) => number | null): Plan {
   const bridges = SPANS.map((b): Bridge => {
     const pts = sample(b.p, 2, b.w / 2), L = pts[pts.length - 1].s, z0 = ground(...b.p[0]) + .1, D = b.land ?? L, end = pts.find(o => o.s >= D - .01)!, z1 = ground(end.x, end.n) + .1;
-    const q = pts.map((o): Stop => { const t = Math.min(1, o.s / D), g = ground(o.x, o.n); return { ...o, h: o.s > D ? g + .25 : Math.max(z0 + (z1 - z0) * t + b.rise * 4 * t * (1 - t), g + .1), ground: g, part: 0, kind: 't', deck: true }; });
+    const via = b.levels && [[0, z0], ...b.levels.map(([s, h]) => [s < 0 ? L + s : s, h]), [L, z1]], along = (s: number) => { const i = via!.findIndex(v => v[0] >= s - .001), [b0, b1] = [via![Math.max(0, i - 1)], via![i]], t = Math.max(0, Math.min(1, (s - b0[0]) / (b1[0] - b0[0] || 1))); return b0[1] + (b1[1] - b0[1]) * t * t * (3 - 2 * t); };
+    const q = pts.map((o): Stop => { const t = Math.min(1, o.s / D), g = ground(o.x, o.n); return { ...o, h: o.s > D ? g + .25 : Math.max(via ? along(o.s) : z0 + (z1 - z0) * t + b.rise * 4 * t * (1 - t), g + .1), ground: g, part: 0, kind: 't', deck: true }; });
     ramp(q, b.look === 'road' ? .16 : .08); return { ...b, q, length: L };
   });
   // asked for every point of every path, most of them far from any bridge

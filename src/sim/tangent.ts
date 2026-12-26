@@ -1,4 +1,4 @@
-/** Nordre tangent (B6): the tunnel from the bridge over Begna, under Vestergata and the railway, to the street that meets Hønengata north of Nordre Torg. The line is a proposal, not part of the plan. No rendering here.
+/** Nordre tangent (B6): the tunnel from the bridge over Begna, under Vestergata and the railway, to the street that meets Hønengata north of Nordre Torg. The impact assessment assumes a tunnel through St. Hanshaugen, but no drawing shows it, so the line is our own. No rendering here.
  *  The terrain is never changed: it is the same in today's town. Instead both mouths stand on the ground, and earth is laid over the roof until the hill takes over. */
 import { clearing, sample, type EN, type Plan } from './byplan'; import { within } from './roundabout';
 
