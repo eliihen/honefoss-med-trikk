@@ -6,6 +6,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A static Three.js site that shows Hønefoss in 3D at 1:1 scale, today and with a proposed tram network in three phases. It also includes Ringeriksbanen (Flirt trains to Oslo), simulated commuters, a "Din reise" (your trip) planner and a frequency subpage (`#frekvens`). UI text is Norwegian Bokmål plus English, in `src/ui/text.ts`. The README is in Norwegian.
 
+## MUST: a tram in the opening picture
+
+**The first picture a visitor sees, Hønefoss bru, MUST have a tram on the bridge.** This is a hard requirement from the owner. Never weaken it, and never loosen or skip its test to get a change through.
+
+- **It holds for** phases 1–4, wide screens and phones held upright, match day, every tram model, and any timetable the visitor has saved from `#frekvens` (`plan` in localStorage), even with the blue line rare or off. The only exceptions are "I dag" (phase 0, no trams exist), a link with a set time (`?t=`), and a page that reloads itself and returns to where the visitor was.
+- **How it works:** `toCrossing` in `src/sim/opening.ts` runs the sim on until a blue tram is on the bridge. If the timetable gives none within half an hour, `Sim.extra` sends one outside the timetable. The loader calls it in `src/load/jobs.ts` (`crossing`).
+- **What can break it:** the opening camera (`OPENING`), the blue line's path, stops or timetable, saved settings, the loading order, or anything new that hides the bridge.
+- **After touching any of these,** run `npx vitest run --dir tests tests/opening.test.ts` and look at the opening in the browser, also with the blue line off in a saved plan. The test does not see buildings or trees in front of the tram, so passing it is not enough. A new setting that affects trams needs its own case in that test.
+
 ## Commands
 
 ```bash
@@ -76,6 +85,9 @@ npm run data                         # rebuild public/data from open map data (n
   - `Alles` builds into three kits: the glass wing always, the house of 2023 in phase 0, and the adopted project (white walls, golden Byscenen, screen wall, the deck of Sentrumspassasjen) from phase 1. The screen wall ends 2.9 m before the drawings do, to clear the trams (`BEND`).
   - Brutorget is built and shows in every phase. `digPassage` and `digPodium` cut the scanned ground where it has a slope instead of a wall (`Patch.dig`).
   - `tests/alles.test.ts` checks the outlines against the map, trams and cycle tracks.
+- **The proposal for Tippen** (Kristine Petlund, Ringerikes Blad 14 August 2026): shown from phase 1 with its own checkbox, which is **off by default** (`tippen` in localStorage). `sim/tippen.ts` holds the outlines, canal, street and quay, traced from her isometric drawing, and `world/tippen.ts` draws them; it is fetched and built the first time it is shown (`raiseTippen` in `main.ts`).
+  - `showTippen` in `main.ts` does the switching: today's Tippen (the `lot` kit in `Centre`), its trees (`treesTippen`, code 3) and parked cars (group `t`), and `uTippen` in `world/cut.ts`, which leaves out the ground in the canal and quay and the roads on the site.
+  - `student-bridge` hides part of Hønefoss bru in the opening picture, so when it is on the tram is further on (`TIPPEN_LATER`) and the view is turned (`TIPPEN_TURN`). `tests/opening.test.ts` checks the line of sight past the houses; `tests/tippen.test.ts` checks clearances.
 - **Byplan 431:** cycle tracks, river paths, bridges, squares and the bus street from the city plan.
   - S1 north of Nordre Torg, along Hønengata to Gummikrysset, is our own extension. It passes under the railway bridge, so there is no rail crossing there. Part kinds: `t` track, `x` tram crossing (cyclists wait for trams), `s` side street.
   - `sim/byplanData.ts` holds the traced lines, `sim/byplan.ts` the heights, the bridges (`SPANS`) and the cyclists.

@@ -28,7 +28,7 @@ export class Water extends Levels {
         vec2 fl=vec2(dot(dir,F),dot(dir,vec2(-F.y,F.x)))*sp*3.; float nc=mix(texture2D(uNoise,(ro-fl*(b-.5))/11.+.61).r,texture2D(uNoise,(ro-fl*(a-.5))/11.).r,1.-abs(2.*a-1.)); vec2 r2=vec2(q.x*.8+q.y*.6,q.y*.8-q.x*.6); float n4=texture2D(uNoise,(r2-dir*uTime*sp*.25)/43.).r, n5=texture2D(uNoise,(r2.yx+vec2(uTime*.3,0.))/17.3).r; nc=.5+(nc*.34+n4*.36+n5*.30-.5)*2.1; float big=texture2D(uNoise,(q-dir*uTime*.4)/61.).r;
         float near=smoothstep(900.,40.,d); float f1=texture2D(uNoise,q/1.9+vec2(uTime*.11,uTime*.07)).r, f2=texture2D(uNoise,q.yx/2.7-vec2(uTime*.09,-uTime*.05)).r, nr=smoothstep(420.,60.,d); vec3 wn=normalize(vec3((nz-.5)*.34*near+(big-.5)*.16+(f1-.5)*.85*nr,1.,(nb-.5)*.30*near+(big-.5)*.12+(f2-.5)*.85*nr)+vec3(n.x,0.,n.z)); vec3 v=normalize(cameraPosition-vP);
         float fr=.04+.96*pow(1.-max(dot(wn,v),0.),5.); vec3 deep=vec3(.011,.010,.008); float shade=.42; 
-        #ifdef HERO
+        #if defined(HERO) && !defined(CALM)
         shade=mix(.30,1.,max(smoothstep(20.,42.,q.x)*mix(.5,1.25,smoothstep(62.,40.,q.x)),.5*smoothstep(-215.,-240.,q.x)))*mix(.03,1.,smoothstep(0.,16.,max(q.x-47.,-q.y-3.)));
         #endif
         float ra=texture2D(uNoise,vec2(q.x/2.9+uTime*.035,q.y/8.+uTime*.02)).r*.5+texture2D(uNoise,vec2(q.x/1.2-uTime*.06,q.y/3.4)).r*.3+big*.2, rk=smoothstep(.40,.61,ra); vec3 col=mix(deep*uAmb,uSky*uAmb*shade*uGain,clamp(fr*mix(1.1,.50+1.75*rk,nr)+.004,0.,.95));

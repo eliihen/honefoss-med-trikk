@@ -204,7 +204,9 @@ export class Byplan {
     }
   }
 }
-/** Names to show over the map: place, height above it, Norwegian and English, with the status of each bridge. */
+/** Bridges whose name stands alone on the map, without their status. */
+const NAME_ONLY = new Set(['petersoya-vest', 'petersoya-ost', 'krakstad', 'tangent']);
+/** Names to show over the map: x, z, Norwegian and English, with the status of the other bridges. */
 export const BYPLAN_LABELS: [number, number, string, string][] = [
-  ...SPANS.map((b): [number, number, string, string] => { const m = b.p[Math.floor(b.p.length / 2)], e = b.p.length === 2 ? [(b.p[0][0] + b.p[1][0]) / 2, (b.p[0][1] + b.p[1][1]) / 2] : b.id === 'tangent' ? [-490, 302] : m; return [e[0], -e[1], `${b.name[0]} (${b.status[0]})`, `${b.name[1]} (${b.status[1]})`]; }),
-  [133, -421, 'Nordre tangent, tunnel (vårt forslag)', 'Nordre tangent, tunnel (our proposal)'], [-15, 300, 'Sentrumsterminalen', 'Town centre bus terminal'], [-385, -90, 'Stasjonstorget', 'Station square'], [-85, 598, 'Norderhovsgata gatetun', 'Norderhovsgata shared street']];
+  ...SPANS.map((b): [number, number, string, string] => { const m = b.p[Math.floor(b.p.length / 2)], e = b.p.length === 2 ? [(b.p[0][0] + b.p[1][0]) / 2, (b.p[0][1] + b.p[1][1]) / 2] : b.id === 'tangent' ? [-490, 302] : m; const label = (i: 0 | 1) => NAME_ONLY.has(b.id) ? b.name[i] : `${b.name[i]} (${b.status[i]})`; return [e[0], -e[1], label(0), label(1)]; }),
+  [133, -421, 'Nordre tangent, tunnel', 'Nordre tangent, tunnel'], [-385, -90, 'Stasjonstorget', 'Station square'], [-85, 598, 'Norderhovsgata gatetun', 'Norderhovsgata shared street']];

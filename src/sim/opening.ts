@@ -11,5 +11,9 @@ export function openingS(net: Network) {
 }
 /** A northbound blue tram rolling onto the bridge, its front far enough on that it is in the first frame even on a phone held upright (which crops the sides). */
 export const crossing = (s: Sim, sb: number) => s.trams.some(x => x.path.id === 'BN' && x.state === 'run' && x.s > sb - 66 && x.s < sb - 52 && x.v > 4);
-/** Runs the sim on from its start until a tram is crossing; at most half an hour. Returns false if none came. */
-export function* toCrossing(s: Sim, sb: number) { for (let i = 0; i < 9000; i++) { if (crossing(s, sb)) return true; s.step(.2); if (i % 60 === 59) yield; } return crossing(s, sb); }
+/** Runs the sim on from its start until a tram is crossing. A visitor's own timetable may have no blue tram within half an hour, or none at all: then an extra one is sent, since the first picture must have a tram in it. */
+export function* toCrossing(s: Sim, sb: number) {
+  if (s.services.some(o => o.id === 'B+')) for (let i = 0; i < 9000; i++) { if (crossing(s, sb)) return true; s.step(.2); if (i % 60 === 59) yield; }
+  for (let i = 0; i < 3000; i++) { if (crossing(s, sb) || s.extra(sb - 60)) return true; s.step(.2); if (i % 60 === 59) yield; }
+  return false;
+}

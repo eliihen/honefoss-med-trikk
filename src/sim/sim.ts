@@ -1,6 +1,6 @@
 import { ACC, BRK, FIT, LineColour, Network, P3, Path, Platform, SEC, TRAM_LEN, ZoneRef } from './network';
 import { CAR, FRONT, PLAT_Y, Rail, SEAT_L, SEAT_U, SET, Train, TRAIN_DOORS, TRAIN_LEN } from './rail';
-import { buildServices, Call, defaultPlan, firstFrom, isRush, Plan, ServiceDef } from './timetable';
+import { buildServices, Call, defaultPlan, firstFrom, isRush, Plan, runTime, ServiceDef } from './timetable';
 
 export const DOORS = [5.5, 12, 20, 26.5];          // metres behind the front, on the right-hand side
 const HALF_W = 1.325, PLAT_H = .3;
@@ -123,6 +123,14 @@ export class Sim {
     const c = svc.calls[0], t: Tram = { id: this.nextId++, svc, k, line: svc.line, call: 0, path: c.path, s: c.s + 16, v: 0, acc: 0, state: 'dwell', doors: 0, side: c.side, doorT: 0, stopT: 0,
       sched: [], riders: [], free: new Set(PLACES.keys()), held: new Set(), queue: [[], [], [], []], gate: [0, 0, 0, 0], flips: 0, idleAt: svc.from, next: null, blocked: '', fade: 1 };
     this.assign(t, svc, k); return t;
+  }
+  /** Puts an extra blue tram, outside the timetable, on its way north with its front at s. It keeps to signals and stops like any other and goes to the depot at the far end. False if the track there is not free. */
+  extra(s: number): boolean {
+    const plan = { ...this.plan }; for (const k of ['RS', 'RL', 'RJ', 'RG', 'E'] as const) plan[k] = { ...plan[k], on: false }; plan.B = { ...defaultPlan().B };
+    const b = buildServices(this.net, this.phase, plan).find(o => o.id === 'B+'); if (!b) return false;
+    const p = b.legs[0], call = b.calls.findIndex(c => c.s + TRAM_LEN / 2 > s + 60); if (call < 1 || this.trams.some(o => Math.abs(this.along(p, o) - s) < 150) || p.zones.some(z => z.s0 < s + .5 && z.s1 > s - TRAM_LEN && this.zone[z.id][1 - z.side].size)) return false;
+    const start = this.time + runTime(p, s, b.calls[call].s + TRAM_LEN / 2) + 27 - b.dep[call], svc = { ...b, t: [start] }, t = this.make(svc, 0);   // on time at the next stop
+    this.releaseAll(t); Object.assign(t, { call, s, v: p.vAt(s), state: 'run', side: svc.calls[call].side }); this.grabUnder(t); this.trams.push(t); return true;
   }
   private assign(t: Tram, svc: ServiceDef, k: number) {
     const c = svc.calls[0]; if (t.state === 'idle') this.turn(t, c); else t.s = c.s + 16;

@@ -1,13 +1,16 @@
-import type * as THREE from 'three'; import type { P2 } from './kit'; import { DRIVE, LOT, SQUARE, TERRACE } from './stationplan';
+import type * as THREE from 'three'; import type { P2 } from './kit'; import { DRIVE, LOT, SQUARE, TERRACE } from './stationplan'; import { CANAL, NORTH, QUAY_RING, SOUTH } from '../sim/tippen';
 /** 1 while the new station stands: the ground and the roads inside its lowered square, and the slope its car park is dug into, are then left out, and the station draws its own. */
 export const uCut = { value: 0 };
+/** 1 while the proposal for Tippen is shown: the ground is then left out where its canal and its quay are, and roads and paths all over it. */
+export const uTippen = { value: 0 };
 const test = (name: string, p: P2[]) => `bool ${name}(vec2 p){ const vec2 q[${p.length}]=vec2[${p.length}](${p.map(([x, n]) => `vec2(${x.toFixed(2)},${n.toFixed(2)})`).join(',')}); bool r=false; for(int i=0,j=${p.length - 1};i<${p.length};j=i++){ if((q[i].y>p.y)!=(q[j].y>p.y)&&p.x<(q[j].x-q[i].x)*(p.y-q[i].y)/(q[j].y-q[i].y)+q[i].x) r=!r; } return r; }`;
 /** Adds the cut to a material whose geometry is in scene coordinates. drive: also take away the end of the old drive to the car park. */
 export function cut<M extends THREE.Material>(m: M, drive = false): M {
   const inner = m.onBeforeCompile, key = m.customProgramCacheKey();
-  m.onBeforeCompile = (s, r) => { inner.call(m, s, r); s.uniforms.uCutOn = uCut;
+  const dug = `uniform float uTippen;\n${test('inCanal', CANAL)}\n${test('inQuay', QUAY_RING)}\n${drive ? test('inNorth', NORTH) + '\n' + test('inSouth', SOUTH) : ''}`, dig = `\nif(uTippen>.5&&vCutP.x>-48.&&vCutP.x<114.&&vCutP.y>-154.&&vCutP.y<74.&&(inCanal(vCutP)||inQuay(vCutP)${drive ? '||inNorth(vCutP)||inSouth(vCutP)' : ''})) discard;`;
+  m.onBeforeCompile = (s, r) => { inner.call(m, s, r); s.uniforms.uCutOn = uCut; s.uniforms.uTippen = uTippen;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vCutP;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec4 cw=modelMatrix*vec4(position,1.); vCutP=vec2(cw.x,-cw.z); }');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vCutP; uniform float uCutOn;\n${test('inSquare', SQUARE)}\n${test('inTerrace', TERRACE)}\n${drive ? test('inDrive', DRIVE) : ''}`)
-      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\nif(uCutOn>.5&&vCutP.x>-450.&&vCutP.x<-380.&&vCutP.y>70.&&vCutP.y<113.&&(inSquare(vCutP)||inTerrace(vCutP)${drive ? '||inDrive(vCutP)' : ''})) discard;\nif(uCutOn>.5&&vCutP.x>${LOT.x0.toFixed(1)}&&vCutP.x<${LOT.x1.toFixed(1)}&&vCutP.y>${LOT.n0.toFixed(1)}&&vCutP.y<${LOT.n1.toFixed(1)}) discard;`); };
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vCutP; uniform float uCutOn;\n${test('inSquare', SQUARE)}\n${test('inTerrace', TERRACE)}\n${drive ? test('inDrive', DRIVE) : ''}\n${dug}`)
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\nif(uCutOn>.5&&vCutP.x>-450.&&vCutP.x<-380.&&vCutP.y>70.&&vCutP.y<113.&&(inSquare(vCutP)||inTerrace(vCutP)${drive ? '||inDrive(vCutP)' : ''})) discard;\nif(uCutOn>.5&&vCutP.x>${LOT.x0.toFixed(1)}&&vCutP.x<${LOT.x1.toFixed(1)}&&vCutP.y>${LOT.n0.toFixed(1)}&&vCutP.y<${LOT.n1.toFixed(1)}) discard;${dig}`); };
   m.customProgramCacheKey = () => `${key}|cut${drive}`; return m;
 }

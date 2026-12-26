@@ -22,6 +22,6 @@ test('the ground and the roads', () => {
 
 test('houses, trees and parked cars', () => {
   const r = all({ job: 'town', ...land(), rail: file('rail.json'), buildings: file('buildings.json'), trees: file('trees.bin'), cars: file('cars.bin'), at: [128, -54] }), sets = new Set(r.map(o => o.houses?.set).filter(Boolean)); for (const k of ['always', 'replaced', 'school', 'wing', ...(json('rail.json').away.length ? ['inWay'] : [])]) expect(sets).toContain(k);
-  const trees = r.find(o => o.trees)!.trees!; expect(trees.length).toBe(3); expect(trees[0].flatMap(t => t.kinds).reduce((a, k) => a + k.n, 0)).toBeGreaterThan(150000); for (const t of trees.flat()) for (const k of t.kinds) { expect(k.m.length).toBe(k.n * 16); expect(k.col.length).toBe(k.n * 3); expect(k.guests.every(i => i < k.n)).toBe(true); }
+  const trees = r.find(o => o.trees)!.trees!; expect(trees.length).toBe(4); expect(trees[0].flatMap(t => t.kinds).reduce((a, k) => a + k.n, 0)).toBeGreaterThan(150000); for (const t of trees.flat()) for (const k of t.kinds) { expect(k.m.length).toBe(k.n * 16); expect(k.col.length).toBe(k.n * 3); expect(k.guests.every(i => i < k.n)).toBe(true); }
   const cars = r.find(o => o.parked)!.parked!; expect(cars.some(c => c.k === 's1') && cars.some(c => c.k[0] === 'l')).toBe(true);
 }, 60000);
