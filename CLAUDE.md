@@ -126,6 +126,9 @@ npm run data                         # rebuild public/data from open map data (n
     - Terrain tiles close up are made around the camera (`tileSheet`) and removed again, facade pages have half the size, and `slim(group)` lets go of the page's copy of shapes once they are uploaded. Call `slim` on new static groups before they are first drawn. A slimmed attribute has `array === null`: anything read later (ray casting, bending) must be in `keep` or left out.
     - If the graphics context is lost, a lean page reloads itself and returns to the same place; others repaint.
     - On every device pictures are closed after upload (`picture`/`drop`/`refetch`), ground tiles far away are dropped, and `Mesher.geometry()`/`Foliage.geometry()` empty their lists, so they are called once.
+  - `keep.js` is the service worker, written as `sw.js` at build time (`vite.config.ts`) and put in place by `keeper.ts` a few seconds after the first picture. It keeps `assets/` and `public/data` on the visitor's disk, so a new deploy only fetches what changed. Not used by the dev server.
+    - Data files must be fetched through `url()` or `loadBytes()` in `data.ts`, which add `?v=<hash of the content>`. Only such addresses are kept, and only if the content matches the hash.
+    - `KEEP = false` in `vite.config.ts` and a deploy removes it from every visitor's browser; do not just delete `sw.js`. `?sw=0` removes it from one browser.
   - `tests/load.test.ts` runs the jobs and checks that a sim from the worker goes on exactly like one made on the page.
 - **`actors/`** draws trams, trains, people and traffic from the sim state.
 - **`ui/`, `camera.ts`, `main.ts`:**
@@ -141,6 +144,7 @@ npm run data                         # rebuild public/data from open map data (n
 | `?fase=0..3` | Phase |
 | `?t=7.5` | Time of day in hours |
 | `?lean` | Uses the phone's memory-saving mode on a computer |
+| `?sw=0` | Runs without the service worker and removes it from this browser |
 | `?fixed` | Disables automatic quality scaling; use it for consistent screenshots |
 | `#frekvens` | Opens the frequency subpage |
 
