@@ -17,6 +17,8 @@ export const DOC = {
 } as const; type Doc = keyof typeof DOC;
 /** Pages are numbered as printed; the files have a few pages in front. */
 export const quote = (l: Lang, text: string, d: Doc, page: number) => { const [href, before, nb, en] = DOC[d]; return `<blockquote><p>${l === 'nb' ? `«${text}»` : `“${text}”`}</p><footer>${out(`${href}#page=${page + before}`, l === 'nb' ? `${nb}, side ${page}` : `${en}, page ${page}`)}</footer></blockquote>`; };
+/** Word for word from an article, with who said it. */
+export const said = (l: Lang, text: string, who: string, href: string, from: string) => `<blockquote><p>${l === 'nb' ? `«${text}»` : `“${text}”`}</p><footer>${who}, ${out(href, from)}</footer></blockquote>`;
 export const doc = (l: Lang, d: Doc) => out(DOC[d][0], DOC[d][l === 'nb' ? 2 : 3]), docs = (l: Lang, ...d: Doc[]) => d.map(x => doc(l, x)).join(', ');
 export const wiki = (page: string) => out(`https://no.wikipedia.org/wiki/${encodeURIComponent(page.replace(/ /g, '_'))}`, page);
 
@@ -33,6 +35,7 @@ export const { fig, card } = pictures('bruer', {
   'el-modell': [1280, 720], 'el-plan': [680, 800], 'el-sti': [1000, 563], 'el-elv': [1000, 750],
   'gt-modell': [1280, 720], 'gt-plan': [1000, 667], 'gt-gate': [1000, 750], 'gt-2004': [1000, 750],
   'nt-modell': [1280, 720], 'nt-plan': [1000, 600], 'nt-torv': [1000, 750],
+  'so-modell': [1280, 720], 'so-plan': [1000, 750], 'so-kveld': [1280, 720], 'so-fontene': [960, 720], 'so-1952': [960, 682],
   'ta-modell': [1280, 720], 'ta-kart': [900, 847], 'ta-1909': [1000, 667], 'ta-bru': [1000, 750],
 });
 const LICENCE = { 'CC BY-SA 4.0': 'by-sa/4.0', 'CC BY-SA 3.0': 'by-sa/3.0', 'CC BY-SA 2.0': 'by-sa/2.0', CC0: 'zero/1.0', PD: '' } as const;
