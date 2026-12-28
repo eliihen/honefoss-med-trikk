@@ -133,6 +133,7 @@ npm run data                         # rebuild public/data from open map data (n
 - **`actors/`** draws trams, trains, people and traffic from the sim state.
 - **`ui/`, `camera.ts`, `main.ts`:**
   - `ui/` holds the map, texts, the trip planner and the frequency page.
+  - `ui/moves.ts` is the box at the bottom that shows how to move, turn and zoom with a mouse. It stays until closed (`moves` in localStorage) and must keep to the gap between the map and the time panel, clear of the bridge. Update it when the controls in `camera.ts` change.
   - `camera.ts` is the camera rig.
   - `ui/touch.ts` and the `touch-action`/`user-select` rules in `style.css` keep fingers from selecting text or zooming the page over the map and panels. Windows (`.veil`) and subpages (`.fq`) still allow both.
   - `main.ts` runs the frame loop and wiring, and exposes `window.app` (`G`, `rig`, `V`, `sim`, `setPhase`, `setTime`, …) for debugging in the browser.
