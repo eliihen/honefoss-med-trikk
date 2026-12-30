@@ -36,6 +36,49 @@ Tracks (NAME.mp3, with its source in src/NAME.mid)
       Midnight snow run, by Tistou Blomberg
   src/wood_whistles.mid
       Wood whistles, by Tistou Blomberg
+  src/ttsong_iii_imuh3.mid
+      Skydive, by imuh3
+  src/flying_scotsman.mid
+      Unidentified Flying Scotsman, by imuh3
+  src/chuggachugga.mid
+      Chugga Chugga Cha-ching, by imuh3
+  src/ultimate_run.mid
+      Ultimate run, by Tistou Blomberg
+  src/run_for_your_life.mid
+      Excitement! Run for your life, by Tistou Blomberg
+  src/coconut_run2.mid
+      Coconut run 2, by Tistou Blomberg
+  src/harp_harmony.mid
+      Harp harmony 'n humor, by Tistou Blomberg
+  src/mighty_giant_run.mid
+      Mighty giant run, by Tistou Blomberg
+  src/linns_basket.mid
+      Linn's basket of treats, by Tistou Blomberg
+  src/relax_song.mid
+      Plain simple relax song, by Tistou Blomberg
+  src/chemistry_lab.mid
+      Deep down chemistry lab, by Tistou Blomberg
+  src/boogi_marabi_redfarn.mid
+      Boogie Marabi, by Jim Redfarn
+  src/5432gone_redfarn.mid
+      5 4 3 2 .. Gone, by Jim Redfarn
+  src/moo_redfarn.mid
+      Moo Moo Boogie, by Jim Redfarn
+  src/say_what_redfarn.mid
+      Say What, by Jim Redfarn
+  src/be_sharp_bw_redfarn.mid
+      Be Sharp Boogie, by Jim Redfarn
+  src/careless_perc_redfarn.mid
+      Careless Love, by Jim Redfarn
+  src/mosey_along_redfarn.mid
+      Mosey Along, by Jim Redfarn
+  src/slow_neasy_redfarn.mid
+      Slow and Easy, by Jim Redfarn
+  src/no_work_song_redfarn.mid
+      No Work Song, by Jim Redfarn
+
+Notes from OpenMSX: Moo Moo Boogie is inspired by Cow Cow Boogie by Benny Carter,
+Gene de Paul and Don Raye. Careless Love is a traditional song in the public domain.
 
 Jim Redfarn's permission: src/redfarn_music_grant.txt
 
