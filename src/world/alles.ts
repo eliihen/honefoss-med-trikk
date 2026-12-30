@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Kit, type P2, type P3, type Paint } from './kit';
 import { Foliage, leafMaterial } from './plants';
 import type { Patch } from './terrain';
+import { AdScreen } from './adscreen';
 
 /** Alles kulturhus, Hønefoss bru 3 (Samfunnshuset from 1962), OSM way 690055733.
  *  Today: the building as rebuilt in 2023, from photographs. With the tram: the adopted plan 488, with the golden Byscenen on a glass foyer,
@@ -14,6 +15,8 @@ export const alles = (u: number, v: number): P2 => [S[0] + N[0] * u + N[1] * v, 
 const P = (u: number, v: number, h: number): P3 => [...alles(u, v), h];
 /** The bent end of the screen wall. The drawings take it 2.9 m further, to u = 43.9, but there it would hang over the tram in Kongens gate. */
 const BEND = Array.from({ length: 11 }, (_, i): P2 => { const a = Math.PI / 2 * i / 10; return [36.6 + 4.4 * Math.sin(a), 37.9 + 5.1 * Math.cos(a)]; });
+/** The picture on the screen wall: from and to along the wall, metres from its southern end, and height above the sea. */
+const SCREEN = [1.2, 14.4, 77.8, 85.1];
 /** What stands on the ground or hangs over it, in (u, v): used by the drawing and checked against tracks and paths. */
 export const ALLES = {
   main: [[0, 0], [46.8, 0], [46.8, 13.5], [0, 13.5]] as P2[], tower: [[15.1, -3.6], [20.2, -3.6], [20.2, 1.4], [15.1, 1.4]] as P2[],
@@ -34,6 +37,8 @@ let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 21474836
 type Draw = (g: Paint, L: number, y: (h: number) => number) => void;
 
 export class Alles {
+  /** The screen with the advertisements, there once the plan is built. */
+  ads!: AdScreen;
   constructor(private always: Kit, private today: Kit, private plan: Kit) {}
   /** Puts it up in the three kits: what is always there, what is there today, and what the plan brings. */
   *build() {
@@ -171,9 +176,8 @@ export class Alles {
   /** The wall of the hall towards Kongens gate: metal shingles with a screen, bent round at the northern end. */
   private screen(K: Kit) {
     const [u0, v0, v1, h0, h1] = [21.9, 37.9, 43, 76.9, WING], bend = BEND, flat = bend[0][0], metal = (g: Paint, L: number, x0: number) => { g.rect(0, 0, L, h1 - h0, '#c9ced1'); for (let x = -10 - (x0 % .9); x < L; x += .9) { g.stroke([[x, 0], [x + 9.1, 9.1]], .025, 'rgba(90,98,104,.5)'); g.stroke([[x + 9.1, 0], [x, 9.1]], .025, 'rgba(90,98,104,.5)'); } };
-    this.wall(K, [u0, v1], [flat, v1], h0, h1, (g, L, y) => { metal(g, L, 0); const w = 13.2, q = g.g.createLinearGradient(1.2, 0, 1.2 + w, 8); q.addColorStop(0, '#125a78'); q.addColorStop(.55, '#2397b0'); q.addColorStop(1, '#5cc0c4'); g.rect(1, y(77.6), w + .4, 7.7, '#1b2226'); g.g.fillStyle = q; g.g.fillRect(1.2, y(77.8), w, 7.3);
-      // stage light and an audience, in place of a poster
-      for (let i = 0; i < 5; i++) g.poly([[3 + i * 2.3, y(85.1)], [1.7 + i * 2.5, y(79.4)], [3.2 + i * 2.5, y(79.4)]], ['rgba(255,226,150,.28)', 'rgba(255,150,120,.24)', 'rgba(190,240,255,.25)'][i % 3]); for (let i = 0; i < 26; i++) { const x = 1.5 + i * .5, k = .25 + rnd() * .5; g.circle(x, y(78.6) + k, .24, '#0b2a38'); g.rect(x - .28, y(77.8), .56, .8 + k, '#0b2a38'); } this.script(g, 8.4, y(82.6), 1.15); g.e.globalCompositeOperation = 'lighter'; g.e.fillStyle = '#0c4250'; g.e.fillRect(1.2, y(79.2), w, 5.9); g.e.fillStyle = '#3b3320'; for (let i = 0; i < 5; i++) { g.e.beginPath(); g.e.moveTo(3 + i * 2.3, y(85.1)); g.e.lineTo(1.7 + i * 2.5, y(79.4)); g.e.lineTo(3.2 + i * 2.5, y(79.4)); g.e.fill(); } g.e.globalCompositeOperation = 'source-over'; }, 24);
+    this.wall(K, [u0, v1], [flat, v1], h0, h1, (g, L, y) => { metal(g, L, 0); const [x0, x1, y0, y1] = SCREEN; g.rect(x0 - .2, y(y0) - .2, x1 - x0 + .4, y1 - y0 + .4, '#1b2226'); }, 24);
+    const [x0, x1, y0, y1] = SCREEN, out = v1 + .06; this.ads = new AdScreen([P(u0 + x0, out, y0), P(u0 + x1, out, y0), P(u0 + x1, out, y1), P(u0 + x0, out, y1)]); K.group.add(this.ads.mesh);
     for (let i = 0; i < 10; i++) { this.wall(K, bend[i], bend[i + 1], h0, h1, (g, L) => metal(g, L, 14.7 + i * .75), 18); K.pane(P(...bend[i], h0), P(...bend[i + 1], h0), P(...bend[i + 1], h1), P(...bend[i], h1), '#aeb8be'); }
     const ring = ALLES.screen.map(p => alles(...p)); K.flat('plain', ring, h0, '#d8dad9'); K.flat('plain', ring, h1, '#8d9293'); K.tube(P(37.6, 38.9, 70.5), P(37.6, 38.9, h0), .26, '#eceae5');
     // the pier that carries it at the southern end
