@@ -9,11 +9,14 @@ export class Level {
   }
   /** What to multiply the sound by; 1 at the usual place on the slider. Squared, since that is closer to how loudness is heard. */
   get gain() { return this.on ? (this.vol / USUAL) ** 2 : 0; }
+  get heard() { return this.on && this.vol > 0; }
   turn(on: boolean) { this.on = on; if (on && !this.vol) this.vol = USUAL; this.save(); }
   /** The slider: all the way down is off, and up from there is on again. */
   slide(v: number) { this.vol = v; this.on = v > 0; this.save(); }
+  /** Only how loud, for the music: the slider neither starts nor pauses it. */
+  set(v: number) { this.vol = v; this.save(); }
   private save() { localStorage.setItem(this.key, this.on ? 'on' : 'off'); if (this.vol) localStorage.setItem(`${this.key}Volume`, String(this.vol)); }
 }
 
 /** A click on the sound button: everything off, or, from silence, only the sound of the town. Music is never turned on this way. */
-export function quick(town: Level, music: Level) { const quiet = !town.on && !music.on; music.turn(false); town.turn(quiet); }
+export function quick(town: Level, music: Level) { const quiet = !town.heard && !music.heard; music.turn(false); town.turn(quiet); }

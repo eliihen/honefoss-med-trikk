@@ -23,3 +23,8 @@ test('choices are remembered, and a mute keeps the volume', () => {
   const [t2, m2] = pair(); expect([t2.on, t2.vol, m2.on, m2.vol]).toEqual([false, .3, false, .9]);
   kept.set('soundVolume', 'rubbish'); expect(pair()[0].vol).toBe(USUAL);
 });
+
+test('the music slider neither starts nor pauses, and music turned all the way down counts as silence', () => {
+  const [town, music] = pair(); music.set(.4); expect(music.on).toBe(false); music.turn(true); music.set(0); expect([music.on, music.heard]).toEqual([true, false]);
+  town.turn(false); quick(town, music); expect([town.on, music.on]).toEqual([true, false]);
+});
