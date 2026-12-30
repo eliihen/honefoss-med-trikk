@@ -10,9 +10,9 @@ export function paint(ms: number) { const t = performance.now(); while (next < j
 export const tidy: (() => void)[] = [];
 
 /** A wall that waits for its place: its size in pixels, its triangles with the picture's own coordinates (0 to 1), and what paints it. */
-export interface Panel { w: number; h: number; pos: number[]; nor: number[]; uv: number[]; /** Returns the picture and what glows in it at night, which may be reused for the next wall. */ draw: () => [HTMLCanvasElement, HTMLCanvasElement]; put?: (a: HTMLCanvasElement, b: HTMLCanvasElement) => void; /** Its turn to be painted came before it had a page. */ early?: boolean }
+export interface Panel { w: number; h: number; pos: number[]; nor: number[]; uv: number[]; /** Returns the picture and what glows in it at night, which may be reused for the next wall. */ draw: () => [HTMLCanvasElement, HTMLCanvasElement]; put?: (a: HTMLCanvasElement, b: HTMLCanvasElement) => void; /** Its turn to be painted came before it had a page. */ early?: boolean; /** On a page that is painted in the background, see behind(). */ rest?: boolean }
 /** Puts a wall in the queue. What is built after loading is built between pictures, while the queue is being worked off, so the turn may come before the kit is finished: then the wall waits for mount(). */
-export const ask = (p: Panel) => later(() => { if (p.put) p.put(...p.draw()); else if (p.pos.length) p.early = true; else p.draw(); });
+export const ask = (p: Panel) => later(() => { if (p.rest) return; if (p.put) p.put(...p.draw()); else if (p.pos.length) p.early = true; else p.draw(); });
 /** The edge of every picture is repeated this many pixels outwards, so that the neighbour does not shine through when the wall is seen from afar. */
 export const PAD = 4; export const PAGE = 2048;
 /** Places boxes, the tallest first, each as low as it can go on top of those already there. Gives the corner of each and the height used; corners are even, since the glow has half the size. */
@@ -42,19 +42,47 @@ function stamp(g: CanvasRenderingContext2D, c: HTMLCanvasElement, x: number, y: 
   g.drawImage(c, 0, 0, 1, H, x, y + pad, pad, h); g.drawImage(c, W - 1, 0, 1, H, x + pad + w, y + pad, pad, h); g.drawImage(c, 0, 0, W, 1, x + pad, y, w, pad); g.drawImage(c, 0, H - 1, W, 1, x + pad, y + pad + h, w, pad);
   for (const [a, b, X, Y] of [[0, 0, x, y], [W - 1, 0, x + pad + w, y], [0, H - 1, x, y + pad + h], [W - 1, H - 1, x + pad + w, y + pad + h]]) g.drawImage(c, a, b, 1, 1, X, Y, pad, pad);
 }
+/** Middle and radius of a wall. */
+export const ball = (pos: number[]): THREE.Sphere => { const b = new THREE.Box3(); for (let i = 0; i < pos.length; i += 3) b.expandByPoint(P.set(pos[i], pos[i + 1], pos[i + 2])); return b.getBoundingSphere(new THREE.Sphere()); }; const P = new THREE.Vector3();
+let view: ((s: THREE.Sphere) => boolean) | null = null;
+/** While the page loads: which walls are in the opening picture. The others go on pages of their own, which are painted in the background once the page has opened. With null every wall is painted at once. */
+export const opening = (f: typeof view) => { view = f; };
+/** A page for the background. Until it is painted its walls have the colour of plain plaster, so that nobody sees through the houses. */
+interface Rest { l: Panel[]; n: number; balls: THREE.Sphere[]; mesh: THREE.Mesh; show: () => THREE.Texture[] }
+/** Pages that are not painted yet. */
+export const left = () => rest.length + (now ? 1 : 0);
+const rest: Rest[] = []; let now: Rest | null = null;
+/** How soon a page is wanted: the nearest first, and FAR is added if none of its walls is in the picture. */
+export const FAR = 1e6; export type Want = (mesh: THREE.Mesh, balls: THREE.Sphere[]) => number;
+/** Paints pages for the background for about this many milliseconds, twice as long while one of them is in the picture. True when nothing is left; with only, when nothing in the picture is left. Hands finished pictures to upload. */
+export function behind(ms: number, want: Want, upload: (t: THREE.Texture) => void, only = false) {
+  const t = performance.now(); let any = false;
+  while (now || rest.length) {
+    if (!now) { let best = Infinity, k = 0; rest.forEach((r, i) => { const w = want(r.mesh, r.balls); if (w < best) { best = w; k = i; } }); if (only && best >= FAR) return true; if (best < FAR) ms *= any ? 1 : 2; any = true; now = rest.splice(k, 1)[0]; }
+    const r = now, p = r.l[r.n++]; p.put!(...p.draw()); if (r.n === r.l.length) { now = null; for (const o of r.show()) upload(o); if (!rest.length && lean) for (const f of tidy) f(); }
+    if (performance.now() - t >= ms) break;
+  }
+  return !now && !rest.length;
+}
+let plaster: [THREE.Texture, THREE.Texture] | null = null; const plain = () => plaster ??= [dot(206, 200, 188), dot(0, 0, 0)];
+function dot(...c: number[]): THREE.Texture { const t = new THREE.DataTexture(new Uint8Array([...c, 255]), 1, 1); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; }
 const again: (() => void)[] = [];
 /** Paints every page anew, for when the browser has thrown away what was on the graphics card. */
 export const repaint = () => { for (const f of again) f(); };
-/** Meshes for the walls of one kit. A mesh stays hidden until everything on its page is painted. */
-export function mount(all: Panel[]): THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>[] {
+/** Meshes for the walls of one kit. A mesh stays hidden until everything on its page is painted, except those painted in the background. shown: whether the kit is there in the opening picture. */
+export function mount(all: Panel[], shown = true): THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>[] {
+  const see = view; if (!see) return sheets(all, false); const first = new Set(shown ? all.filter(p => see(ball(p.pos))) : []); return [...sheets(all.filter(p => first.has(p)), false), ...sheets(all.filter(p => !first.has(p)), true)];
+}
+function sheets(all: Panel[], wait: boolean): THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>[] {
   return pages(all).map(({ l, width: full }) => {
     const width = fit(l, full), { at, height } = shelves(l, width), a = sheet(width * K, height * K), b = sheet(width * K / 2, height * K / 2), pos: number[] = [], nor: number[] = [], uv: number[] = []; let left = l.length;
-    const m = new THREE.MeshLambertMaterial({ map: a.t, emissiveMap: b.t, emissive: '#fff', emissiveIntensity: 0, side: THREE.DoubleSide }), g = new THREE.BufferGeometry(), mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.visible = false;
+    const m = new THREE.MeshLambertMaterial({ map: wait ? plain()[0] : a.t, emissiveMap: wait ? plain()[1] : b.t, emissive: '#fff', emissiveIntensity: 0, side: THREE.DoubleSide }), g = new THREE.BufferGeometry(), mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.visible = wait;
     l.forEach((p, i) => {
       const [x, y] = at[i]; for (const v of p.pos) pos.push(v); for (const v of p.nor) nor.push(v); for (let k = 0; k < p.uv.length; k += 2) uv.push((x + PAD + p.uv[k] * p.w) / width, 1 - (y + PAD + (1 - p.uv[k + 1]) * p.h) / height);
       p.put = (c, d) => { if (left === l.length) { a.open(); b.open(); } const s = K / 2; stamp(a.g, c, x * K, y * K, p.w * K, p.h * K, PAD * K); stamp(b.g, d, x * s, y * s, p.w * s, p.h * s, PAD * s); if (!--left) { a.t.needsUpdate = b.t.needsUpdate = true; mesh.visible = true; } };
-      if (p.early) { p.early = false; ask(p); }
+      p.rest = wait; if (p.early && !wait) { p.early = false; ask(p); }
     });
+    if (wait) rest.push({ l, n: 0, balls: l.map(p => ball(p.pos)), mesh, show: () => { m.map = a.t; m.emissiveMap = b.t; return [a.t, b.t]; } });
     again.push(() => { if (left) return; left = l.length; mesh.visible = false; for (const p of l) later(() => p.put!(...p.draw())); });
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2)); return mesh;
   });
