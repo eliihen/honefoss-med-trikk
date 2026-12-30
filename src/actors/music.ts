@@ -38,9 +38,9 @@ export const TRACKS = [
 /** What the button for the previous track does: back to the start of this one, or to the one before if it has only just begun. */
 export const before = (at: number, time: number, n: number = TRACKS.length) => time > 3 ? at : (at + n - 1) % n;
 
-/** Background music, off until the visitor plays it. Nothing is fetched before the player is used, and then one track at a time. Independent of the sound from the trams. `level.on` is playing, off is paused. */
+/** Background music, silent until the visitor presses play, also on the next visit: only the volume is remembered. Nothing is fetched before the player is used, and then one track at a time. Independent of the sound from the trams. `level.on` is playing, off is paused. */
 export class Music {
-  level = new Level('music', false); at = 0;
+  level = new Level('music', false, false); at = 0;
   private el: HTMLAudioElement | null = null; private ctx!: AudioContext; private gain!: GainNode; private failed = 0; private whole = '';
   /** Called when the track or play/pause changes, and `ticked` as the time moves on. */
   changed = () => {}; ticked = () => {};
