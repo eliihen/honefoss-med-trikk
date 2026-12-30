@@ -1,7 +1,7 @@
 import type { P2 } from './kit';
 /** The houses round Nordre torv and along Hammerbrogate: outlines, heights and which map buildings they replace. No drawing here, so it can be tested on its own.
  *  Heights are from Kartverket's laser scan (1 m). Outlines are from the map, except the three houses the map lacks: Nordre torv 2, Strandgata 1 and Strandgata 2 are traced from the scan. */
-export interface Lot { /** OSM buildings it replaces */ ids: number[]; /** outline, counterclockwise from above */ p: P2[]; eave: number; ridge: number; /** not in the map data */ traced?: boolean; /** only in phase 0: the northbound track is drawn through it */ today?: boolean }
+export interface Lot { /** OSM buildings it replaces */ ids: number[]; /** outline, counterclockwise from above */ p: P2[]; eave: number; ridge: number; /** not in the map data */ traced?: boolean; }
 export const LOTS = {
   /** Nordre torv 1, Peppes Pizza */ torv1: { ids: [707085338], p: [[68.9, 228.3], [66.9, 212.8], [68.4, 209.9], [77.3, 205.7], [80.2, 227.1]], eave: 85.7, ridge: 89.4 },
   /** Nordre torv 2, Gilhuusgården from 1907, known as Kooperativen */ torv2: { ids: [], p: [[69, 228.4], [80.3, 227.2], [82, 241], [88.5, 244.6], [83, 255.3], [74.2, 250.6], [71.2, 246.6]], eave: 87.5, ridge: 90.8, traced: true },
@@ -16,7 +16,7 @@ export const LOTS = {
   torvgata4: { ids: [1041651573], p: [[82.8, 267.3], [93.6, 272.1], [89.7, 280.7], [79.3, 276.1]], eave: 83.9, ridge: 87.6 },
   /** Norsia: the street front, the low hall behind it and the wing along the yard */ norsia: { ids: [707085339, 1041657561], p: [[77.3, 205.7], [92.6, 197.9], [103.1, 221], [98.8, 225.1], [82.5, 226.7], [80.2, 227.1]], eave: 81.4, ridge: 84.9 },
   strandgata1: { ids: [], p: [[55.4, 183.2], [64.7, 178.6], [69.2, 187.9], [74.3, 185.2], [77.7, 191.9], [66.6, 197.8], [62, 196.7]], eave: 83.4, ridge: 86.1, traced: true },
-  strandgata2: { ids: [], p: [[92.7, 197.8], [103.4, 192.3], [107.8, 193.5], [110.4, 198.7], [96.7, 205.6]], eave: 82.8, ridge: 86.1, traced: true, today: true },
+  strandgata2: { ids: [], p: [[92.7, 197.8], [103.4, 192.3], [107.8, 193.5], [110.4, 198.7], [96.7, 205.6]], eave: 82.8, ridge: 86.1, traced: true },
   hammerbro1: { ids: [1041651513], p: [[-7.3, 223.2], [9, 221.9], [9, 233.1], [-6.5, 234.4]], eave: 83.6, ridge: 87 },
   hammerbro3: { ids: [691025484], p: [[-18.1, 224], [-7.3, 223.1], [-6.6, 233.4], [-17.4, 234.3]], eave: 83, ridge: 85.7 },
   hammerbro5: { ids: [1041651514], p: [[-34.9, 225.1], [-20.1, 224.1], [-19.3, 235.3], [-20.5, 235.4], [-20.3, 238.4], [-30.3, 239.1], [-30.5, 236.1], [-34.1, 236.4]], eave: 86, ridge: 89.9 },
