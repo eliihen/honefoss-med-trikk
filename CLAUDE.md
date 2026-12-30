@@ -131,6 +131,8 @@ npm run data                         # rebuild public/data from open map data (n
     - On every device pictures are closed after upload (`picture`/`drop`/`refetch`), ground tiles far away are dropped, and `Mesher.geometry()`/`Foliage.geometry()` empty their lists, so they are called once.
   - `tests/load.test.ts` runs the jobs and checks that a sim from the worker goes on exactly like one made on the page.
 - **`actors/`** draws trams, trains, people and traffic from the sim state.
+  - `sound.ts` is the synthesised tram sound. `music.ts` plays tracks from OpenMSX (OpenTTD's free music set), off by default (`music` in localStorage), independent of the sound button, and nothing is fetched before it is turned on.
+  - The music is GPL v2: the MIDI sources, licence and credits in `public/music/` must be published with the MP3s. `pipeline/music.sh` renders them. A new track goes in that script, `TRACKS`, `public/music/README.txt` and, if the composer is new, the about text (`tests/music.test.ts` checks).
 - **`ui/`, `camera.ts`, `main.ts`:**
   - `ui/` holds the map, texts, the trip planner and the frequency page.
   - `ui/moves.ts` is the box at the bottom that shows how to move, turn and zoom with a mouse. It stays until closed (`moves` in localStorage) and must keep to the gap between the map and the time panel, clear of the bridge. Update it when the controls in `camera.ts` change.
