@@ -1,3 +1,5 @@
+import { Level } from './volume';
+
 /** The tracks from OpenMSX, the free music set for OpenTTD, in `public/music/`. The first one always opens the show. */
 export const TRACKS = [
   { file: 'tttheme2', title: 'OpenTTD journey', by: '-lucas-' },
@@ -18,25 +20,28 @@ export function playlist(random = Math.random) { const o = TRACKS.map((_, i) => 
 
 /** Background music, off until the visitor turns it on. Nothing is fetched before that, and then one track at a time. Independent of the sound from the trams. */
 export class Music {
-  on = localStorage.getItem('music') === 'on';
-  private el: HTMLAudioElement | null = null; private order = playlist(); private at = 0; private failed = 0;
+  level = new Level('music', false);
+  private el: HTMLAudioElement | null = null; private ctx!: AudioContext; private gain!: GainNode; private order = playlist(); private at = 0; private failed = 0;
   /** `changed` is called when another track starts, or when the music gives up. */
   constructor(private changed: () => void) {}
   get track() { return TRACKS[this.order[this.at]]; }
 
   /** Call from a user gesture: browsers only start audio after one. */
-  wake() { if (!this.on || document.hidden) return; if (!this.el) this.build(); if (this.el!.paused) this.start(); }
-  toggle() { this.set(!this.on); if (this.on) { this.failed = 0; this.wake(); } else this.el?.pause(); }
-  next() { this.at = (this.at + 1) % this.order.length; if (this.el) { this.el.src = `music/${this.track.file}.mp3`; if (this.on && !document.hidden) this.start(); } this.changed(); }
+  wake() { if (!this.level.on || document.hidden) return; if (!this.el) this.build(); if (this.el!.paused || this.ctx.state !== 'running') this.start(); }
+  /** After a change in `level`. */
+  apply() { if (this.level.on) { this.failed = 0; this.wake(); this.gain?.gain.setTargetAtTime(this.loud(), this.ctx.currentTime, .03); } else this.el?.pause(); }
+  next() { this.at = (this.at + 1) % this.order.length; if (this.el) { this.el.src = `music/${this.track.file}.mp3`; if (this.level.on && !document.hidden) this.start(); } this.changed(); }
   hide(hidden: boolean) { if (!this.el) return; if (hidden) this.el.pause(); else this.wake(); }
 
-  private set(on: boolean) { this.on = on; localStorage.setItem('music', on ? 'on' : 'off'); }
+  private loud() { return .5 * this.level.gain; }
   private build() {
-    const el = this.el = new Audio(`music/${this.track.file}.mp3`); el.volume = .5;
+    const el = this.el = new Audio(`music/${this.track.file}.mp3`);
+    // through a gain node, since iPhones ignore the volume of the element itself
+    const C = this.ctx = new AudioContext(); this.gain = C.createGain(); this.gain.gain.value = this.loud(); C.createMediaElementSource(el).connect(this.gain).connect(C.destination);
     el.onended = () => this.next(); el.onplaying = () => { this.failed = 0; };
-    // a track that cannot be fetched is skipped; when none can, the button goes back to off
-    el.onerror = () => { if (!this.on) return; if (++this.failed < TRACKS.length) this.next(); else { this.on = false; this.el = null; this.changed(); } };
+    // a track that cannot be fetched is skipped; when none can, the choice goes back to off
+    el.onerror = () => { if (!this.level.on) return; if (++this.failed < TRACKS.length) this.next(); else { this.level.on = false; this.el = null; void C.close(); this.changed(); } };
   }
   /** A refused start is no error: the next click or key press tries again. */
-  private start() { this.el!.play().catch(() => {}); }
+  private start() { this.ctx.resume().catch(() => {}); this.el!.play().catch(() => {}); }
 }
