@@ -38,12 +38,32 @@ export const TRACKS = [
 /** What the button for the previous track does: back to the start of this one, or to the one before if it has only just begun. */
 export const before = (at: number, time: number, n: number = TRACKS.length) => time > 3 ? at : (at + n - 1) % n;
 
-/** Background music, silent until the visitor presses play, also on the next visit: only the volume is remembered. Nothing is fetched before the player is used, and then one track at a time. Independent of the sound from the trams. `level.on` is playing, off is paused. */
+const mix = (a: number[], random: () => number) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+/** Which track comes next: down the list, or shuffled, where every track plays once before any comes again. */
+export class Order {
+  private list: number[]; private pos = 0;
+  constructor(private n: number, public shuffled = false, private random = Math.random) { this.list = [...Array(n).keys()]; if (shuffled) mix(this.list, random); }
+  get at() { return this.list[this.pos]; }
+  /** The track that is on stays on; only what follows changes. */
+  shuffle(on: boolean) { const now = this.at, all = [...Array(this.n).keys()]; this.shuffled = on; this.list = on ? [now, ...mix(all.filter(i => i !== now), this.random)] : all; this.pos = on ? 0 : now; }
+  next() {
+    if (++this.pos < this.n) return; this.pos = 0; if (!this.shuffled) return;
+    const last = this.list[this.n - 1]; mix(this.list, this.random); if (this.list[0] === last) this.list.push(this.list.shift()!);   // a new round, but not the same track twice in a row
+  }
+  prev() { this.pos = before(this.pos, 0, this.n); }
+  /** A track from the list. When shuffled it is moved up to now, so the rest of the round is as before. */
+  pick(i: number) { if (i === this.at) return; if (!this.shuffled) { this.pos = i; return; } const now = this.at; this.list = this.list.filter(k => k !== i); this.pos = this.list.indexOf(now) + 1; this.list.splice(this.pos, 0, i); }
+}
+
+/** Background music, silent until the visitor presses play, also on the next visit: only the volume and the choice of shuffling are remembered. Nothing is fetched before the player is used, and then one track at a time. Independent of the sound from the trams. `level.on` is playing, off is paused. */
 export class Music {
-  level = new Level('music', false, false); at = 0;
+  level = new Level('music', false, false); private order = new Order(TRACKS.length, localStorage.getItem('musicShuffle') === '1');
   private el: HTMLAudioElement | null = null; private ctx!: AudioContext; private gain!: GainNode; private failed = 0; private whole = '';
   /** Called when the track or play/pause changes, and `ticked` as the time moves on. */
   changed = () => {}; ticked = () => {};
+  get at() { return this.order.at; }
+  get shuffled() { return this.order.shuffled; }
+  shuffle(on: boolean) { this.order.shuffle(on); localStorage.setItem('musicShuffle', on ? '1' : '0'); this.changed(); }
   get track() { return TRACKS[this.at]; }
   get time() { return this.el?.currentTime ?? 0; }
   get length() { const d = this.el?.duration; return d && isFinite(d) ? d : this.track.s; }
@@ -54,10 +74,10 @@ export class Music {
   apply() { if (this.level.on) { this.failed = 0; this.wake(); } else this.el?.pause(); this.gain?.gain.setTargetAtTime(this.loud(), this.ctx.currentTime, .03); }
   play(on: boolean) { this.level.turn(on); this.apply(); this.changed(); }
   /** Plays a track from the list. */
-  pick(i: number) { this.level.turn(true); this.failed = 0; this.go(i); }
+  pick(i: number) { this.level.turn(true); this.failed = 0; this.order.pick(i); this.go(); }
   /** The next and previous track keep playing, or stay paused. */
-  next() { this.go((this.at + 1) % TRACKS.length); }
-  prev() { const i = before(this.at, this.time); if (i === this.at && this.el) { this.seek(0); this.ticked(); } else this.go(i); }
+  next() { this.order.next(); this.go(); }
+  prev() { if (before(this.at, this.time) === this.at) { this.seek(0); this.ticked(); } else { this.order.prev(); this.go(); } }
   seek(t: number) {
     const el = this.build(), r = el.seekable; el.currentTime = t;
     // some servers only send a file from the start, and then there is nothing to jump to: fetch all of it first
@@ -67,7 +87,7 @@ export class Music {
 
   private get url() { return `music/${this.track.file}.mp3`; }
   private loud() { return .5 * this.level.gain; }
-  private go(i: number) { this.at = i; if (this.el) this.load(this.url); this.wake(); this.changed(); }
+  private go() { if (this.el) this.load(this.url); this.wake(); this.changed(); }
   private load(src: string) { if (this.whole) URL.revokeObjectURL(this.whole); this.whole = src.startsWith('blob:') ? src : ''; this.el!.src = src; }
   private build() {
     if (this.el) return this.el; const el = this.el = new Audio(this.url);
