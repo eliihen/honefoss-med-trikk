@@ -2,7 +2,7 @@ import * as THREE from 'three'; import type { Ground, Patch } from './terrain'; 
 import { buildDevelopments, developmentClear } from './developments'; import { tippenSite } from '../sim/tippen';
 import { handlingensMenn } from './banner';
 import { buildKuben } from './kuben';
-import { Alles, ALLES_BUILDINGS, allesClear } from './alles';
+import type { AdScreen } from './adscreen'; import { Alles, ALLES_BUILDINGS, allesClear } from './alles';
 import { BRUTORGET_BUILDINGS, brutorgetClear, buildBrutorget } from './brutorget';
 import { buildSentrum, SENTRUM_BUILDINGS, sentrumClear } from './sentrum';
 import { buildK13, k13Clear } from './k13';
@@ -52,7 +52,7 @@ export class Centre {
   *build(carMat: THREE.Material, time: { value: number }) {
     const K = this.kit, G = this.G; buildStation(K, this.existing, (x, n) => this.h(x, n)); yield;
     for (const part of [this.gable, this.south, this.factory, this.small, this.gledeshuset, this.shops, this.church, this.townHall, this.bridge, this.river, this.viaduct, this.far]) { part.call(this); yield; }
-    this.street(carMat); yield; this.plants(); yield; const alles = new Alles(K, this.existing, this.planned); alles.ground = (x, n) => this.h(x, n); yield* alles.build(); buildBrutorget(K, G); yield; buildKuben(K); yield; buildSentrum(K, G); yield; buildK13(K, G); yield; const torv = buildTorv(K, this.planned, G, time); this.lamps.push(...torv.lamps); yield; buildKvartalet(K, G); yield; buildNordretorv(K, this.existing, G); yield; const h = (x: number, n: number) => this.h(x, n); yield* torvBlocks(K, this.existing, h); yield; yield* stabellsBlocks(K, h); yield; yield* stangBlocks(K, h); yield; yield* vestBlocks(K, h); yield; this.memorial = new Memorial(G); this.group.add(this.memorial.group); yield; K.finish(); yield; this.lot.finish(); this.group.add(this.lot.group); yield; this.lampGlow(this.group, this.lamps); this.lampGlow(this.lot.group, this.lotLamps); this.lampGlow(this.planned.group, torv.newLamps); this.lampGlow(this.planned.group, torv.bulbs, .55);
+    this.street(carMat); yield; this.plants(); yield; const alles = new Alles(K, this.existing, this.planned); alles.ground = (x, n) => this.h(x, n); yield* alles.build(); this.ads = alles.ads; buildBrutorget(K, G); yield; buildKuben(K); yield; buildSentrum(K, G); yield; buildK13(K, G); yield; const torv = buildTorv(K, this.planned, G, time); this.lamps.push(...torv.lamps); yield; buildKvartalet(K, G); yield; buildNordretorv(K, this.existing, G); yield; const h = (x: number, n: number) => this.h(x, n); yield* torvBlocks(K, this.existing, h); yield; yield* stabellsBlocks(K, h); yield; yield* stangBlocks(K, h); yield; yield* vestBlocks(K, h); yield; this.memorial = new Memorial(G); this.group.add(this.memorial.group); yield; K.finish(); yield; this.lot.finish(); this.group.add(this.lot.group); yield; this.lampGlow(this.group, this.lamps); this.lampGlow(this.lot.group, this.lotLamps); this.lampGlow(this.planned.group, torv.newLamps); this.lampGlow(this.planned.group, torv.bulbs, .55);
     yield* buildDevelopments(this.planned, G, this.lloydsNew); for (const k of [this.planned, this.existing, this.lloydsNew, this.lloydsNow]) { k.finish(); this.group.add(k.group); yield; } this.setPhase(3);
   }
   private h(x: number, n: number) { return this.G.h(x, -n); }
@@ -424,5 +424,8 @@ export class Centre {
     const m = new THREE.Mesh(f.geometry(), this.leaf); m.castShadow = true; m.receiveShadow = false; this.group.add(m); const o = new THREE.Mesh(lot.geometry(), this.leaf); o.castShadow = true; this.lot.group.add(o);
   }
   private lampGlow(to: THREE.Group, lamps: P3[], size = 5) { if (!lamps.length) return; const p = new Float32Array(lamps.flatMap(([x, n, y]) => [x, y, -n])), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d')!, r = q.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,236,200,1)'); r.addColorStop(.2, 'rgba(255,210,140,.6)'); r.addColorStop(1, 'rgba(255,190,110,0)'); q.fillStyle = r; q.fillRect(0, 0, 64, 64); const glow = new THREE.Points(g, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(c), size, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); glow.renderOrder = 6; to.add(glow); this.glows.push(glow); }
+  /** The advertisements on Alles kulturhus, which only exist with the plan. */
+  ads: AdScreen | null = null;
+  advertise(night: number, dt: number, cam: THREE.Vector3, reduced: boolean) { if (this.phase > 0) this.ads?.update(night, dt, cam, reduced); }
   update(night: number, amb: number, dist: number) { this.kit.light(night, amb); this.memorial.update(night); for (const k of [this.planned, this.existing, this.lloydsNew, this.lloydsNow, this.lot]) k.light(night, amb); for (const o of this.glows) { o.visible = night > .05; (o.material as THREE.PointsMaterial).opacity = night; } this.group.visible = dist < 3200; }
 }
