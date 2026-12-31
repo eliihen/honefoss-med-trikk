@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Level } from './volume';
 import type { Sim, Tram } from '../sim/sim';
 
 /**
@@ -9,18 +10,19 @@ const TRAMS = 4, HEAR = 320;
 interface TramVoice { id: number; pan: PannerNode; roll: GainNode; rollF: BiquadFilterNode; whine: GainNode; wo: OscillatorNode[]; squeal: GainNode; so: OscillatorNode; hum: GainNode }
 
 export class Sound {
-  on = localStorage.getItem('sound') !== 'off';
+  level = new Level('sound', true);
   private ctx: AudioContext | null = null; private master!: GainNode; private brown!: AudioBuffer;
   private trams: TramVoice[] = []; private seen = new Map<number, { state: string; doors: number; ring: number }>();
   private real = 0; private ear = new THREE.Vector3(); private fwd = new THREE.Vector3(); private up = new THREE.Vector3();
   private a = { x: 0, y: 0, z: 0 }; private b = { x: 0, y: 0, z: 0 };
 
   /** Call from a user gesture: browsers only start audio after one. */
-  wake() { if (!this.on) return; if (!this.ctx) this.build(); else if (this.ctx.state === 'suspended') void this.ctx.resume(); }
-  toggle() { this.on = !this.on; localStorage.setItem('sound', this.on ? 'on' : 'off'); if (this.on) this.wake(); else void this.ctx?.suspend(); return this.on; }
+  wake() { if (!this.level.on) return; if (!this.ctx) this.build(); else if (this.ctx.state === 'suspended') void this.ctx.resume(); }
+  /** After a change in `level`. How loud is read every frame. */
+  apply() { if (this.level.on) this.wake(); else void this.ctx?.suspend(); }
   /** Silence while another page covers the town. */
   mute() { if (this.ctx?.state === 'running') this.master.gain.setTargetAtTime(0, this.ctx.currentTime, .15); }
-  hide(hidden: boolean) { if (!this.ctx) return; if (hidden || !this.on) void this.ctx.suspend(); else void this.ctx.resume(); }
+  hide(hidden: boolean) { if (!this.ctx) return; if (hidden || !this.level.on) void this.ctx.suspend(); else void this.ctx.resume(); }
 
   private build() {
     const C = this.ctx = new AudioContext(); this.master = C.createGain(); this.master.gain.value = 0;
@@ -52,7 +54,7 @@ export class Sound {
   }
 
   /** Never lets an audio hiccup stop the frame loop. */
-  update(dt: number, sim: Sim, cam: THREE.Camera, focus: THREE.Vector3, D: number, running: boolean, mute: boolean) { try { this.run(dt, sim, cam, focus, D, running, mute); } catch (err) { console.warn('sound', err); this.on = false; void this.ctx?.suspend(); } }
+  update(dt: number, sim: Sim, cam: THREE.Camera, focus: THREE.Vector3, D: number, running: boolean, mute: boolean) { try { this.run(dt, sim, cam, focus, D, running, mute); } catch (err) { console.warn('sound', err); this.level.on = false; void this.ctx?.suspend(); } }
   private run(dt: number, sim: Sim, cam: THREE.Camera, focus: THREE.Vector3, D: number, running: boolean, mute: boolean) {
     const C = this.ctx; if (!C || C.state !== 'running') return; const t = C.currentTime; this.real += dt;
     // the ear sits between the focus and the camera, at most 45 m from the focus; far-out views fade to silence
@@ -60,7 +62,7 @@ export class Sound {
     cam.getWorldDirection(this.fwd); this.up.set(0, 1, 0).applyQuaternion(cam.quaternion); const li = C.listener;
     if (li.positionX) { li.positionX.setTargetAtTime(e.x, t, .05); li.positionY.setTargetAtTime(e.y, t, .05); li.positionZ.setTargetAtTime(e.z, t, .05); li.forwardX.setTargetAtTime(this.fwd.x, t, .05); li.forwardY.setTargetAtTime(this.fwd.y, t, .05); li.forwardZ.setTargetAtTime(this.fwd.z, t, .05); li.upX.setTargetAtTime(this.up.x, t, .05); li.upY.setTargetAtTime(this.up.y, t, .05); li.upZ.setTargetAtTime(this.up.z, t, .05); }
     else { li.setPosition(e.x, e.y, e.z); li.setOrientation(this.fwd.x, this.fwd.y, this.fwd.z, this.up.x, this.up.y, this.up.z); }
-    this.master.gain.setTargetAtTime(mute ? 0 : .9 * THREE.MathUtils.clamp((1100 - D) / 800, 0, 1), t, .25);
+    this.master.gain.setTargetAtTime(mute ? 0 : .9 * this.level.gain * THREE.MathUtils.clamp((1100 - D) / 800, 0, 1), t, .25);
 
     // trams: the nearest few get a voice; a voice keeps its tram while it stays in range
     const near = sim.trams.map(tr => { tr.path.at(tr.s - 16, this.a); return { tr, x: this.a.x, y: this.a.y + 1, z: this.a.z, d: Math.hypot(this.a.x - e.x, this.a.y - e.y, this.a.z - e.z) }; }).filter(o => o.d < HEAR && o.tr.state !== 'idle').sort((p, q) => p.d - q.d).slice(0, TRAMS);

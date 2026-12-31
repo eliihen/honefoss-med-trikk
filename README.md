@@ -25,6 +25,8 @@ Kartdataene ligger ferdig i `public/data`, så siden trenger ingen nøkler eller
 - `src/sim/roundabout.ts`, `src/world/roundabout.ts` – rundkjøringen ved Kvernbergsund bru etter nederlandsk mønster: sykkelvei rundt, trikken gjennom midtøya og et basseng med en elg etter Skule Waksviks «Elgen» på Søndre torv (`src/world/elk.ts`). Følger valget for byplanen.
 - `src/sim/eikliSite.ts`, `src/world/eikliSite.ts` – boligene, gårdsrommet og trærne på Eikli etter illustrasjonsplanen i Byplan 431 (fra fase 2).
 - `src/world/lloydsSquares.ts` – Tømmertorget og Pipeplassen ved Lloyds. Følger valget for den nye Lloyds-utbyggingen.
+- `src/ui/mixer.ts` – lydknappen og menyen under den, med volum for bylyd og musikk, og musikkspilleren.
+- `src/actors/music.ts` – bakgrunnsmusikken, som er av til den slås på i menyen under lydknappen. Filene i `public/music` lages av `pipeline/music.sh`.
 - `src/ui/trip.ts` – «Din reise». `src/ui/freq.ts` – undersiden `#frekvens`.
 - `src/ui`, `src/camera.ts`, `src/main.ts` – kart, tekster, kamera og bildeløkka.
 - `pipeline` – Python som lager `public/data` på nytt fra åpne kartdata (`npm run data`, krever `.venv`, se importene).
@@ -36,3 +38,5 @@ Lenker: `?t=7.5` velger klokkeslett, `?fase=2` velger fase.
 ## Kilder
 
 Terreng- og overflatemodell: © Kartverket. Bygninger, veier, jernbane, vann og arealbruk: © OpenStreetMap contributors (ODbL). Sykkelveier, bruer og torg: tegnet etter kartene i Byplan 431 for Hønefoss. Tømmertorget og Pipeplassen: tegnet etter Snøhettas «Mulighetsstudie Lloyds marked», revisjon 2 (2019).
+
+Musikk: [OpenMSX](https://github.com/OpenTTD/OpenMSX), © 2010–2021 OpenMSX Authors, GPL v2, spilt inn med lydbiblioteket FluidR3 (MIT). Låtliste, MIDI-kilder og lisenser ligger i `public/music/`.
