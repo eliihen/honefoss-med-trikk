@@ -2,9 +2,14 @@
 
 Trikk i Hønefoss is a 1:1 model of a real town, and much of it was built by prompting [Claude Code](https://code.claude.com/docs/en/quickstart). This guide shows how to model a building the same way and send it as a pull request. You do not need to know Three.js, but you do need to look closely at the result: Claude is good at measuring and drawing, and you are the one who can tell whether it looks like Hønefoss.
 
+> [!IMPORTANT]
+> **Only landmarks and major future developments are accepted.** A new building must be one that people in Hønefoss would recognise as a landmark, or part of a major planned development in the city. Pull requests with ordinary houses will be turned down, however well they are made. This is for performance: every hand-made model makes the page slower to open and heavier to run, especially on phones.
+>
+> If you are not sure whether a building qualifies, [open an issue](https://github.com/eliihen/honefoss-med-trikk/issues) and ask before you start.
+
 The short version:
 
-1. Pick one building, or one small block.
+1. Pick one landmark or major future development.
 2. Have Claude collect photos and laser scan heights **before** it draws anything.
 3. Compare the model with the photos in the browser, and correct it.
 4. Send a pull request with pictures, sources and a list of what was guessed.
@@ -29,9 +34,10 @@ If you use [Claude Code in the cloud](https://code.claude.com/docs/en/claude-cod
 
 ## Pick a building
 
-- **Look for generic ones.** They have plain walls and simple roofs. A building with a model of its own has its OpenStreetMap id in `HERO` in `src/world/centre.ts`, directly or through one of the lists there.
+- **Choose a landmark or a major future development.** Nothing else is accepted, for performance reasons. The detailed blocks of ordinary houses already in the city centre are not a precedent for more.
+- **Check that it is still generic.** Generic buildings have plain walls and simple roofs. A building with a model of its own has its OpenStreetMap id in `HERO` in `src/world/centre.ts`, directly or through one of the lists there.
 - **Name it exactly.** Give the street address and, if you can, the OpenStreetMap id. Click the building with the query tool on [openstreetmap.org](https://www.openstreetmap.org/#map=17/60.1680/10.2570); the id is the number in the address `/way/<id>`.
-- **Keep it small.** One building or block is easy to review. Look through the [open pull requests](https://github.com/eliihen/honefoss-med-trikk/pulls) first, and open an issue before you start on a whole neighbourhood, a planned development or anything that moves a tram track.
+- **Keep it small.** One building is easy to review. Look through the [open pull requests](https://github.com/eliihen/honefoss-med-trikk/pulls) first, and open an issue before you start on a planned development or anything that moves a tram track.
 
 ## Prompt Claude
 
@@ -66,8 +72,8 @@ If you have your own photos, give them to Claude. Photos of the back and the yar
 ```text
 Model it from those measurements and photos.
 
-- Use the existing toolkits (blockkit.ts for ordinary town houses, kit.ts for
-  the rest) and follow how the neighbouring buildings are done.
+- Use the existing toolkits (blockkit.ts for houses with ordinary walls and
+  roofs, kit.ts for the rest) and follow how the neighbouring buildings are done.
 - Take heights from the laser scan, not from the photos or from what is usual.
 - Mark everything that no photo or scan shows with "guess" in the code.
 - Add the id to the right list so that the generic building disappears, and keep
@@ -156,7 +162,7 @@ Claude needs the [GitHub CLI](https://cli.github.com/) signed in (`gh auth login
 Write the description so that someone who has not followed your work can judge it:
 
 ```markdown
-What is modelled, and where.
+What is modelled, where, and why it is a landmark or a major future development.
 
 ## Before and after
 Pictures from the same spot. Add ?fixed to the address for even quality.

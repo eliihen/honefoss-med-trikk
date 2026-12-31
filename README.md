@@ -13,7 +13,7 @@ Kartdataene ligger ferdig i `public/data`, så siden trenger ingen nøkler eller
 
 ## Bidra
 
-Vil du modellere et hus eller rette en feil? [CONTRIBUTING.md](CONTRIBUTING.md) (på engelsk) viser hvordan du bruker Claude med referansebilder og laserskanning, og hvordan du sender en pull request.
+Vil du modellere et landemerke eller en stor framtidig utbygging, eller rette en feil? Av hensyn til ytelsen tar vi ikke imot modeller av andre bygninger. [CONTRIBUTING.md](CONTRIBUTING.md) (på engelsk) viser hvordan du bruker Claude med referansebilder og laserskanning, og hvordan du sender en pull request.
 
 ## Oppbygging
 
