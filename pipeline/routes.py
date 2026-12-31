@@ -6,6 +6,7 @@ from scipy.interpolate import CubicSpline
 from scipy.spatial import cKDTree
 from graph import *
 from height import Height
+import ciro
 STEP, HALF, PLAT, TRAM = 2.0, 1.75, 36.0, 32.0
 S = {  # id: (name, lat, lon) anchors from the brief
  "hverv": ("Hvervenmoen P+R", 60.1446, 10.2574), "syk": ("Sykehuset", 60.1483, 10.2549), "univ": ("Universitetet", 60.1529, 10.2621),
@@ -138,7 +139,7 @@ class Line:
     """One centreline with heights. Later lines copy the height of earlier ones wherever they share track."""
     done = []
     def __init__(s, name, segs, grade=.062, cross=None, north=False):
-        s.name = name; s.Q, s.F = aside(*build(segs)) if north else build(segs); s.z = profile(s.Q, s.F, grade=grade)
+        s.name = name; s.Q, s.F = ciro.reroute(*(aside(*build(segs)) if north else build(segs)), STEP); s.z = profile(s.Q, s.F, grade=grade)
         if cross is not None:                                  # where the line runs over its own tracks: both at the same height
             d = np.hypot(*(s.Q - cross).T); m = d < 6; f = np.clip(1 - (d - 8) / 40, 0, 1); g = np.split(np.where(d < 48)[0], np.where(np.diff(np.where(d < 48)[0]) > 1)[0] + 1); z0 = float(s.z[m].mean())
             for a in g: k = a[np.argmin(d[a])]; print("   crossing itself at", s.Q[k].round(), "height", s.z[k].round(2), "->", round(z0, 2)); s.z[a] += (z0 - s.z[k]) * f[a] * f[a] * (3 - 2 * f[a])
