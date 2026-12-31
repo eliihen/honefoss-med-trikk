@@ -1,4 +1,4 @@
-import { expect, test, vi } from 'vitest'; import { ask, fit, later, mount, PAD, PAGE, type Panel, pages, paint, shelves } from '../src/world/atlas';
+import { expect, test, vi } from 'vitest'; import * as THREE from 'three'; import { ask, behind, FAR, fit, later, left, mount, opening, PAD, PAGE, type Panel, pages, paint, shelves } from '../src/world/atlas';
 let s = 5; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, walls = Array.from({ length: 400 }, () => ({ w: Math.ceil(20 + rnd() * rnd() * 1500), h: Math.ceil(20 + rnd() * rnd() * 900) }));
 test('walls on a page never overlap and stay inside it', () => {
   for (const { l, width } of pages(walls)) {
@@ -19,4 +19,15 @@ test('walls are painted and shown also when their turn comes before the kit is f
     const early = [wall(), wall()], late = [wall()]; for (const p of early) ask(p); while (!paint(5)); for (const p of late) ask(p);
     const meshes = mount([...early, ...late]); expect(meshes.some(m => m.visible)).toBe(false); while (!paint(5)); expect(meshes.every(m => m.visible)).toBe(true); expect(drawn).toBe(3);
   } finally { vi.unstubAllGlobals(); }
+});
+test('walls out of the opening picture wait for the background, have a colour meanwhile, and the ones wanted first are painted first', () => {
+  const canvas = () => ({ width: 8, height: 8, getContext: () => ({ drawImage() {} }) }) as unknown as HTMLCanvasElement; vi.stubGlobal('document', { createElement: canvas });
+  try {
+    const drawn: number[] = [], wall = (x: number): Panel => ({ w: 1500, h: 1500, pos: [x, 0, 0, x + 1, 0, 0, x + 1, 1, 0], nor: [0, 0, 1, 0, 0, 1, 0, 0, 1], uv: [0, 0, 1, 0, 1, 1], draw: () => { drawn.push(x); return [canvas(), canvas()]; } });
+    opening(s => s.center.x < 10); const all = [900, 0, 500, 5].map(wall); for (const p of all) ask(p); const meshes = mount(all), hidden = [wall(1)]; hidden.forEach(ask); mount(hidden, false); opening(null);
+    while (!paint(5)); expect(drawn).toEqual([0, 5]); expect(left()).toBe(3); expect(meshes.every(m => m.visible)).toBe(true); const plain = meshes[3].material.map; expect((plain!.image as { width: number }).width).toBe(1);
+    // before the page opens only what is in the picture after all
+    const sent: THREE.Texture[] = [], want = (seen: number) => (_: THREE.Mesh, b: THREE.Sphere[]) => b[0].center.x + (Math.abs(b[0].center.x - seen) < 2 ? 0 : FAR); while (!behind(5, want(500), t => sent.push(t), true)); expect(drawn).toEqual([0, 5, 500]); expect(sent.length).toBe(2);
+    while (!behind(5, want(-99), t => sent.push(t))); expect(drawn).toEqual([0, 5, 500, 1, 900]); expect(left()).toBe(0); expect(meshes.some(m => m.material.map === plain)).toBe(false); expect(sent.length).toBe(6);
+  } finally { opening(null); vi.unstubAllGlobals(); }
 });

@@ -2,10 +2,11 @@ import * as THREE from 'three'; import type { Ground, Patch } from './terrain'; 
 import { buildDevelopments, developmentClear } from './developments'; import { tippenSite } from '../sim/tippen';
 import { handlingensMenn } from './banner';
 import { buildKuben } from './kuben';
-import { Alles, ALLES_BUILDINGS, allesClear } from './alles';
+import type { AdScreen } from './adscreen'; import { Alles, ALLES_BUILDINGS, allesClear } from './alles';
 import { BRUTORGET_BUILDINGS, brutorgetClear, buildBrutorget } from './brutorget';
 import { buildSentrum, SENTRUM_BUILDINGS, sentrumClear } from './sentrum';
 import { buildK13, k13Clear } from './k13';
+import { BLOCK_BUILDINGS, blocksClear } from './blockplan'; import { torvBlocks } from './blocksTorv'; import { stabellsBlocks } from './blocksStabells'; import { stangBlocks } from './blocksStang'; import { vestBlocks } from './blocksVest';
 import { buildTorv, TORV_BUILDINGS, torvClear } from './torv';
 import { ARENA_BUILDINGS, arenaClear } from './arena';
 import { KARTVERKET_BUILDINGS, kartverketClear } from './kartverket';
@@ -19,13 +20,13 @@ import { PLACES_BUILDINGS, placesClear } from './places'; import { buildKvartale
 import { buildNordretorv } from './nordretorv'; import { NORDRETORV_BUILDINGS, nordretorvClear } from './nordretorvplan';
 import { buildStation, STATION_BUILDINGS, stationClear } from './station';
 /** Buildings modelled by hand here instead of from the general footprint code. */
-export const HERO = new Set([...PLACES_BUILDINGS, ...TWIST_BUILDINGS, ...RINGKOLLEN_BUILDINGS, ...GLASS_BUILDINGS, ...PRISON_BUILDINGS, ...KARTVERKET_BUILDINGS, ...FACTORY_BUILDINGS, ...KVARTALET_BUILDINGS, ...ARENA_BUILDINGS, ...TORV_BUILDINGS, ...SENTRUM_BUILDINGS, ...STATION_BUILDINGS, ...NORDRETORV_BUILDINGS, 300732964, 206371586, 681415635, 188693681, 188693683, 188693684, 188693685, 540256987, ...ALLES_BUILDINGS, ...BRUTORGET_BUILDINGS, 690055737, 706934034, 706934041, 706934048, 708180093, 1041658692, 690055736, 707085373, 707085374]);
+export const HERO = new Set([...PLACES_BUILDINGS, ...TWIST_BUILDINGS, ...RINGKOLLEN_BUILDINGS, ...GLASS_BUILDINGS, ...PRISON_BUILDINGS, ...KARTVERKET_BUILDINGS, ...FACTORY_BUILDINGS, ...KVARTALET_BUILDINGS, ...ARENA_BUILDINGS, ...TORV_BUILDINGS, ...SENTRUM_BUILDINGS, ...STATION_BUILDINGS, ...NORDRETORV_BUILDINGS, 300732964, 206371586, 681415635, 188693681, 188693683, 188693684, 188693685, 540256987, ...ALLES_BUILDINGS, ...BRUTORGET_BUILDINGS, 690055737, 706934034, 706934041, 706934048, 708180093, 1041658692, 690055736, 707085373, 707085374, ...BLOCK_BUILDINGS]);
 /** Bridges drawn here; the general code only keeps their deck heights. */
 export const heroBridge = (b: { name: string; k: string; p: number[] }) => /Hønefoss bru|Begna bru/.test(b.name) || (b.k === 'path' && Math.hypot(b.p[0] - 6.9, b.p[1] - 69.6) < 2);
 /** Ground that is planted and parked by hand: no automatic trees or cars. */
 const inside = (x: number, n: number, p: P2[]) => { let r = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > n) !== (p[j][1] > n) && x < (p[j][0] - p[i][0]) * (n - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) r = !r; return r; };
 const CLEAR: P2[] = [[-66, -48], [-14, -100], [6, -100], [40, -72], [92, -52], [90, -20], [60, 0], [56, 20], [26, 70], [6, 76], [-2, 100], [-40, 100], [-50, 98], [-114, 100], [-114, -48]];
-export const heroClear = (x: number, z: number) => placesClear(x, z) || nordretorvClear(x, z) || twistClear(x, z) || ringkollenClear(x, z) || glassClear(x, z) || pierClear(x, z) || prisonClear(x, z) || arenaClear(x, z) || factoryClear(x, z) || kartverketClear(x, z) || torvClear(x, z) || stationClear(x, z) || k13Clear(x, z) || sentrumClear(x, z) || developmentClear(x, z) || allesClear(x, z) || brutorgetClear(x, z) || inside(x, -z, CLEAR) || (x > -100 && x < -40 && -z > 122 && -z < 156) || (x > -240 && x < -110 && -z > 100 && -z < 160);
+export const heroClear = (x: number, z: number) => placesClear(x, z) || nordretorvClear(x, z) || twistClear(x, z) || ringkollenClear(x, z) || glassClear(x, z) || pierClear(x, z) || prisonClear(x, z) || arenaClear(x, z) || factoryClear(x, z) || kartverketClear(x, z) || torvClear(x, z) || stationClear(x, z) || k13Clear(x, z) || sentrumClear(x, z) || developmentClear(x, z) || allesClear(x, z) || brutorgetClear(x, z) || blocksClear(x, z) || inside(x, -z, CLEAR) || (x > -100 && x < -40 && -z > 122 && -z < 156) || (x > -240 && x < -110 && -z > 100 && -z < 160);
 /** The street runs level up to the bridge deck; the scan has the bank of the tailrace here instead. */
 export const fillBridgehead = (p: Patch) => p.fill([[-66.5, -18], [-61.6, -12.5], [-60.7, -7.6], [-55, -6.6], [-45.5, -9.6], [-45.5, -16]], e => 74.68 + .65 * Math.min(1, Math.max(0, (-54 - e) / 6)));
 const BRICK = '#d68e79', WHITE = '#e4e0d6';
@@ -47,12 +48,12 @@ export class Centre {
       #include <colorspace_fragment>
       }` });
   }
-  /** Puts up the buildings, one at a time. */
+  /** Puts up the buildings, one at a time. Phase, Lloyds and Tippen must be set first: walls that are not shown at the start are painted later. */
   *build(carMat: THREE.Material, time: { value: number }) {
     const K = this.kit, G = this.G; buildStation(K, this.existing, (x, n) => this.h(x, n)); yield;
     for (const part of [this.gable, this.south, this.factory, this.small, this.gledeshuset, this.shops, this.church, this.townHall, this.bridge, this.river, this.viaduct, this.far]) { part.call(this); yield; }
-    this.street(carMat); yield; this.plants(); yield; const alles = new Alles(K, this.existing, this.planned); alles.ground = (x, n) => this.h(x, n); yield* alles.build(); buildBrutorget(K, G); yield; buildKuben(K); yield; buildSentrum(K, G); yield; buildK13(K, G); yield; const torv = buildTorv(K, this.planned, G, time); this.lamps.push(...torv.lamps); yield; buildKvartalet(K, G); yield; buildNordretorv(K, this.existing, G); yield; this.memorial = new Memorial(G); this.group.add(this.memorial.group); yield; K.finish(); yield; this.lot.finish(); this.group.add(this.lot.group); yield; this.lampGlow(this.group, this.lamps); this.lampGlow(this.lot.group, this.lotLamps); this.lampGlow(this.planned.group, torv.newLamps); this.lampGlow(this.planned.group, torv.bulbs, .55);
-    yield* buildDevelopments(this.planned, G, this.lloydsNew); for (const k of [this.planned, this.existing, this.lloydsNew, this.lloydsNow]) { k.finish(); this.group.add(k.group); yield; } this.setPhase(3);
+    this.street(carMat); yield; this.plants(); yield; const alles = new Alles(K, this.existing, this.planned); alles.ground = (x, n) => this.h(x, n); yield* alles.build(); this.ads = alles.ads; buildBrutorget(K, G); yield; buildKuben(K); yield; buildSentrum(K, G); yield; buildK13(K, G); yield; const torv = buildTorv(K, this.planned, G, time); this.lamps.push(...torv.lamps); yield; buildKvartalet(K, G); yield; buildNordretorv(K, G); yield; const h = (x: number, n: number) => this.h(x, n); yield* torvBlocks(K, this.existing, h); yield; yield* stabellsBlocks(K, h); yield; yield* stangBlocks(K, h); yield; yield* vestBlocks(K, h); yield; this.memorial = new Memorial(G); this.group.add(this.memorial.group); yield; K.finish(); yield; this.lot.finish(); this.group.add(this.lot.group); yield; this.lampGlow(this.group, this.lamps); this.lampGlow(this.lot.group, this.lotLamps); this.lampGlow(this.planned.group, torv.newLamps); this.lampGlow(this.planned.group, torv.bulbs, .55);
+    yield* buildDevelopments(this.planned, G, this.lloydsNew); for (const k of [this.planned, this.existing, this.lloydsNew, this.lloydsNow]) { k.finish(); this.group.add(k.group); yield; } this.setPhase(this.phase);
   }
   private h(x: number, n: number) { return this.G.h(x, -n); }
   /** The kit for something that stands here today. */
@@ -423,5 +424,8 @@ export class Centre {
     const m = new THREE.Mesh(f.geometry(), this.leaf); m.castShadow = true; m.receiveShadow = false; this.group.add(m); const o = new THREE.Mesh(lot.geometry(), this.leaf); o.castShadow = true; this.lot.group.add(o);
   }
   private lampGlow(to: THREE.Group, lamps: P3[], size = 5) { if (!lamps.length) return; const p = new Float32Array(lamps.flatMap(([x, n, y]) => [x, y, -n])), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d')!, r = q.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,236,200,1)'); r.addColorStop(.2, 'rgba(255,210,140,.6)'); r.addColorStop(1, 'rgba(255,190,110,0)'); q.fillStyle = r; q.fillRect(0, 0, 64, 64); const glow = new THREE.Points(g, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(c), size, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); glow.renderOrder = 6; to.add(glow); this.glows.push(glow); }
+  /** The advertisements on Alles kulturhus, which only exist with the plan. */
+  ads: AdScreen | null = null;
+  advertise(night: number, dt: number, cam: THREE.Vector3, reduced: boolean) { if (this.phase > 0) this.ads?.update(night, dt, cam, reduced); }
   update(night: number, amb: number, dist: number) { this.kit.light(night, amb); this.memorial.update(night); for (const k of [this.planned, this.existing, this.lloydsNew, this.lloydsNow, this.lot]) k.light(night, amb); for (const o of this.glows) { o.visible = night > .05; (o.material as THREE.PointsMaterial).opacity = night; } this.group.visible = dist < 3200; }
 }

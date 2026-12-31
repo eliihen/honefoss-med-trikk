@@ -281,6 +281,8 @@ export class Sim {
     let bc = 1e9; for (let i = 0; i < 4; i++) { const k = Math.abs(doorU(c.side, i) - u) + t.queue[i].length * 1.1; if (k < bc) { bc = k; d = i; } }
     let best = -1, bd = 1e9; for (const i of t.free) { const p = this.placeOf(t, i), k = Math.abs(p[0] - doorU(c.side, d)) + (p[2] ? 0 : 3) + (r.kind && p[2] ? 50 : 0) + ((r.seed * 97 + i * 31) % 7) * .5; if (k < bd) { bd = k; best = i; } }
     t.free.delete(best); r.place = best; r.tram = t; r.state = RS.Boarding; r.released = false; r.door = d; r.u = u; r.l = c.side * (HALF_W + r.pl);
+    // walk from where the rider stands: the tram does not always stop in the middle of the platform
+    for (let i = 0; i < 4; i++) { const o = local(t.path, t.s, r.u, 0, scratch), x = r.x - o.x, z = r.z - o.z; r.u -= x * o.hx + z * o.hz; r.l = z * o.hx - x * o.hz; }
     const n = t.queue[d].filter(o => o.state === RS.Boarding).length, sgn = n % 2 ? 1 : -1;
     r.way = [[doorU(c.side, d) + sgn * (.95 + .32 * Math.floor(n / 2)), c.side * (HALF_W + .55 + .16 * (n % 3))]]; t.queue[d].push(r); t.riders.push(r); this.counts.boarded++;
   }
@@ -434,7 +436,7 @@ export class Sim {
       if (L <= m) { r.u = w[0]; r.l = w[1]; r.way.shift(); } else { r.u += du / L * m; r.l += dl / L * m; r.walk = 1; r.phase += m * 4.2; }
       const o = local(t.path, t.s, r.u, r.l, scratch); if (L > .05) this.face(r, (o.hx * -du - o.hz * dl) / L, (o.hz * -du + o.hx * dl) / L, dt * 1.6);
     }
-    const o = local(t.path, t.s, Math.max(0, Math.min(TRAM_LEN, r.u)), r.l, scratch); r.x = o.x; r.z = o.z;
+    const o = local(t.path, t.s, r.state === RS.Boarding ? r.u : Math.max(0, Math.min(TRAM_LEN, r.u)), r.l, scratch); r.x = o.x; r.z = o.z;
     const inside = 1 - Math.min(1, Math.max(0, (Math.abs(r.l) - 1.1) / .4)); r.y = o.y + PLAT_H + (FIT.floor - PLAT_H) * inside;
     if (r.state === RS.Boarding && r.released && !r.way.length) r.state = RS.Riding;
     if (r.state === RS.Riding) { const p = this.placeOf(t, r.place); r.sit = p[2]; r.hx = o.hx * p[3]; r.hz = o.hz * p[3]; }

@@ -2,6 +2,7 @@
 import json, math, sys
 import numpy as np
 from scipy.ndimage import binary_dilation, binary_erosion, gaussian_filter1d
+from scipy.interpolate import CubicSpline
 from scipy.spatial import cKDTree
 from graph import *
 from height import Height
@@ -48,6 +49,17 @@ def build(segs):
     d = np.r_[0, np.cumsum(np.hypot(*np.diff(Q, axis=0).T))]; s = np.arange(0, d[-1], STEP)
     k = np.clip(np.round(np.interp(s, d, np.arange(len(d)))).astype(int), 0, len(fl) - 1)
     return np.c_[np.interp(s, d, Q[:, 0]), np.interp(s, d, Q[:, 1])], fl[k]
+
+# In Strandgata the street's centreline cuts the corner of number 2, a house the map data lacks. The northbound track passes south of it:
+# metres along the line from the point nearest STRANDGATA_2, and metres to the right there.
+STRANDGATA_2 = (104.4, 193.0)
+ASIDE = np.array([(-48, 0.00), (-42, 0.01), (-36, 0.06), (-30, 0.23), (-24, 0.57), (-18, 1.11), (-12, 1.89), (-6, 2.82), (0, 3.40), (6, 3.37), (12, 2.90), (18, 2.29), (24, 1.67), (30, 1.04), (36, 0.47), (42, 0.10), (48, 0.00), (50, 0.00)])
+def aside(Q, F, p=STRANDGATA_2, knots=ASIDE):
+    """Move a line to the right past a point, easing in and out, and space it STEP m apart again."""
+    s = (np.arange(len(Q)) - np.argmin(np.hypot(*(Q - np.array(p)).T))) * STEP; o = np.where((s > knots[0, 0]) & (s < knots[-1, 0]), CubicSpline(*knots.T, bc_type="clamped")(s), 0)
+    t = np.gradient(Q, axis=0); t /= np.hypot(*t.T)[:, None]; X = Q + np.c_[t[:, 1], -t[:, 0]] * o[:, None]
+    d = np.r_[0, np.cumsum(np.hypot(*np.diff(X, axis=0).T))]; g = np.arange(0, d[-1], STEP); k = np.clip(np.round(np.interp(g, d, np.arange(len(d)))).astype(int), 0, len(d) - 1)
+    return np.c_[np.interp(g, d, X[:, 0]), np.interp(g, d, X[:, 1])], F[k]
 
 def fillet(P, st=4.):
     """Straight lines between corners (x, y, radius), with an arc in every corner; a point about every st metres."""
@@ -125,8 +137,8 @@ def report(name, Q, z, F):
 class Line:
     """One centreline with heights. Later lines copy the height of earlier ones wherever they share track."""
     done = []
-    def __init__(s, name, segs, grade=.062, cross=None):
-        s.name = name; s.Q, s.F = build(segs); s.z = profile(s.Q, s.F, grade=grade)
+    def __init__(s, name, segs, grade=.062, cross=None, north=False):
+        s.name = name; s.Q, s.F = aside(*build(segs)) if north else build(segs); s.z = profile(s.Q, s.F, grade=grade)
         if cross is not None:                                  # where the line runs over its own tracks: both at the same height
             d = np.hypot(*(s.Q - cross).T); m = d < 6; f = np.clip(1 - (d - 8) / 40, 0, 1); g = np.split(np.where(d < 48)[0], np.where(np.diff(np.where(d < 48)[0]) > 1)[0] + 1); z0 = float(s.z[m].mean())
             for a in g: k = a[np.argmin(d[a])]; print("   crossing itself at", s.Q[k].round(), "height", s.z[k].round(2), "->", round(z0, 2)); s.z[a] += (z0 - s.z[k]) * f[a] * f[a] * (3 - 2 * f[a])
@@ -154,9 +166,9 @@ def track(l, s0, s1, offs, back=False):
     return np.c_[np.interp(g, d, X[:, 0]), np.interp(g, d, X[:, 1]), gaussian_filter1d(np.interp(g, d, z), 4, mode="nearest")], np.c_[F, sw][k]
 
 def main():
-    blue = Line("blue", A + BLUE_MID); blueN = Line("blue north", A + BLUE_N); red = Line("red + Heradsbygda", RED_A + SCHJ + CLIMB + WEST + LOOP + rev(CLIMB) + rev(SCHJ) + rev(RED_A), cross=CROSS)
+    blue = Line("blue", A + BLUE_MID); blueN = Line("blue north", A + BLUE_N, north=True); red = Line("red + Heradsbygda", RED_A + SCHJ + CLIMB + WEST + LOOP + rev(CLIMB) + rev(SCHJ) + rev(RED_A), cross=CROSS)
     jev = Line("Jevnaker", ROA + JEV); hau = Line("Haugsbygd", ROA + HAUG, .065)
-    eggN = Line("Eggemoen north", EGG_N); eggS = Line("Eggemoen south", EGG_S)     # street running up Hvalsveien: 6.5 % on the centreline, under 7.5 % on the inside of curves, as on the steepest tram streets in Oslo and Trondheim
+    eggN = Line("Eggemoen north", EGG_N, north=True); eggS = Line("Eggemoen south", EGG_S)     # street running up Hvalsveien: 6.5 % on the centreline, under 7.5 % on the inside of curves, as on the steepest tram streets in Oslo and Trondheim
     half = red.s((-605, 65), 0, 9000); half2 = red.s((-605, 65), half + 3000)      # out and back passage of the station
     up_end, dn_beg = red.s((-681, 66), half - 200, half + 200), red.s((-681, 66), half2 - 200, half2 + 200)
     END = red.Q.shape[0] * STEP - STEP
