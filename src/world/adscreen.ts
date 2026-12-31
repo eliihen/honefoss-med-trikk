@@ -29,12 +29,6 @@ const elk = (g: G) => {
   const B = '#6b4a32', D = '#4f3524'; for (const x of [-78, -48, 52, 80]) { line(g, D, 15, [[x, -100], [x - 2, -8]]); } oval(g, B, 0, -138, 112, 56); oval(g, B, 62, -168, 58, 50); shape(g, B, [[80, -200], [140, -262], [168, -225], [110, -140]]); oval(g, B, 172, -240, 52, 27, .45); oval(g, D, 212, -218, 21, 19); shape(g, D, [[150, -215], [172, -210], [156, -168]]); oval(g, '#111', 168, -252, 5); shape(g, B, [[128, -262], [104, -290], [142, -276]]);
   for (const s of [-1, 1]) { const x = 142 + s * 10; line(g, '#c9a878', 12, [[x, -268], [x + s * 28, -306]]); shape(g, '#c9a878', [[x + s * 18, -296], [x + s * 86, -302], [x + s * 112, -346], [x + s * 84, -330], [x + s * 78, -364], [x + s * 56, -334], [x + s * 42, -362], [x + s * 24, -326]]); }
 };
-/** A hen facing right, feet at y = 0. peck: 0 to 1. */
-const hen = (g: G, peck: number) => {
-  for (const x of [-12, 20]) line(g, '#e08a1e', 8, [[x, -50], [x, 0], [x + 22, 0]]); shape(g, '#e9e1d2', [[-70, -90], [-140, -190], [-92, -180], [-70, -205], [-30, -120]]); oval(g, '#fbf7ee', 0, -100, 92, 66); oval(g, '#e9e1d2', -16, -98, 50, 34, .25);
-  at(g, 48, -122, peck * .9, () => { shape(g, '#fbf7ee', [[-28, 20], [8, -92], [52, -88], [40, 30]]); oval(g, '#fbf7ee', 30, -92, 30); for (let i = 0; i < 3; i++) oval(g, '#d3302a', 14 + i * 16, -124 - (i === 1 ? 6 : 0), 12); shape(g, '#f0a020', [[56, -100], [88, -88], [56, -80]]); oval(g, '#d3302a', 54, -66, 8, 14); oval(g, '#111', 38, -98, 5); });
-};
-
 const DRAW: Record<Ad, Draw> = {
   tram(g, t) {
     fill(g, '#ffd23f'); oval(g, '#ffe37e', 1080, 170, 250); fill(g, '#2f3b40', 0, 640, AD_W, 90); fill(g, '#aab4b8', 0, 636, AD_W, 8); line(g, '#4a5257', 4, [[0, 394], [AD_W, 394]]);
@@ -47,11 +41,6 @@ const DRAW: Record<Ad, Draw> = {
     if (behind) car(); at(g, x - 40, y + 50, .03 * Math.sin(t * 3.4), () => elk(g), .92); if (!behind) car();
     text(g, 'ELGENS', 60, 120, 138, '#fff', 'left', 600); text(g, 'KJØRESKOLE', 60, 250, 106, '#ffe37e', 'left', 600); text(g, 'Vi er best på', 62, 420, 60, '#fff', 'left', 560, false); text(g, 'rundkjøringer.', 62, 490, 60, '#fff', 'left', 560, false); if (t > 3) text(g, 'Vi tar én runde til.', 62, 620, 60, '#ffe37e', 'left', 560);
   },
-  hen(g, t) {
-    fill(g, '#bfe6f2'); fill(g, '#6d7a72', 860, 0, 460, AD_H); fill(g, '#eefaff', 915, 60, 350, 600); for (let i = 0; i < 30; i++) { const y = (i * 97 + t * 420) % 640; fill(g, i % 2 ? '#a9dcee' : '#cfeef8', 925 + (i * 53) % 325, 60 + y * .92, 9, 62); } fill(g, '#3a9cc0', 0, 640, AD_W, 90); for (let i = 0; i < 9; i++) oval(g, '#fff', 910 + i * 45, 648 + 7 * Math.sin(t * 6 + i * 2), 36, 22);
-    shape(g, '#7f8d84', [[560, 730], [590, 610], [850, 596], [880, 730]]); at(g, 700, 606, 0, () => hen(g, ss(Math.sin(t * 2.2), .5, .9)));
-    text(g, 'HØNEFOSS', 60, 120, 160, '#17324d', 'left', 780); text(g, 'Foss: 1', 64, 300, 88, '#17324d', 'left'); text(g, `Høner: ${t < 4 ? 0 : 1}`, 64, 405, 88, t < 4 ? '#17324d' : '#c22a34', 'left'); text(g, t < 4 ? 'Vi leter fortsatt.' : 'Endelig!', 64, 520, 64, '#17324d', 'left', 480, false);
-  },
   helmet(g, t) {
     fill(g, '#7c1f2b'); for (let i = 0; i < 12; i++) shape(g, '#8b2935', [[960, 420], [960 + 1400 * Math.cos(i * TAU / 12), 420 + 1400 * Math.sin(i * TAU / 12)], [960 + 1400 * Math.cos((i + .5) * TAU / 12), 420 + 1400 * Math.sin((i + .5) * TAU / 12)]]);
     // the horns come loose, for Vikings had none
@@ -60,27 +49,30 @@ const DRAW: Record<Ad, Draw> = {
     for (const s of [-1, 1]) { g.strokeStyle = '#7f8a93'; g.lineWidth = 26; g.beginPath(); g.ellipse(965 + s * 88, 498, 66, 48, 0, 0, TAU); g.stroke(); } shape(g, '#7f8a93', [[945, 440], [985, 440], [978, 590], [952, 590]]);
     text(g, 'HJELM TIL SALGS', 60, 110, 128, '#fff', 'left', 1200); text(g, 'Str. 16 meter.', 64, 290, 78, '#ffd98a', 'left', 600); text(g, 'Passer de fleste.', 64, 385, 70, '#fff', 'left', 600, false); if (t > 4.6) text(g, 'Horn følger ikke med.', 64, 640, 70, '#ffd98a', 'left', 760);
   },
-  bed(g, t) {
-    fill(g, '#dfe9ee'); const drift = (x: number, y: number, s: number) => { for (const [a, b, r] of [[0, 0, 46], [52, -20, 58], [112, 0, 44]]) oval(g, '#fff', x + a * s, y + b * s, r * s, r * s * .72); }; for (let i = 0; i < 4; i++) drift((i * 430 + t * -90 + 1720 * 2) % 1720 - 200, 270 + (i * 97) % 260, 1 + (i % 2) * .5);
-    fill(g, '#c22a34', 0, 0, AD_W, 190); text(g, 'SAVNET: SYKEHUSSENG', AD_W / 2, 100, 128, '#fff');
-    at(g, 850 + 40 * Math.sin(t * 1.1), 430 + 34 * Math.sin(t * 2.1), -.16 + .1 * Math.sin(t * 1.7), () => { line(g, '#8d979f', 14, [[-210, -110], [-210, 70]]); line(g, '#8d979f', 14, [[210, -60], [210, 70]]); card(g, '#8d979f', -215, 20, 430, 20, 8); card(g, '#fff', -200, -26, 400, 50, 16); card(g, '#5fa8c9', -70, -46, 275, 66, 18); card(g, '#fff', -196, -58, 104, 40, 18); for (const x of [-196, 196]) oval(g, '#2a2f32', x, 84, 18); for (let i = 0; i < 3; i++) line(g, '#9fb4bf', 9, [[262 + i * 14, -60 + i * 50], [350 + i * 14, -60 + i * 50]]); });
-    text(g, 'Sist sett i lufta', 60, 330, 66, '#17324d', 'left', 520); text(g, 'over Ringerike', 60, 405, 66, '#17324d', 'left', 520); text(g, 'sykehus.', 60, 480, 66, '#17324d', 'left', 520); fill(g, '#17324d', 0, 628, AD_W, 102); text(g, 'Finnerlønn: én natts god søvn', AD_W / 2, 680, 66, '#ffe37e');
+  driver(g, t) {
+    fill(g, '#f3ead7'); fill(g, '#1f5fa8', 0, 0, AD_W, 205); text(g, 'TRIKKEFØRER SØKES', AD_W / 2, 108, 136, '#fff'); text(g, 'Må like å kjøre rett fram.', 60, 290, 72, '#17324d', 'left', 740); fill(g, '#c9bfa8', 0, 668, AD_W, 62); fill(g, '#8d979f', 0, 668, AD_W, 7);
+    // the steering wheel goes in the bin, where it stays
+    const T = 2, k = Math.min(1, Math.max(0, (t - T) / 1.1)), rest = k >= 1, thud = rest ? Math.exp(-(t - T - 1.1) * 5) * Math.sin((t - T - 1.1) * 26) : 0, wheel = (x: number, y: number, a: number) => at(g, x, y, a, () => { g.strokeStyle = '#23282b'; g.lineWidth = 19; g.beginPath(); g.arc(0, 0, 74, 0, TAU); g.stroke(); for (const r of [0, 2.1, 4.2]) line(g, '#23282b', 15, [[0, 0], [70 * Math.sin(r + Math.PI), 70 * Math.cos(r + Math.PI)]]); oval(g, '#4a5257', 0, 0, 21); });
+    const hx = 862, hy = 462, bx = 1165; wheel(hx + (bx - hx) * k, hy - 8 * k - 4 * 150 * k * (1 - k) + (rest ? 6 * thud : 0), k * 8.2 + .06 * thud);
+    at(g, bx, 668, .05 * thud, () => { shape(g, '#5c6a63', [[-98, -205], [98, -205], [78, 0], [-78, 0]]); card(g, '#4a5751', -108, -222, 216, 26, 8); for (const x of [-46, 0, 46]) line(g, '#4a5751', 8, [[x, -175], [x * .82, -24]]); text(g, 'RATT', 0, -104, 50, '#fff', 'center', 130); });
+    // the new driver, with both arms up until the wheel is gone and then a salute
+    const up = 1 - ss(t, T, T + .35), sal = ss(t, T + 1.2, T + 1.6); at(g, 775, 668, 0, () => { for (const x of [-26, 26]) { line(g, '#1d2b4a', 32, [[x, -120], [x, -14]]); card(g, '#16191b', x - 19, -17, 50, 17, 7); } card(g, '#1f5fa8', -56, -262, 112, 156, 26); fill(g, '#f2c230', -5, -250, 10, 138);
+      line(g, '#1f5fa8', 26, [[42, -236], [88 - 20 * (1 - up), -205 - 20 * up + 60 * (1 - up)], [100 - 26 * (1 - up), -250 * up - 118 * (1 - up)]]); const ax = -88 + 22 * (1 - sal), ay = -165 - 60 * sal; line(g, '#1f5fa8', 26, [[-42, -236], [ax - 14 * sal, ay], [-74 + 40 * sal, -112 - 212 * sal]]); oval(g, '#ecc3a5', 0, -312, 47); oval(g, '#ecc3a5', -74 + 40 * sal, -108 - 224 * sal, 15); oval(g, '#ecc3a5', 100 - 26 * (1 - up), -254 * up - 110 * (1 - up), 15); card(g, '#1d2b4a', -50, -372, 104, 40, 14); shape(g, '#10182b', [[34, -340], [80, -330], [34, -328]]); oval(g, '#111', 22, -314, 5); line(g, '#9c5a44', 5, [[10, -288], [22, -284], [34, -290]]); }, .8);
+    if (t > T + 1.3) text(g, 'Ratt trengs ikke.', 60, 480, 80, '#c22a34', 'left', 580);
   },
   rail(g, t) {
-    fill(g, '#14213d'); for (let i = 0; i < 40; i++) oval(g, '#8fa3cf', (i * 211) % AD_W, 20 + (i * 83) % 330, 2.5); text(g, 'TOGET TIL OSLO', AD_W / 2, 110, 150, '#fff'); text(g, t < 4.4 ? 'Snart framme!*' : '* «Snart» er ikke et klokkeslett.', AD_W / 2, 245, t < 4.4 ? 96 : 72, '#ffd23f');
-    fill(g, '#0c1426', 0, 622, AD_W, 108); for (let x = 20; x < AD_W; x += 74) fill(g, '#6b5240', x, 626, 46, 16); fill(g, '#aab4b8', 0, 614, AD_W, 9);
-    // a snail in a conductor's cap
-    const x = 420 + 34 * t, w = 9 * Math.sin(t * 3.5); at(g, x, 612, 0, () => { g.fillStyle = '#d9b27c'; g.beginPath(); g.moveTo(-190 - w, 0); g.quadraticCurveTo(-60, -60, 90, -50); g.quadraticCurveTo(120, -170, 176, -176); g.quadraticCurveTo(236, -170, 224, -110); g.quadraticCurveTo(200, -10, 150 + w, 0); g.fill(); for (const u of [168, 204]) { line(g, '#d9b27c', 11, [[u, -165], [u + 26, -232]]); oval(g, '#fff', u + 28, -238, 15); oval(g, '#111', u + 33, -238, 6); } oval(g, '#c8472f', -20, -132, 118, 112); g.strokeStyle = '#8f2c1d'; g.lineWidth = 13; g.beginPath(); for (let i = 0; i <= 80; i++) { const a = i / 80 * TAU * 2.3, r = 8 + i * 1.12; g.lineTo(-20 + r * Math.cos(a), -132 + r * Math.sin(a)); } g.stroke(); card(g, '#1d2b4a', 128, -204, 74, 34, 8); fill(g, '#d3302a', 128, -180, 74, 9); shape(g, '#10182b', [[196, -174], [226, -168], [196, -166]]); line(g, '#e6cf9f', 8, [[196, -122], [208, -112], [221, -118]]); });
+    fill(g, '#f6d9a8'); oval(g, '#fbe9c8', 300, 520, 330, 330); fill(g, '#8fa07a', 0, 640, AD_W, 90); fill(g, '#6f6a62', 0, 652, AD_W, 40); for (let x = 12; x < AD_W; x += 62) fill(g, '#6b5240', x, 652, 34, 26); fill(g, '#aab4b8', 0, 643, AD_W, 10);
+    // the train looks out from behind the house, sees us and backs away, and nearly does it again
+    const C = 860, shake = t > 3.4 && t < 4 ? 5 * Math.sin(t * 34) : 0, out = 330 * ss(t, .9, 2.1) * (1 - ss(t, 5.9, 6.35)) + 95 * ss(t, 7, 7.3) * (1 - ss(t, 7.55, 7.8));
+    at(g, C + 25 - out + shake, 640, 0, () => { g.fillStyle = '#c8202c'; g.beginPath(); g.moveTo(0, -30); g.quadraticCurveTo(4, -120, 74, -196); g.quadraticCurveTo(112, -232, 190, -234); g.lineTo(700, -234); g.lineTo(700, -12); g.lineTo(26, -12); g.quadraticCurveTo(0, -14, 0, -30); g.fill(); shape(g, '#15202b', [[52, -138], [98, -196], [170, -206], [170, -128]]); fill(g, '#15202b', 206, -206, 494, 78); fill(g, '#e9ecee', 14, -72, 690, 12); for (const x of [120, 210]) oval(g, '#23282b', x, -8, 20);
+      // eyes in the windscreen, looking at the visitor and then away
+      const look = t < 3.4 ? -6 : 0, shut = t > 4.6 && t < 4.75 || t > 5 && t < 5.12; for (const x of [106, 146]) { oval(g, '#fff', x, -164, 17, shut ? 2 : 20); if (!shut) oval(g, '#111', x + look, -161, 8); } oval(g, '#fff3b0', 24, -52, 12); });
+    // the house, whose corner it never gets round
+    fill(g, '#a5543c', C, 250, AD_W - C, 402); for (let y = 262, r = 0; y < 640; y += 26, r++) for (let x = C + (r % 2 ? 0 : -28); x < AD_W; x += 56) fill(g, r * 7 % 3 ? '#b05f46' : '#9b4c35', Math.max(C, x + 2), y, Math.min(52, x + 54 - C), 22); fill(g, '#5d2f22', C, 250, 12, 402); shape(g, '#3b4146', [[C - 36, 262], [C + 60, 196], [AD_W, 196], [AD_W, 262]]); for (const x of [C + 80, C + 270]) { fill(g, '#f3ead7', x, 330, 120, 160); fill(g, '#2f4147', x + 10, 340, 46, 140); fill(g, '#2f4147', x + 64, 340, 46, 140); }
+    text(g, '168 år med midlertidig løsning.', AD_W / 2, 92, 92, '#17324d', 'center', 1240); if (t > 1.6) text(g, 'Rett rundt hjørnet!', 60, 250, 88, '#c8202c', 'left', 725);
   },
   screen(g, t) {
     fill(g, '#111417'); text(g, 'DENNE SKJERMEN', AD_W / 2, 135, 140, '#fff'); text(g, 'ER 96 KVADRATMETER', AD_W / 2, 280, 118, '#ff5c8a'); if (t > 2.2) text(g, 'og du så rett på den', AD_W / 2, 425, 86, '#fff', 'center', 1240, false); if (t > 4.4) { fill(g, '#ff5c8a', 0, 540, AD_W, 190); text(g, 'mens trikken din gikk.', AD_W / 2, 638, 104, '#111417'); }
-  },
-  alles(g, t) {
-    const q = g.createLinearGradient(0, 0, AD_W, AD_H); q.addColorStop(0, '#125a78'); q.addColorStop(.55, '#2397b0'); q.addColorStop(1, '#5cc0c4'); g.fillStyle = q; g.fillRect(0, 0, AD_W, AD_H);
-    // stage light and an audience
-    for (let i = 0; i < 5; i++) { const s = 60 * Math.sin(t * 1.3 + i * 1.9); shape(g, ['rgba(255,226,150,.3)', 'rgba(255,150,120,.26)', 'rgba(190,240,255,.28)'][i % 3], [[180 + i * 240, 0], [60 + i * 250 + s, 580], [240 + i * 250 + s, 580]]); }
-    text(g, 'ALLES', AD_W / 2, 190, 230, '#fff'); text(g, 'Også din.', AD_W / 2, 375, 100, '#ffe37e'); text(g, '(Ja, din også, du bakerst.)', AD_W / 2, 480, 56, '#fff', 'center', 1200, false);
-    for (let i = 0; i < 26; i++) { const x = 25 + i * 51, h = 60 + (i * 37) % 48 + 12 * Math.abs(Math.sin(t * 4 + i * 1.3)); oval(g, '#0b2a38', x, AD_H - h, 24); fill(g, '#0b2a38', x - 28, AD_H - h + 18, 56, h); if (i === 13) line(g, '#0b2a38', 13, [[x + 20, AD_H - h + 26], [x + 34, AD_H - h - 62 + 10 * Math.sin(t * 8)]]); }
   },
 };
 /** One ad as it looks t seconds in. */
