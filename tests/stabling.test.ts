@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { expect, test } from 'vitest';
-import { CAR, CARS_N, Rail, TRAIN_LEN } from '../src/sim/rail'; import { APRON, at, DAY, HALL, local, NIGHT, PLAT, PLATFORMS, ROAD, ROAD_HALF, Stabling, stablingMakesWay, STAND, TRACKS, YARD } from '../src/sim/stabling'; import { groundOf } from '../src/load/jobs'; import type { RawBuilding } from '../src/data'; import { net } from './load';
+import { CAR, CARS_N, Rail, TRAIN_LEN } from '../src/sim/rail'; import { APRON, at, DAY, HALL, local, NIGHT, PLAT, PLATFORMS, ROAD, ROAD_HALF, SCREEN, Stabling, stablingMakesWay, STAND, TRACKS, YARD } from '../src/sim/stabling'; import { groundOf } from '../src/load/jobs'; import type { RawBuilding } from '../src/data'; import { net } from './load';
 const gz = (n: string) => gunzipSync(readFileSync(new URL(`../public/data/${n}`, import.meta.url))), meta = JSON.parse(gz('meta.json').toString()), buf = (n: string) => { const b = gz(n); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; }, G = groundOf(meta, buf('terrain.bin'), buf('centre.bin')), R = new Rail(JSON.parse(gz('rail.json').toString())), S = new Stabling(R);
 const h = (u: number, v: number) => { const [x, n] = at(u, v); return G.h(x, -n); }, O = () => ({ x: 0, y: 0, z: 0 });
 test('every track runs smoothly from its buffer stop to today\'s railway', () => {
@@ -17,7 +17,7 @@ test('trains clear the platforms, the hall, the road and each other', () => {
   for (let u = 0; u < 740; u += 4) { let r = 0; while (ROAD[r + 1][0] < u) r++; const [a, b] = [ROAD[r], ROAD[r + 1]], v = a[1] + (b[1] - a[1]) * (u - a[0]) / (b[0] - a[0]); expect(v - ROAD_HALF - S.v(0, u), `road at ${u}`).toBeGreaterThan(3); }
 });
 test('nothing stands where the yard is: houses, trams, the main line', () => {
-  for (const b of JSON.parse(gz('buildings.json').toString()) as RawBuilding[]) { const r = b[10][0]; for (let i = 0; i < r.length; i += 2) expect(stablingMakesWay(r[i] / 10, -r[i + 1] / 10), `${b[0]}`).toBe(false); }
+  for (const b of JSON.parse(gz('buildings.json').toString()) as RawBuilding[]) { const r = b[10][0]; for (let i = 0; i < r.length; i += 2) { expect(stablingMakesWay(r[i] / 10, -r[i + 1] / 10), `${b[0]}`).toBe(false); const [u, v] = local(r[i] / 10, r[i + 1] / 10); if (u > SCREEN.from && u < SCREEN.to && Math.abs(v) < 200) expect(Math.abs(v - S.railway(u)[0] + SCREEN.off), `screen at ${b[0]}`).toBeGreaterThan(1.5); } }
   for (const p of Object.values(net().paths)) for (let i = 0; i < p.n; i++) expect(stablingMakesWay(p.xyz[i * 3], p.xyz[i * 3 + 2])).toBe(false);
   for (let s = 0; s < R.length; s += 4) for (const l of [-6, 6]) { const o = R.at(s, l, O()), [u, v] = local(o.x, -o.z), b = S.bank(u, v); if (b !== null && v > S.edges(u)[1]) expect(b, `${s}`).toBeLessThan(Math.max(G.h(o.x, o.z), o.y) + .1); }
 });

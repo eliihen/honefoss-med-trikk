@@ -2,7 +2,8 @@ import { Rail, TRAIN_LEN } from './rail';
 /** The stabling yard for Ringeriksbanen at Tolpinrud («hensettingsanlegg», the train parking): where everything is and which trains stand there when. No drawing.
  *  Traced from the project's own 3D pictures (Fellesprosjektet Ringeriksbanen og E16, in Ringerikes Blad 16 June 2017 and 12 February 2018), whose camera was fitted to the school, the houses and today's railway:
  *  eight tracks 6.4 m apart in four pairs, a service platform in each pair, a road and a service area on the field side, and a wash hall on the way in.
- *  The level is worked out from two of the pictures and today's railway beside it (107 to 110 m): about 108 m, which is up to 10 m above the field.
+ *  The adopted plan (planbeskrivelse FRE-00-A-26100, 27 March 2020, pp. 59 to 71) has the same layout: 16 sets on 8 tracks, a wash hall of about 70 m, a service building of about 150 m2 and a noise screen towards the houses.
+ *  It gives no level. That is worked out from two of the pictures and today's railway beside it (107 to 110 m): about 108 m, which is up to 10 m above the field.
  *  Axes: u metres along the tracks from the buffer stops towards town, v metres to the left of that, out over the field. */
 type P2 = [number, number]; type P3 = [number, number, number];
 export const ORIGIN: P2 = [-1972.12, -1146.38], DIR: P2 = [.71461, .69952], LEVEL = 108;
@@ -11,9 +12,11 @@ export const local = (x: number, n: number): P2 => { const e = x - ORIGIN[0], o 
 const GAP = 6.38; /** Sideways position of the eight tracks, from the field towards today's railway, and of the platforms between them in pairs. */
 export const TRACKS = Array.from({ length: 8 }, (_, i) => GAP * (3.5 - i)), PLATFORMS = [0, 2, 4, 6].map(i => GAP * (3 - i)), PLAT = { from: -9, to: 254, half: 1.42, h: .35 };
 /** The wash hall stands over the lead of tracks 1 to 4. */
-export const HALL = { from: 588, to: 650, half: 4.4, high: 8.2, door: 2.35, clear: 6.4 };
+export const HALL = { from: 583, to: 653, half: 4.4, high: 8.2, door: 2.35, clear: 6.4 };
 /** The service road, from the turning area south of the buffer stops to the farm road that goes under the railway. The road on southwards along the main line in the pictures is not included. */
 export const ROAD: P2[] = [[-30, 30], [-12, 34], [262, 34], [300, 31], [340, 20], [380, 6], [430, -11], [500, -33], [560, -49], [600, -59], [655, -74], [700, -87], [740, -97], [770, -96]], ROAD_HALF = 3;
+/** Noise screen between today's railway and the houses: from, to, metres beyond the middle of the railway, and height. The plan gives the height (2.5 m); how far it reaches is a guess. */
+export const SCREEN = { from: 60, to: 690, off: 6, h: 2.5 };
 /** Service area beside it, and the paved end behind the buffer stops. */
 export const YARD: P2[] = [[17, 36], [23, 47], [56, 62.5], [86, 63], [98, 51], [252, 50.5], [254, 36]], APRON: P2[] = [[-10.5, 29], [-10.5, -26], [-37, -22], [-40, 14], [-31, 33]];
 /** Outer edge of the level ground on the field side: [u, v]. */
