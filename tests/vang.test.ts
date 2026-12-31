@@ -3,7 +3,7 @@ import type { RawBuilding } from '../src/data'; import { Ground } from '../src/w
 const bytes = (n: string) => gunzipSync(readFileSync(new URL(`../public/data/${n}`, import.meta.url))), json = (n: string) => JSON.parse(bytes(n).toString()), B: RawBuilding[] = json('buildings.json');
 const t = bytes('terrain.bin'), G = new Ground(json('meta.json'), t.buffer.slice(t.byteOffset, t.byteOffset + t.byteLength) as ArrayBuffer);
 const ring = (b: RawBuilding) => { const r = b[10][0] as number[], p: P2[] = []; for (let i = 0; i < r.length; i += 2) p.push([r[i] / 10, r[i + 1] / 10]); return p; };
-const arena = rect([ARENA.u0, ARENA.u1, ARENA.south, ARENA.north]), shapes = [...Object.values(PARTS).map(p => rect(p.r)), rect(LINK.r), YELLOW.p.map(q => uv(...q)), arena];
+const arena = [rect([ARENA.u0, ARENA.u1, ARENA.mid, ARENA.north]), rect([ARENA.h0, ARENA.h1, ARENA.south, ARENA.mid])], shapes = [...Object.values(PARTS).map(p => rect(p.r)), rect(LINK.r), YELLOW.p.map(q => uv(...q)), ...arena];
 const near = (p: P2, d: number) => shapes.some(s => [[0, 0], [d, 0], [-d, 0], [0, d], [0, -d], [d, d], [-d, -d], [d, -d], [-d, d]].some(([x, y]) => inPoly(p[0] + x, p[1] + y, s)));
 describe('Vang skole and Haugsbygd Arena', () => {
   it('replace the generic building', () => { for (const id of VANG_BUILDINGS) expect(PLACES_BUILDINGS).toContain(id); });
