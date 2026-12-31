@@ -30,7 +30,7 @@ function lay(p: P2[], w: Wing) {
 /** One house: its outline, the frames of its walls, and the things that go on them. */
 export class House {
   p: P2[]; party: Set<number>; low: number; private c = '#cfcac0'; private laid: { w: Wing; r: ReturnType<typeof lay> }[] = [];
-  constructor(private K: Kit, public key: string, private h: (x: number, n: number) => number) { const o = BLOCKS[key]; this.p = o.p; this.party = new Set(o.party); this.low = Math.min(...o.p.map(q => h(...q))); }
+  constructor(private K: Kit, public key: string, private h: (x: number, n: number) => number, /** outline of a house that is not among the blocks */ o = BLOCKS[key]) { this.p = o.p; this.party = new Set(o.party); this.low = Math.min(...o.p.map(q => h(...q))); }
   len(i: number) { return hyp(this.p[i], this.p[(i + 1) % this.p.length]); }
   /** Frame of wall i: u along it, v into the house (negative is out in front). */
   F(i: number): Frame { const a = this.p[i], b = this.p[(i + 1) % this.p.length]; return frame(a, [b[0] - a[0], b[1] - a[1]]); }
