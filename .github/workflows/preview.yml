@@ -1,0 +1,41 @@
+# Builds every pull request. This run has no write access, since it runs the
+# pull request's own code. deploy-pages.yml publishes the result.
+name: Build PR preview
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-${{ github.event.number }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build site
+        run: npm run build
+
+      - name: Upload preview
+        uses: actions/upload-artifact@v7
+        with:
+          name: preview-${{ github.event.number }}
+          path: dist
+          retention-days: 90
