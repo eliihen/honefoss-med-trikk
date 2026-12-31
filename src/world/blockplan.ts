@@ -96,13 +96,16 @@ export const BLOCKS: Record<string, Block> = {
   '1041651992': { at: "Garage at Telegrafalleen 4", p: [[-235.3,-570.6],[-227.2,-568.0],[-228.5,-563.8],[-236.6,-566.4]], party: [] },
   '691038893': { at: "Telegrafalleen 4", p: [[-225.9,-579.6],[-224.4,-579.0],[-223.6,-581.7],[-217.7,-579.9],[-215.2,-579.9],[-214.6,-579.0],[-208.8,-577.4],[-211.9,-566.4],[-226.8,-570.6],[-226.1,-573.0],[-227.5,-573.5]], party: [] },
   '707085318': { at: "Annex to Lloyds", p: [[-127.7,65.3],[-107.3,69.8],[-109.5,80.1],[-129.9,75.6]], party: [1] },
-  storgata8a: { at: "Storgata 8, the corner", p: [[-61.4,-408.7],[-50.2,-405.1],[-53,-397.9],[-44.3,-395.3],[-46.8,-386.1],[-63,-391.4],[-65.6,-394]], party: [0, 3] },
-  storgata8b: { at: "Storgata 8, towards Kong Rings gate", p: [[-44.3,-395.3],[-31,-391.4],[-33.9,-381.9],[-46.8,-386.1]], party: [1, 3] },
-  storgata8c: { at: "Storgata 8, the taxi office", p: [[-29.5,-398.5],[-17.5,-395],[-21.8,-378.8],[-33.9,-381.9]], party: [] },
+  storgata8a: { at: "Storgata 8, Cirohjørnet", p: [[-61.4,-408.7],[-49.7,-404.9],[-51.85,-398],[-44.1,-395.9],[-46.9,-385.8],[-62.9,-390.1],[-65.3,-393.7]], party: [0,3] },
+  storgata8b: { at: "Storgata 8, towards Kong Rings gate", p: [[-44.1,-395.9],[-30.9,-392.3],[-33.7,-382.2],[-46.9,-385.8]], party: [1,3] },
+  storgata8c: { at: "Storgata 8, the taxi office", p: [[-28.9,-398.2],[-17.1,-395],[-21.6,-378.8],[-33.7,-382.2]], party: [] },
+  storgata8d: { at: "Storgata 8, low building in the yard", p: [[-46.6,-403.9],[-39.9,-401.8],[-38.1,-394.3],[-44.1,-395.9],[-48.7,-397.1]], party: [0,2,3,4] },
+  storgata8e: { at: "Storgata 8, extension towards the yard", p: [[-49.7,-404.9],[-46.6,-403.9],[-48.7,-397.1],[-51.85,-398]], party: [0,2,3] },
 };
-/** OSM ids of all of them. Storgata 8 is not in the map data (the tram line crosses its corner), so it has no id. */
+/** OSM ids of all of them. Storgata 8, Cirohjørnet, is not in the map data, so it has no id; its outline is from the laser scan. */
 export const BLOCK_BUILDINGS = [...new Set(Object.keys(BLOCKS).map(k => parseInt(k)).filter(k => k > 0))];
+const CIRO = Object.entries(BLOCKS).filter(([k]) => k.startsWith('storgata8')).map(([, b]) => b);
 /** Storgata 8 is unknown to the map, so trees and parked cars have to be told that it is there. */
-export const blocksClear = (x: number, z: number) => [BLOCKS.storgata8a, BLOCKS.storgata8b, BLOCKS.storgata8c].some(b => inPoly(x, -z, b.p));
+export const blocksClear = (x: number, z: number) => CIRO.some(b => inPoly(x, -z, b.p));
 /** Telegrafalleen 2 has its garages in the slope: the coarse ground rises softly there and would cover the doors. */
 export const digGarages = (G: Ground) => { const [a, b] = [BLOCKS['778250203a'].p[5], BLOCKS['778250203a'].p[6]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), x = (b[0] - a[0]) / L, y = (b[1] - a[1]) / L; G.carve((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, L / 2 + 4, (e, n) => { const u = (e - a[0]) * x + (n - a[1]) * y, out = (e - a[0]) * y - (n - a[1]) * x; return u > -1 && u < L + 1 && out > -6 && out < 3 ? 79.6 : null; }); };

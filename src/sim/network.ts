@@ -21,6 +21,14 @@ export interface P3 { x: number; y: number; z: number }
 export interface ZoneRef { id: number; side: 0 | 1; s0: number; s1: number; q: string }
 export interface SharedRef { s0: number; s1: number; q: Path; t0: number }
 
+/** The street fronts of Cirohjørnet, Storgata 8 (east, north), from the yard side in Storgata to the taxi office. The map data lacks the house, so footpaths laid out from the map may run through it. */
+export const CIRO: [number, number][] = [[-61.4, -408.7], [-65.3, -393.7], [-62.9, -390.1], [-33.7, -382.2], [-21.6, -378.8]];
+/** Moves a point that is inside the house, or right up against it, out onto the pavement. */
+function besideCiro(p: number[]) {
+  const e = p[0], n = -p[2]; if (e < -70 || e > -20 || n < -410 || n > -375) return p; let bd = 1e9, side = 1, c = [0, 0], w = [0, 0];
+  for (let i = 0; i + 1 < CIRO.length; i++) { const [a, b] = CIRO[i], [x, y] = CIRO[i + 1], L = Math.hypot(x - a, y - b), u = (x - a) / L, v = (y - b) / L, t = Math.max(0, Math.min(L, (e - a) * u + (n - b) * v)), q = [a + u * t, b + v * t], d = Math.hypot(e - q[0], n - q[1]); if (d < bd - 1e-6) { bd = d; c = q; w = [-v, u]; side = (e - a) * -v + (n - b) * u; } }
+  return side >= 0 && bd > .55 || side < 0 && bd > 7 ? p : [c[0] + w[0] * .6, p[1], -(c[1] + w[1] * .6)];
+}
 const A: P3 = { x: 0, y: 0, z: 0 };
 export class Path {
   n: number; length: number; v: Float32Array; zones: ZoneRef[] = []; shared: SharedRef[] = [];
@@ -75,7 +83,7 @@ export class Network {
       const H = q.map((_, i) => { const a = q[Math.max(0, i - 1)], b = q[Math.min(q.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1; return [(b[0] - a[0]) / l, (b[2] - a[2]) / l]; }), sh = new Array(q.length).fill(0); let left = 0;
       for (let i = q.length - 1; i >= 0; i--) { if (i < q.length - 1) left += Math.hypot(q[i + 1][0] - q[i][0], q[i + 1][2] - q[i][2]); if (left < 20) continue; const [hx, hz] = H[i]; if (near(q[i][0], q[i][2], hx, hz) > 3.1) continue; let done = 0; for (let o = .4; o < 9 && !done; o += .4) for (const s of sh[i + 1] < 0 ? [-1, 1] : [1, -1]) if (near(q[i][0] - hz * o * s, q[i][2] + hx * o * s, hx, hz) > 3.1) { done = o * s; break; } sh[i] = done; }
       for (let r = 0; r < 3; r++) for (let i = 1; i < sh.length - 1; i++) sh[i] = Math.abs(sh[i - 1] + sh[i + 1]) / 2 > Math.abs(sh[i]) ? (sh[i - 1] + sh[i + 1]) / 2 : sh[i];
-      list[n] = q.flatMap((p, i) => [p[0] - H[i][1] * sh[i], p[1], p[2] + H[i][0] * sh[i]]);
+      list[n] = q.flatMap((p, i) => besideCiro([p[0] - H[i][1] * sh[i], p[1], p[2] + H[i][0] * sh[i]]));
     });
   }
   name(stop: string) { return this.raw.stops[stop].name; }
