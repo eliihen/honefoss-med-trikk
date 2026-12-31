@@ -79,7 +79,10 @@ export class HaugKirke extends Place {
     const K = this.K, tone = ['#3b3d40', '#77797a', '#8d8a84', '#5a5c5f', '#8a6458'];
     // the wall is level with the ground inside, and never more than a metre above the ground it stands on
     const top = (p: P2, i: P2) => Math.min(Math.max(this.h(haug(...i)), this.h(haug(...p)) + .35), this.h(haug(...p)) + 1.2) + .1;
-    for (let i = 0; i + 1 < WALL.length; i++) { const a = WALL[i], b = WALL[i + 1], L = hyp(a, b), n = Math.max(1, Math.round(L / 2)), nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L, q = (k: number, o: number): P2 => [a[0] + (b[0] - a[0]) * k / n + nx * o, a[1] + (b[1] - a[1]) * k / n + ny * o];
+    const side = WALL.slice(1).map((b, i): P2 => { const a = WALL[i], L = hyp(a, b); return [-(b[1] - a[1]) / L, (b[0] - a[0]) / L]; });
+    /** Which way is in at each bend, long enough for the two stretches to meet edge to edge. */
+    const bend = WALL.map((_, i): P2 => { const p = side[Math.max(0, i - 1)], r = side[Math.min(side.length - 1, i)], k = 1 + p[0] * r[0] + p[1] * r[1]; return [(p[0] + r[0]) / k, (p[1] + r[1]) / k]; });
+    for (let i = 0; i + 1 < WALL.length; i++) { const a = WALL[i], b = WALL[i + 1], n = Math.max(1, Math.round(hyp(a, b) / 2)), q = (k: number, o: number): P2 => { const t = k / n, at = (j: 0 | 1) => a[j] + (b[j] - a[j]) * t + (bend[i][j] + (bend[i + 1][j] - bend[i][j]) * t) * o; return [at(0), at(1)]; };
       for (let k = 0; k < n; k++) { const [o0, o1, i0, i1] = [q(k, -.35), q(k + 1, -.35), q(k, .35), q(k + 1, .35)].map(p => haug(...p)), h0 = top(q(k, 0), q(k, 3)), h1 = top(q(k + 1, 0), q(k + 1, 3)), lo = Math.min(...[o0, o1, i0, i1].map(p => this.h(p))) - 1.4, c = '#8b887f'; K.quad('cobbles', [...o0, lo], [...o1, lo], [...o1, h1], [...o0, h0], c); K.quad('cobbles', [...i1, lo], [...i0, lo], [...i0, h0], [...i1, h1], c); K.quad('cobbles', [...o0, h0], [...o1, h1], [...i1, h1], [...i0, h0], '#97948a'); if (!i && !k) K.quad('cobbles', [...i0, lo], [...o0, lo], [...o0, h0], [...i0, h0], c); if (i === WALL.length - 2 && k === n - 1) K.quad('cobbles', [...o1, lo], [...i1, lo], [...i1, h1], [...o1, h1], c); } }
     for (const s of stones()) { const g = this.h(haug(s.u, s.v)); K.bx(F, s.u - .09, s.u + .09, s.v - s.w / 2, s.v + s.w / 2, g - .3, g + s.h, 'plain', tone[s.c]); }
   }
