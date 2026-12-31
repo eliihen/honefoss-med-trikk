@@ -111,7 +111,13 @@ function extension(K:Kit) {
   // The glazed vertical link meets the historic brick building along its mapped wall.
   // The laser scan has its roof at 85.5, level with the eaves of the old wing.
   const linkTop=85.5, link=rect(31.4,40.11,9.03,29.07);
-  curtainWall(K,link,ground,linkTop,true);
+  // Glass from floor to roof in two storeys, unlike the panelled top floor.
+  for(let i=0;i<link.length;i++)paintedWall(K,link[i],link[(i+1)%link.length],ground,linkTop,(g,w)=>{
+    g.rect(0,0,w,linkTop-ground,'#1d2b2f');
+    const n=Math.max(1,Math.round(w/1.5)),b=w/n;
+    for(const [y,h] of [[.12,4.02],[4.36,3.94]])for(let j=0;j<n;j++)g.win(j*b+.05,y,b-.1,h,{frame:'#20282c',fw:.04,cols:1,rows:1,glass:j%3===1?'#2f453f':'#22362f',lit:.5});
+  },20);
+  K.flat('plain',points(link),linkTop,'#62686b');
   for(const h of [81.3])K.bx(F,31.42,40.08,29.08,29.14,h-.10,h+.10,'plain','#383e40',null);
   const e=F(33.1,29.15,0),f=F(39.4,29.15,0);
   K.wall(xy(e),[f[0]-e[0],f[1]-e[1]],[[0,ground],[6.3,ground],[6.3,ground+3.3],[0,ground+3.3]],g=>{
