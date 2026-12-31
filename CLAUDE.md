@@ -112,6 +112,7 @@ npm run data                         # rebuild public/data from open map data (n
   - The windows are in `ui/bridges.ts` and `ui/places.ts` (joined in `planInfo`), fetched when the first one is opened, with pictures in `public/bruer/`. `ui/sources.ts` has the documents, picture sizes and photo credits, and `ui/info.ts` the building blocks shared with Tippen. Both languages must have the same pictures and links (`tests/bridges.test.ts`).
   - Quotes from the plans are word for word, with the printed page number. Check a changed quote against the document itself; the test cannot. The city plan is from 2019, so look for newer sources before writing that something is not built.
   - The marks are small and quiet on purpose. `askFade` in `ui/asks.ts` fades them with the distance from the camera. Each sits 38 px above its name; closer, and it hides the name.
+  - The checkbox «Lær mer-bobler» (`asks` in localStorage, **off by default**, not shown in phase 0) shows them all, the one over Tippen included. Until it is ticked none show.
   - A new mark must not cover the tram in the opening picture.
 - **Byplan 431:** cycle tracks, river paths, bridges, squares and the bus street from the city plan.
   - S1 north of Nordre Torg, along Hønengata to Gummikrysset, is our own extension. It passes under the railway bridge, so there is no rail crossing there. Part kinds: `t` track, `x` tram crossing (cyclists wait for trams), `s` side street.
