@@ -11,10 +11,6 @@ on:
       - Build PR preview
     types:
       - completed
-  # Takes the preview down. Runs main's workflow and never the pull request's code.
-  pull_request_target:
-    types:
-      - closed
   workflow_dispatch:
 
 permissions:
@@ -25,7 +21,7 @@ permissions:
 concurrency:
   group: >-
     ${{ (github.event.workflow_run.conclusion || 'success') == 'success'
-    && (github.event.workflow_run.head_repository.id || github.event.pull_request.head.repo.id || github.event.repository.id) == github.event.repository.id
+    && (github.event.workflow_run.head_repository.id || github.event.repository.id) == github.event.repository.id
     && 'pages' || format('nothing-{0}', github.run_id) }}
   cancel-in-progress: true
 
@@ -33,7 +29,7 @@ jobs:
   build:
     if: >-
       ${{ (github.event.workflow_run.conclusion || 'success') == 'success'
-      && (github.event.workflow_run.head_repository.id || github.event.pull_request.head.repo.id || github.event.repository.id) == github.event.repository.id }}
+      && (github.event.workflow_run.head_repository.id || github.event.repository.id) == github.event.repository.id }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

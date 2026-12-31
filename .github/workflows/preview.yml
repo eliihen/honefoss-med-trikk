@@ -4,6 +4,11 @@ name: Build PR preview
 
 on:
   pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - closed # builds nothing, but its success makes deploy-pages.yml take the preview down
 
 permissions:
   contents: read
@@ -16,24 +21,33 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Closed, nothing to build
+        if: github.event.action == 'closed'
+        run: echo "The next deployment leaves this preview out."
+
       - name: Check out repository
+        if: github.event.action != 'closed'
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Set up Node.js
+        if: github.event.action != 'closed'
         uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
 
       - name: Install dependencies
+        if: github.event.action != 'closed'
         run: npm ci
 
       - name: Build site
+        if: github.event.action != 'closed'
         run: npm run build
 
       - name: Upload preview
+        if: github.event.action != 'closed'
         uses: actions/upload-artifact@v7
         with:
           name: preview-${{ github.event.number }}
