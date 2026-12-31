@@ -11,6 +11,10 @@ Hønefoss i 3D, i målestokk 1:1, med byen i dag og med det foreslåtte trikkene
 
 Kartdataene ligger ferdig i `public/data`, så siden trenger ingen nøkler eller tjenester utenfra.
 
+## Bidra
+
+Vil du modellere et landemerke eller en stor framtidig utbygging, eller rette en feil? Av hensyn til ytelsen tar vi ikke imot modeller av andre bygninger. [CONTRIBUTING.md](CONTRIBUTING.md) (på engelsk) viser hvordan du bruker Claude med referansebilder og laserskanning, og hvordan du sender en pull request.
+
 ## Oppbygging
 
 - `src/sim` – trikker, tog, holdeplasser og reisende. Vet ingenting om tegning. `timetable.ts` lager rutetidene av frekvensene, `rail.ts` er toget til Oslo, `commute.ts` og `walk.ts` finner reiser fra dør til dør.
