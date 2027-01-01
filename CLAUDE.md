@@ -47,6 +47,7 @@ npm run data                         # rebuild public/data from open map data (n
   - Ringeriksbanen alignment and height profile: `pipeline/rail.py`, using the planned tracks in `data/plan/ringeriksbanen.json`. It writes `rail.json`, including covered spans, bridges and moved roads.
   - `bake.py` writes the gzipped JSON and binaries in `public/data/` (`network.json`, `buildings.json`, `lines.json`, `meta.json`, terrain, water and ground tiles `g_i_j.webp`).
 - **Committed output:** `public/data` is checked in, so the site needs no keys or outside services at runtime.
+- **Always fetch data by `url()` or `loadBytes()`** (`src/data.ts`). They add a fingerprint of the contents (`vite.config.ts`) to the address. GitHub Pages lets browsers keep files for ten minutes, and without it a page opened just after an update gets new code with old data (`tests/data.test.ts`).
 
 ### Coordinates
 
@@ -94,7 +95,7 @@ npm run data                         # rebuild public/data from open map data (n
     - `SPANS` are the bridges, for both carriageways: Korsdalen, Mælingen, Storelva (no piers in the river), Gomnesveien and Jørgen Moes vei. `pipeline/e16_south.py` puts the railway's own in `bridges` and the fills between them in `banked`; the two must agree (tested).
     - Local roads: Busundveien on a bridge over both (`BU`), the lanes at Mælingen (`ML`, `MV`), the road round Helgelandsmoen (`HV`, `HW`), Svingerudveien (`SV`), Jørgen Moes vei (`JM`), and Gomnesveien with its path (`GV`, `GP`), lowered 2–3 m to get under. Their levels follow today's ground and are estimates. Not included: the flood channel at Mælingen and the low bridges over it, the footbridge at Bymoen, the banks and noise screens beside the road.
     - Trees under the long bridges go by `beneath`, since the ground there is not replaced. Regimentsveien 22 in the camp stands in the way and is hidden by `Moen.station`.
-    - `mist` in `world/cut.ts` lets the road and the railway fade with the ground along the southern edge; cars stop showing at n = −7800.
+    - `mist` in `world/cut.ts` lets the road, the railway and its trains fade with the ground along the southern edge; cars stop showing at n = −7800.
   - `sim/styggdalen.ts` (no drawing, tested in `tests/styggdalen.test.ts`) works out fills, cuttings, walls and culverts on a 3 m grid (`groundwork`) in the town worker. The terrain is shared with phase 0 and never changed: `world/styggdalen.ts` draws the new ground with the terrain's own shader (`Terrain.earth`), and `uE16` with its mask in `world/cut.ts` leaves out today's ground and roads. Trees and parked cars there are `guest`s, like the station's. `G.h` is still today's ground, so use `soil` in `main.ts` for the camera and clicks.
   - Cars through it (`sim/styggdalenCars.ts`) follow from the time alone: each way has its second in a 36 s round, chosen so that nobody meets. After moving a road, run the test and find new seconds if it fails. Cars of `Traffic` are hidden where today's road is gone (`shut`).
   - `pipeline/styggdalen.py` lifts the railway there to the level of the road and removes the boxes for today's roads over it. `public/data/rail.json` was changed by running it alone, without the full pipeline. `pipeline/e16_south.py` then takes the line from where it used to end (`was`) to the new edge, from `data/plan/e16_south.json`, in the same way; run it again after `bake.py`. `bake.py` shapes the shared terrain after the line before the lift (`data/cache/rail.json`, written by `rail.py`) and lifts it when it writes the file. `banked` is where a fill carries the line.
@@ -192,6 +193,7 @@ npm run data                         # rebuild public/data from open map data (n
   - A new mark must not cover the tram in the opening picture.
 - **Byplan 431:** cycle tracks, river paths, bridges, squares and the bus street from the city plan.
   - S1 north of Nordre Torg, along Hønengata to Gummikrysset, is our own extension. It passes under the railway bridge, so there is no rail crossing there. Part kinds: `t` track, `x` tram crossing (cyclists wait for trams), `s` side street.
+  - S1 stays west of the trams all the way from Gummikrysset to the bridge, as on the plan map, and never crosses them (tested). To make room, the southbound platform at Nordre Torg (`ntorg2`) is on the east side of its track (`side: -1`). `side` and the footpaths to that stop (`approaches`) were changed directly in `network.json`; `pipeline/routes.py` knows the side, but not the footpaths. In the bend S1 keeps further out, clear of the cars.
   - `sim/byplanData.ts` holds the traced lines, `sim/byplan.ts` the heights, the bridges (`SPANS`) and the cyclists.
   - `world/byplan.ts` draws it and `actors/cyclists.ts` draws the people on bikes.
   - Shown from phase 1 with its own checkbox. Buildings in `CLEARED` are hidden while it is on.
