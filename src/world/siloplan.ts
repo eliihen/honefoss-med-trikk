@@ -23,5 +23,7 @@ export const STEEL: P2[] = [[52.4, 33.5], [68.3, 35.6], [84.4, 37.6]], STEEL_R =
 export const BRIDGE: [P2, P2] = [[43.1, .4], [43.6, 31.4]], BRIDGE_LOW = 91.3, WALK = 104;
 /** The baskets of stone towards the street, with the gate between them. Too thin for the scan, which smears them; their height and the gate are measured in the photo. */
 export const STONES: [P2, P2, number][] = [[[-32.4, -50.6], [-5.3, -50.6], 85.2], [[4, -50.6], [26, -52.6], 85.2]];
+/** The two conveyors that load lorries: from and to, u, v and height. The gag in sim/grain.ts plays below the end of the first. */
+export const ARMS: { from: [number, number, number]; to: [number, number, number]; wall?: number }[] = [{ from: [6.9, -19.6, 86.2], to: [12.2, -19.3, 88.5] }, { from: [20.6, -12.9, 86], to: [21.2, -18.8, 87], wall: 91.5 }], SPOT: P2 = [12.2, -19.3];
 const SITE = ([[-43.5, -52], [28, -54], [25, -14], [51, -15.5], [51, 2.5], [-43.5, 1]] as P2[]).map(p => uv(...p));
 export const siloClear = (x: number, z: number) => inPoly(x, -z, SITE) || STEEL.some(s => { const [a, b] = uv(...s); return Math.hypot(x - a, -z - b) < STEEL_R + 1.5; });

@@ -1,5 +1,5 @@
 import * as THREE from 'three'; import type { Ground } from './terrain'; import { type P2, type P3, type Paint } from './kit'; import { face, shell } from './gable'; import { surface } from './developments'; import { Place } from './place';
-import { AXIS, BINS, type Box, BRIDGE, BRIDGE_LOW, F, FRONT, GALLERY, HALL, MIDDLE, MILL, ROUND, ROUND_TOP, SHOP, SHOULDER, STEEL, STEEL_EAVE, STEEL_R, STEEL_TIP, STONES, TOWER, uv, WALK } from './siloplan';
+import { Grain } from '../actors/grain'; import { ARMS, AXIS, BINS, type Box, BRIDGE, BRIDGE_LOW, F, FRONT, GALLERY, HALL, MIDDLE, MILL, ROUND, ROUND_TOP, SHOP, SHOULDER, STEEL, STEEL_EAVE, STEEL_R, STEEL_TIP, SPOT, STONES, TOWER, uv, WALK } from './siloplan';
 /** Ringerikes Kornsilo at Asbjørnsens gate 10, after two photos on Wikimedia Commons from 25 March 2020 (the yard from the gate, and the shop), OpenStreetMap and the laser scan. The window positions are measured in the first photo, with the camera worked out from known corners.
  *  No photo shows the side towards the railway, the hall to the west or the steel silos up close: what is drawn there beyond outline and height is marked guess. */
 const WHITE = '#e6e5dc', CAP = '#4a4d4c', FELT = '#6d7172', STEEL_C = '#b3b9ba', DUCT = '#a3aaad', WIN = { frame: '#f6f6f2', bar: '#f6f6f2', fw: .1, cols: 2, rows: 2, lit: .35 };
@@ -17,7 +17,7 @@ const stones = (g: Paint, L: number) => {
   for (let y = 1; y < g.h; y += 1) g.rect(0, y, L, .05, 'rgba(40,40,40,.7)'); for (let x = 2; x < L; x += 2) g.rect(x, 0, .04, g.h, 'rgba(50,50,50,.6)');
 };
 export class Silo extends Place {
-  constructor(G: Ground) { super(G, uv(10, -8)); this.mill(); this.tower(); this.round(); this.metal(); this.dock(); this.hall(); this.shop(); this.steel(); this.street(); this.quiet(); }
+  constructor(G: Ground) { super(G, uv(10, -8), [0, 24], 60); this.mill(); this.tower(); this.round(); this.metal(); this.dock(); this.hall(); this.shop(); this.steel(); this.street(); this.open(new Grain(G, uv(...SPOT), [AXIS[1], -AXIS[0]]).raise(.08), uv(...SPOT)); }
   private g(u: number, v: number) { return this.h(uv(u, v)); }
   private box(u0: number, u1: number, v0: number, v1: number, h0: number, h1: number, c: string, k = 'plain') { this.K.bx(F, u0, u1, v0, v1, h0, h1, k, c); }
   private vol(b: Box, draw: Draw, o: { roof?: string; cap?: string; scale?: number; base?: number } = {}) {
@@ -80,7 +80,7 @@ export class Silo extends Place {
     for (const h of [98.6, 100.1]) this.box(-2.9, -2, -13.9, -12.2, h, h + 1.2, '#7b8285', 'seam');
     const g = this.g(-16.2, -14.7); this.drum(-16.2, -14.7, 1.5, 88.5, 93.2, STEEL_C, { n: 18 }); this.drum(-16.2, -14.7, 1.5, 93.2, 94, STEEL_C, { n: 18, r1: .3, lid: STEEL_C }); this.drum(-16.2, -14.7, .3, 86.3, 88.5, '#9ba2a4', { n: 18, r1: 1.5 }); for (const s of [-1, 1]) for (const t of [-1, 1]) K.tube(F(-16.2 + s * 1.1, -14.7 + t * 1.1, g - .3), F(-16.2 + s * 1.1, -14.7 + t * 1.1, 89), .09, '#6d7476');
     // two conveyors that load lorries, each with a spout at the end
-    for (const [a, b, wall] of [[[6.9, -19.6, 86.2], [12.2, -19.3, 88.5], null], [[20.6, -12.9, 86], [21.2, -18.8, 87], 91.5]] as [P3, P3, number | null][]) { const p = F(...a), q = F(...b); K.beam([p, q], -.32, .32, -.28, .28, '#8a8779'); K.beam([p, q], -.42, .42, .28, .36, '#6c6b62'); const m = F(b[0], b[1], b[2] + .1); K.tube(m, F(b[0], b[1], b[2] - 1.5), .24, '#9a968a', .18); this.box(b[0] - .4, b[0] + .4, b[1] - .4, b[1] + .4, b[2] - .3, b[2] + .5, '#77756b'); if (wall) for (const s of [-.9, .9]) K.tube(F(a[0] + s, a[1] - .2, wall), F(b[0] + s * .3, b[1] + 2, b[2]), .025, '#e6e6e2'); }
+    for (const { from: a, to: b, wall } of ARMS) { const p = F(...a), q = F(...b); K.beam([p, q], -.32, .32, -.28, .28, '#8a8779'); K.beam([p, q], -.42, .42, .28, .36, '#6c6b62'); const m = F(b[0], b[1], b[2] + .1); K.tube(m, F(b[0], b[1], b[2] - 1.5), .24, '#9a968a', .18); this.box(b[0] - .4, b[0] + .4, b[1] - .4, b[1] + .4, b[2] - .3, b[2] + .5, '#77756b'); if (wall) for (const s of [-.9, .9]) K.tube(F(a[0] + s, a[1] - .2, wall), F(b[0] + s * .3, b[1] + 2, b[2]), .025, '#e6e6e2'); }
   }
   /** The loading bay under its canopy, the sign on top, and the lean-to beside it. */
   private dock() {
