@@ -20,7 +20,10 @@ export function layoutPlaces(doors: number[], room: [number, number][] = [[0, TR
     for (const l of [-1, -.52, .52, 1]) places.push([u, l * wide, 1, u < 16 ? 1 : -1]);
   }
   const seats = places.length;
-  for (const d of new Set(doors)) for (const [a, l] of [[-.75, -.7], [.75, .7], [-.8, .65], [.8, -.65], [-.3, -.85], [.3, .85]]) places.push([Math.max(end, Math.min(TRAM_LEN - end, d + a)), (sym ? l : Math.abs(l) * .9) * wide, 0, a > 0 ? 1 : -1]);
+  for (const d of new Set(doors)) for (const [a, l] of [[-.75, -.7], [.75, .7], [-.8, .65], [.8, -.65], [-.3, -.85], [.3, .85]]) {
+    const u = d + a, v = (sym ? l : Math.abs(l) * .9) * wide; if (u < end || u > TRAM_LEN - end || places.some((p, i) => i >= seats && Math.hypot(p[0] - u, p[1] - v) < .4)) continue;   // with doors on one side only, two places would be one
+    places.push([u, v, 0, a > 0 ? 1 : -1]);
+  }
   for (let u = 4; u < 28.5; u += 1.05) if (!all.some(d => Math.abs(d - u) < 1.3) && inRoom(u, .4)) places.push([u, 0, 0, 1]);
   return { places, seats };
 }

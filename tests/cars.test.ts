@@ -22,6 +22,7 @@ for (const m of MODELS.filter(m => m.look)) test(`${m.id}: bellows and couplers 
 });
 for (const m of MODELS) test(`${m.id}: every seat and standing place is inside a car, clear of its walls and ends`, () => {
   useInSim(m); const cars = carsOf(m), bad: string[] = []; const W = m.look ? halfAt(profile(m.look), m.look.winBot) : 1.325;
+  PLACES.forEach((p, i) => PLACES.forEach((q, j) => { if (j < i && !p[2] && !q[2] && Math.hypot(p[0] - q[0], p[1] - q[1]) < .4) bad.push(`${p[0].toFixed(2)} ${p[1].toFixed(2)} and ${q[0].toFixed(2)} ${q[1].toFixed(2)}`); }));
   for (const flip of [false, true]) for (const [u0, l0, sit] of PLACES) {
     const u = flip ? 32 - u0 : u0, l = flip ? -l0 : l0, i = cars.findIndex(c => u > c.a && u < c.b), d = m.mods[i], f = d && (d.flip ? d.back : d.front), r = d && (d.flip ? d.front : d.back), cab = (e?: string) => e ? noseDepth(e === 'nose' ? m.look!.nose : m.look!.rear) + .12 : sit ? .2 : 0;
     if (i < 0 || u < cars[i].a + cab(f) || u > cars[i].b - cab(r) || Math.abs(l) > W - BODY) bad.push(`${u.toFixed(2)} ${l.toFixed(2)} ${sit}`);
