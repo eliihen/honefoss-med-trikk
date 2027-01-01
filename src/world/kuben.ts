@@ -34,6 +34,7 @@ export function buildKuben(K: Kit, h: (x: number, n: number) => number) {
     const top = end <= 61 ? DECK : deck;
     // Individual standing-seam roofs rise from the colourful shop façades.
     K.quad('seam',F(u,-.95,eave),F(end,-.95,eave),F(end,8,top),F(u,8,top),'#91a5b3');
+    if (end === 61) K.tri('seam',F(end,-.95,eave),F(end,8,deck),F(end,8,top),new THREE.Color('#91a5b3'));   // the side of the higher roof
     if (i>0) K.quad('plain',F(u-.16,-.95,eave+.045),F(u+.16,-.95,eave+.045),F(u+.16,8,top+.045),F(u-.16,8,top+.045),'#52616a');
     K.bx(F,u,end,-1,.18,eave-.32,eave,'plain','#a1acb1');
     for (let x=u+1; x<end; x+=2.5) K.tube(F(x,-.15,eave+.47),F(x,1.2,eave+1.22),.045,'#d7dcdd');
