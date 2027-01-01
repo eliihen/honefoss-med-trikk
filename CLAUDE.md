@@ -46,7 +46,7 @@ npm run data                         # rebuild public/data from open map data (n
   - Tram stops and alignments: `pipeline/routes.py`.
   - Ringeriksbanen alignment and height profile: `pipeline/rail.py`, using the planned tracks in `data/plan/ringeriksbanen.json`. It writes `rail.json`, including covered spans, bridges and moved roads.
   - `bake.py` writes the gzipped JSON and binaries in `public/data/` (`network.json`, `buildings.json`, `lines.json`, `meta.json`, terrain, water and ground tiles `g_i_j.webp`).
-- **Committed output:** `public/data` is checked in, so the site needs no keys or outside services at runtime. The addresses end in a version (`DATA_VERSION`, made from the contents in `vite.config.ts`), because browsers keep files for ten minutes and would mix old and new ones after an update. Always use `url()` in `src/data.ts`.
+- **Committed output:** `public/data` is checked in, so the site needs no keys or outside services at runtime.
 
 ### Coordinates
 
