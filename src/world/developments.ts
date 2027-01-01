@@ -4,7 +4,6 @@ import { Foliage, leafMaterial } from './plants';
 import type { Ground } from './terrain';
 import { lloydsSquares } from './lloydsSquares';
 import { oya } from './oya';
-import { oyaClear } from './oyaplan';
 
 // Plan 387 (Øya), ETRS89 / UTM 32N. Coordinates are metres relative to the
 // model origin (569786, 6670830), traced from the grid on slide 9 of the proposal.
@@ -20,7 +19,7 @@ const inPolygon = (x: number, n: number, poly: P2[]) => {
   }
   return inside;
 };
-export const developmentClear = (x: number, z: number) => inPolygon(x, -z, OYA) || oyaClear(x, -z) || inPolygon(x, -z, LLOYDS);
+export const developmentClear = (x: number, z: number) => inPolygon(x, -z, OYA) || inPolygon(x, -z, LLOYDS);
 
 type SiteFrame = ReturnType<typeof frame>;
 type Style = 'housing' | 'office' | 'hall' | 'corner';

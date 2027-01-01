@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { describe, expect, test } from 'vitest';
-import { oldDeck, survey } from '../src/sim/byplan'; import { askShown } from '../src/ui/asks'; import { groundOf } from '../src/load/jobs'; import { Centre, HERO } from '../src/world/centre'; import { uOya } from '../src/world/cut'; import type { P2 } from '../src/world/kit'; import { SQUARE } from '../src/world/lloydsSquares'; import { pathLevel, surface } from '../src/world/oya'; import * as O from '../src/world/oyaplan'; import { inside } from '../src/world/stationplan'; import { Levels } from '../src/world/water'; import { net } from './load';
+import { oldDeck, survey } from '../src/sim/byplan'; import { askShown } from '../src/ui/asks'; import { clearings } from '../src/load/clear'; import { groundOf } from '../src/load/jobs'; import { Rail } from '../src/sim/rail'; import { Centre, HERO } from '../src/world/centre'; import { uOya } from '../src/world/cut'; import type { P2 } from '../src/world/kit'; import { SQUARE } from '../src/world/lloydsSquares'; import { pathLevel, surface } from '../src/world/oya'; import * as O from '../src/world/oyaplan'; import { inside } from '../src/world/stationplan'; import { Levels } from '../src/world/water'; import { net } from './load';
 const file = (n: string) => { const b = gunzipSync(readFileSync(new URL(`../public/data/${n}`, import.meta.url))); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; }, json = (n: string) => JSON.parse(new TextDecoder().decode(file(n)));
 const G = groundOf(json('meta.json'), file('terrain.bin'), file('centre.bin')), N = net(), len = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const along = (p: number[][], step: number) => p.slice(1).flatMap((b, i) => { const a = p[i], m = Math.max(1, Math.ceil(len(a, b) / step)); return Array.from({ length: m }, (_, j) => a.map((v, k) => v + (b[k] - v) * j / m)); });
@@ -49,5 +49,8 @@ test('nothing of it shows today', () => { for (const plan of [true, false]) { ex
 test('the camera and clicks meet the deck, the path and the yards where they are drawn, and today\'s ground elsewhere', () => {
   for (const [x, n] of [[-250, 59], [-215, 62]] as P2[]) expect(surface(G, x, n), `${x},${n}`).toBeCloseTo(O.deckAt(x), 1);
   for (const [x, n] of along(O.PATH.slice(1), 2)) if (!inside(x, n, O.DECK) && !O.inRegion(x, n)) expect(surface(G, x, n), `${x},${n}`).toBeCloseTo(pathLevel(G, x, n), 5);
-  expect(surface(G, -205, 22)).toBeCloseTo(O.level(-205, 22), 5); expect(surface(G, -172, 76)).toBeNull(); expect(surface(G, 0, 0)).toBeNull();
+  expect(surface(G, -205, 22)).toBeCloseTo(O.level(-205, 22), 5); expect(surface(G, -205.88, 52.23)).toBe(O.BRIDGE.h); expect(surface(G, -172, 76)).toBeNull(); expect(surface(G, 0, 0)).toBeNull();
+});
+test("trees and parked cars it takes away still stand today", () => {
+  const meta = json('meta.json'), c = clearings(G, N, new Rail(json('rail.json')), json('lines.json'), meta, new Levels(file('water.bin'))); for (const [x, n] of [[-198.5, 71.5], [-172, 71]]) { expect(c.tree(x, -n, false), `${x},${n}`).toBe(1); expect(c.car.first(x, -n)).toBe(true); }
 });

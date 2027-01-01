@@ -100,6 +100,7 @@ export const pathLevel = (G: Pick<Ground, 'h'>, x: number, n: number) => { const
 /** Height of what the plan puts on top of the ground or digs into it here, or null where today's ground stays. */
 export const surface = (G: Pick<Ground, 'h'>, x: number, n: number): number | null => {
   if (x < -295 || x > -119 || n < -55 || n > 80) return null;
+  const { a, b, h, w } = O.BRIDGE, L = len(a, b), X = (b[0] - a[0]) / L, N = (b[1] - a[1]) / L, u = (x - a[0]) * X + (n - a[1]) * N; if (u > 0 && u < L && Math.abs((n - a[1]) * X - (x - a[0]) * N) < w / 2) return h;
   const deck = within(x, n, O.DECK) ? O.deckAt(x) : null, yard = O.inRegion(x, n) ? O.level(x, n) : null;
   return deck !== null ? Math.max(deck, yard ?? deck) : yard ?? (O.pathAt(x, n).d < O.HALF + .15 ? pathLevel(G, x, n) : null);
 };
