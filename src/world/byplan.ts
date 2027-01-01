@@ -7,13 +7,13 @@ import { drawTunnel } from './tangent';
 import { frame, Kit, type P2, type P3 } from './kit';
 import { Foliage, leafMaterial } from './plants';
 import { col, Mesher, type RPoint } from './ribbon';
-import { flat } from './roads';
+import { flat } from './roads'; import { PHASE_PATHS } from './tramway';
 import { bank, parapets, squares as weaveSquares } from './weave'; import { BANK } from '../sim/weave';
 import type { Ground } from './terrain';
 import type { Water } from './water';
 
 /** Everything Byplan 431 adds to the streets and the river: cycle tracks, river paths, bridges, squares and stops for buses. Shown with the tram. */
-const RED = col('#a4553c'), EDGE = col('#e4dfd3'), PATH = col('#8f8a80'), WOOD = col('#a98a62'), BUS = col('#5d5f63'), GREEN = col('#6f8455');
+const RED = col('#a4553c'), EDGE = col('#e4dfd3'), PATH = col('#8f8a80'), WOOD = col('#a98a62'), BUS = col('#5d5f63'), GREEN = col('#6f8455'), STEEL_RAIL = col('#b9bcbe');
 const STEEL = '#4a5354', TIMBER = '#b98d5b', CONCRETE = '#b3ada2';
 const TREES: { route: string; side: 1 | -1; from: number; to: number }[] = [
   { route: 'kongens', side: -1, from: -385, to: -432 }, { route: 'kongens', side: -1, from: -446, to: -490 }, { route: 'kongens', side: -1, from: -514, to: -574 }, { route: 'kongens', side: -1, from: -604, to: -632 }];
@@ -24,7 +24,7 @@ export const southEnd = (K: Kit, plan: boolean) => K.rail(plan ? [[-59.4, -13.6,
 
 export class Byplan {
   group = new THREE.Group(); readonly plan: Plan; readonly clear: (x: number, z: number) => boolean;
-  private K = new Kit(); /** The plan's station square, which makes way for the new station of Ringeriksbanen. */ private square = new Kit(); /** What stands only while the plan is not shown. */ readonly today = new Kit(); private paint = new Mesher(); private leaf = new Foliage(); private on = true; private phase = 3; roundabout!: Roundabout;
+  private K = new Kit(); /** The plan's station square, which makes way for the new station of Ringeriksbanen. */ private square = new Kit(); /** What stands only while the plan is not shown. */ readonly today = new Kit(); private paint = new Mesher(); /** Tram crossings, one mesh for each phase, painted on the tracks there are in it. In phase 1 S4 has plain track by the station, since no trams go there yet. */ private turn = [1, 2, 3, 4].map(() => new Mesher()); private turnMesh: THREE.Mesh[] = []; private leaf = new Foliage(); private on = true; private phase = 3; private rails: Record<string, { xyz: ArrayLike<number> }> = {}; roundabout!: Roundabout;
   /** tram: a track over Hønefoss bru, which gives the height of its deck. */
   constructor(private G: Ground, private water: Water, private tram: Float32Array) {
     this.plan = survey((x, n) => G.h(x, -n), (x, n) => water.level(x, -n) ?? null, oldDeck(this.tram));
@@ -32,20 +32,20 @@ export class Byplan {
   }
   /** Draws it all, one thing at a time. */
   *build(paths: Record<string, { xyz: ArrayLike<number> }>, oldRoads: ConstructorParameters<typeof Roundabout>[4]) {
-    const G = this.G, t = tunnel(this.plan, (x, n) => G.h(x, -n)); yield;
+    this.rails = paths; const G = this.G, t = tunnel(this.plan, (x, n) => G.h(x, -n)); yield;
     for (const t of this.plan.cycle) if (!t.id.startsWith('rund')) { this.cycle(t); yield; }
     for (const t of this.plan.walks) { this.walk(t); yield; }
     for (const b of this.plan.bridges) { this.bridge(b); yield; }
     drawTunnel(this.K, t, (x, n) => G.h(x, -n), (...a) => this.band(...a), (q, v, len, step) => this.dashes(q, v, len, step, .15), this.leaf);
     yield; for (const part of [this.footway, this.squares, this.busStreet, this.stationSquare, this.rainBeds, this.zone]) { part.call(this); yield; }
     southEnd(this.today, false); this.K.finish(); this.square.finish(); this.today.finish(); this.today.group.traverse(o => { o.matrixAutoUpdate = false; }); this.group.add(this.K.group, this.square.group); yield;
-    const ground = new THREE.Mesh(this.paint.geometry(), flat); ground.receiveShadow = true; this.group.add(ground);
+    const ground = new THREE.Mesh(this.paint.geometry(), flat); ground.receiveShadow = true; this.group.add(ground); this.turnMesh = this.turn.map(m => { const o = new THREE.Mesh(m.geometry(), flat); o.receiveShadow = true; this.group.add(o); return o; });
     const leaves = new THREE.Mesh(this.leaf.geometry(), leafMaterial()); leaves.castShadow = leaves.receiveShadow = true; this.group.add(leaves); yield;
     this.roundabout = new Roundabout(G, paths, this.plan.cycle, this.water.uniforms, oldRoads); this.group.add(this.roundabout.group);
     this.group.traverse(o => { o.matrixAutoUpdate = false; });
   }
   setPhase(phase: number) { this.phase = phase; this.roundabout.setPhase(phase); this.show(); }
-  private show() { this.group.visible = this.shown; this.today.group.visible = !this.shown; this.roundabout.show(this.shown); }
+  private show() { this.group.visible = this.shown; this.turnMesh.forEach((o, i) => { o.visible = this.phase === i + 1; }); this.today.group.visible = !this.shown; this.roundabout.show(this.shown); }
   set(on: boolean) { this.on = on; this.show(); }
   /** on: the new station stands, and its models replace the square of the plan. */
   station(on: boolean) { this.square.group.visible = !on; }
@@ -69,8 +69,14 @@ export class Byplan {
   // ---------------------------------------------------------------- cycle tracks
   private cycle(t: Track) {
     for (const r of this.runs(t.q, (a, b) => a.part === b.part)) {
+      const red = (q = r) => { this.band(q, o => -o.w, o => o.w, RED, .1, 3); for (const s of [-1, 1]) this.band(q, o => s * o.w - .06, o => s * o.w + .06, EDGE, .115); };
+      if (r[0].kind === 'x') {
+        const all = this.paint, s4 = t.id === 'stasjonsaksen'; for (let ph = s4 ? 2 : 1; ph <= 4; ph++) { this.paint = this.turn[ph - 1]; this.crossing(r, ph); }
+        if (s4) { this.paint = this.turn[0]; const i = t.q.indexOf(r[0]); red([...t.q.slice(i - 2, i), ...r.slice(1, -1), ...t.q.slice(i + r.length, i + r.length + 2)]); /* a little into the track on both sides, so that the bends have no gaps */ }
+        this.paint = all; continue;
+      }
       if (r[0].kind !== 't') { this.crossing(r); continue; }
-      this.band(r, o => -o.w, o => o.w, RED, .1, 3); for (const s of [-1, 1]) this.band(r, o => s * o.w - .06, o => s * o.w + .06, EDGE, .115);
+      red();
       this.boardwalk(r);
       const a = r[0].s, b = r[r.length - 1].s; for (let s = a + 9, k = 0; s < b - 6; s += 30, k++) { const p = this.spot(r, s); if (p.at.w > .9) this.symbol(p, k % 2 ? 1 : -1); }
       for (let s = a + 1; s < b - 1; s += 4) { const p = this.spot(r, s); if (p.at.w > .9) this.dash(p, 0, 1.2, .05); }
@@ -79,8 +85,17 @@ export class Byplan {
   private dash(p: ReturnType<Byplan['spot']>, v: number, len: number, half: number, c = EDGE, dy = .12) {
     const M = this.paint, k = M.n; for (const [u, w] of [[-len / 2, v - half], [-len / 2, v + half], [len / 2, v - half], [len / 2, v + half]]) M.v(p.x + p.d[0] * u + p.d[1] * w, p.h + dy, -(p.n + p.d[1] * u - p.d[0] * w), c); M.ix.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
   }
-  /** White squares along both sides, with the red surface in blocks between them. */
-  private crossing(r: Stop[]) { const a = r[0].s, b = r[r.length - 1].s; for (let s = a + .5; s < b; s += 1) { const p = this.spot(r, s); for (const v of [-1.3, 1.3]) this.dash(p, v, .5, .22, EDGE, .1); this.dash(p, 0, .5, .95, RED, .09); } }
+  /** White squares along both sides, with the red surface in blocks between them. Each block is laid in small pieces over the ground and the paving of the trams, which is a little higher, with the rails on top. */
+  private crossing(r: Stop[], phase = 0) {
+    const M = this.paint, a = r[0].s, b = r[r.length - 1].s, m = r[r.length >> 1], R = (b - a) / 2 + 4, rails: number[][] = [];
+    // the same tracks as Tramway draws: a later one that runs in an earlier one is left out
+    const drawn: number[][] = []; for (let ph = 1; ph <= phase; ph++) for (const id of PHASE_PATHS[ph]) { const p = this.rails[id].xyz, mine: number[][] = []; for (let i = 3; i < p.length; i += 3) if (Math.hypot(p[i] - m.x, p[i + 2] + m.n) < R) { mine.push([p[i], p[i + 2]]); if (!drawn.some(o => Math.hypot(o[0] - p[i], o[1] - p[i + 2]) < .5)) rails.push([p[i - 3], p[i - 1], p[i - 2], p[i], p[i + 2], p[i + 1]]); } drawn.push(...mine); }
+    const y = (x: number, n: number, h: number, deck: boolean, dy: number) => { const base = deck ? h : Math.max(h - .05, this.h(x, n)); let top = -1e9; for (const [x0, z0, y0, x1, z1, y1] of rails) { const dx = x1 - x0, dz = z1 - z0, t = ((x - x0) * dx + (-n - z0) * dz) / (dx * dx + dz * dz || 1), q = y0 + (y1 - y0) * t - .007; if (t > -.05 && t < 1.05 && q > base && q < base + .7 && Math.hypot(x0 + dx * t - x, z0 + dz * t + n) < 1.5) top = Math.max(top, q); } return top > -1e9 ? top : base + dy; };   // on the paving just below the top of the rails, elsewhere on the ground
+    const block = (s: number, v0: number, v1: number, c: THREE.Color, dy: number) => { const p = this.spot(r, s), k = M.n, w = Math.ceil((v1 - v0) / .24); for (let i = 0; i <= 2; i++) for (let j = 0; j <= w; j++) { const u = (i - 1) * .25, v = v0 + (v1 - v0) * j / w, x = p.x + p.d[0] * u + p.d[1] * v, n = p.n + p.d[1] * u - p.d[0] * v; M.v(x, y(x, n, p.h, p.at.deck, dy), -n, c); if (i && j) { const e = k + i * (w + 1) + j, f = e - w - 1; M.ix.push(f - 1, f, e - 1, f, e, e - 1); } } };
+    for (let s = a + .5; s < b; s += 1) { for (const v of [-1.3, 1.3]) block(s, v - .22, v + .22, EDGE, .1); block(s, -.95, .95, RED, .09); }
+    // the rails once more, a little above the paint, in short pieces that follow it
+    for (const [x0, z0, y0, x1, z1, y1] of rails) { const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz); if (L < .01) continue; for (let k = 0; k < 8; k++) for (const g of [-.7175, .7175]) { const e = nearest(r, x0 + dx * (k + .5) / 8 - dz / L * g, -(z0 + dz * (k + .5) / 8 + dx / L * g)); if (e.d > 1.7) continue; const n = M.n; for (const f of [k / 8, (k + 1) / 8]) for (const w of [g - .04, g + .04]) M.v(x0 + dx * f - dz / L * w, y0 + (y1 - y0) * f + .012, z0 + dz * f + dx / L * w, STEEL_RAIL); M.ix.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); } }
+  }
   /** A bicycle, 1.7 m long, painted for one direction. */
   private symbol(p: ReturnType<Byplan['spot']>, dir: 1 | -1) {
     const M = this.paint, at = (u: number, v: number) => M.v(p.x + p.d[0] * u * dir + p.d[1] * (v + .55) * dir, p.h + .125, -(p.n + p.d[1] * u * dir - p.d[0] * (v + .55) * dir), EDGE);
