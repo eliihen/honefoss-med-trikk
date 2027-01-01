@@ -1,5 +1,5 @@
 import * as THREE from 'three'; import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { PLACES, SEATS, Sim, Tram } from '../sim/sim'; import type { Kit } from '../trams/kit'; import { leaves } from '../trams/kit'; import { boardTexture, halfAt, profile } from '../trams/build'; import { P3, SEC } from '../sim/network'; import { lie } from '../sim/cars'; import { BLUE, GREEN_LINE, RED } from '../world/tramway';
+import { PLACES, SEATS, Sim, Tram } from '../sim/sim'; import type { Kit } from '../trams/kit'; import { leaves } from '../trams/kit'; import { boardTexture, halfAt, profile } from '../trams/build'; import { P3, SEC } from '../sim/network'; import { joint, lie } from '../sim/cars'; import { BLUE, GREEN_LINE, RED } from '../world/tramway';
 const HW = 1.325, DX = [-1.5, 0], MAX = 48;
 export type V3 = [number, number, number]; type V = V3;
 export class B { p: number[] = []; c: number[] = [];
@@ -97,7 +97,7 @@ export class TramView {
       return m; });
     const at = (u: number) => span(t.path.at(t.s - u - off + 1, a), t.path.at(t.s - u - off - 1, b));
     const bg = [...new Set(k.bogies.map(b => b.geo))]; for (const q of k.bogies) this.put(`q${bg.indexOf(q.geo)}`, at(q.u));
-    const jg = [...new Set(k.joints.map(b => b.geo))]; k.joints.forEach((j, i) => { const p = cars[i], q = cars[i + 1], mx = (p.r.x + q.f.x) / 2, my = (p.r.y + q.f.y) / 2, mz = (p.r.z + q.f.z) / 2, to = (e: P3, f: P3, o: P3) => { const L = Math.hypot(e.x - f.x, e.y - f.y, e.z - f.z); o.x += (e.x - f.x) / L; o.y += (e.y - f.y) / L; o.z += (e.z - f.z) / L; }; a.x = b.x = mx; a.y = b.y = my; a.z = b.z = mz; to(p.f, p.r, a); to(q.f, q.r, a); to(p.r, p.f, b); to(q.r, q.f, b); this.put(`j${jg.indexOf(j.geo)}`, span(a, b)); });
+    const jg = [...new Set(k.joints.map(b => b.geo))]; k.joints.forEach((j, i) => { const { m, d, k: long } = joint(k.cars, cars, i, k.m.joints[i] === 'coupler', k.m.look!.W / 2); for (const [o, s] of [[a, .5], [b, -.5]] as const) { o.x = m.x + d.x * s; o.y = m.y + d.y * s; o.z = m.z + d.z * s; } this.put(`j${jg.indexOf(j.geo)}`, span(a, b).scale(new THREE.Vector3(long, 1, 1))); });
     for (const p of k.panto) this.put('pa', mm[p.mod].clone().multiply(new THREE.Matrix4().makeTranslation(p.x, 0, 0)));
     if (dist < 700) { const o = THREE.MathUtils.smoothstep(t.doors, 0, 1), tmp: THREE.Matrix4[] = []; for (const d of k.doors) { tmp.length = 0; for (const l of leaves(d, this.doorZ, d.side === t.side ? o : 0, tmp)) { const m = mm[d.mod].clone().multiply(l); this.put('lf', m); this.put('lg', m); } } }
   }

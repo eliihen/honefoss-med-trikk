@@ -35,3 +35,18 @@ export function lie(cars: Car[], path: Path, s: number): Lie[] {
   let k = kept.get(path); if (!k || k.cars !== cars) kept.set(path, k = { cars, at: new Map() });
   let o = k.at.get(s); if (!o) { if (k.at.size > 40) k.at.clear(); k.at.set(s, o = lay(cars, path, s)); } return o;
 }
+/** The ends of a car as it is drawn: its own length, about the middle of where it lies. */
+export function ends({ a, b }: Car, { f, r }: Lie): Lie { const m = mid(f, r); return { f: on(m, f, r, (b - a) / 2), r: on(m, r, f, (b - a) / 2) }; }
+/** Half the length of a bellows and of a coupler bar as they are built (trams/build.ts). */
+export const BELLOWS = .255, BAR = .7;
+/**
+ * The joint behind car i, between the two car ends as they are drawn: its middle, the direction forwards, and how much longer than built it must be to reach.
+ * Bellows stretch to the outer corners of both ends, half metres from the middle line; a coupler bar lies straight from end to end and keeps its hold on both.
+ */
+export function joint(cars: Car[], o: Lie[], i: number, bar: boolean, half: number): { m: P3; d: P3; k: number } {
+  const p = ends(cars[i], o[i]), q = ends(cars[i + 1], o[i + 1]), m = mid(p.r, q.f), dir = (x: P3, y: P3) => on({ x: 0, y: 0, z: 0 }, x, y, 1);
+  if (bar) { const gap = Math.hypot(p.r.x - q.f.x, p.r.y - q.f.y, p.r.z - q.f.z); return { m, d: dir(p.r, q.f), k: Math.max(1, (gap / 2 + BAR - (cars[i + 1].a - cars[i].b) / 2) / BAR) }; }
+  const dp = dir(p.f, p.r), dq = dir(q.f, q.r), d = dir({ x: dp.x + dq.x, y: dp.y + dq.y, z: dp.z + dq.z }, { x: 0, y: 0, z: 0 }); let reach = BELLOWS;
+  for (const [e, h] of [[p.r, dp], [q.f, dq]]) { const L = Math.hypot(h.x, h.z) || 1; for (const s of [-half, half]) reach = Math.max(reach, Math.abs((e.x - h.z / L * s - m.x) * d.x + (e.y - m.y) * d.y + (e.z + h.x / L * s - m.z) * d.z) + .02); }
+  return { m, d, k: reach / BELLOWS };
+}
