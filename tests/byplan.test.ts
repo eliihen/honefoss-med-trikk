@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { expect, test } from 'vitest';
-import { AREAS, clearing, CLEARED, Cyclists, GRADE, inside, nearest, survey, type Stop } from '../src/sim/byplan'; import { BIKES, DECK_W } from '../src/sim/weave'; import { Ground, Patch } from '../src/world/terrain'; import { net } from './load';
+import { alongOld, AREAS, clearing, CLEARED, Cyclists, FOOT, footEdge, GRADE, inside, nearest, OLD, oldDeck, survey, type Stop } from '../src/sim/byplan'; import { BIKES, DECK_W } from '../src/sim/weave'; import { Ground, Patch } from '../src/world/terrain'; import { net } from './load'; import { heroBridge } from '../src/world/centre';
 const file = (n: string) => { const b = gunzipSync(readFileSync(new URL(`../public/data/${n}`, import.meta.url))); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; }, json = (n: string) => JSON.parse(new TextDecoder().decode(file(n)));
 const G = new Ground(json('meta.json'), file('terrain.bin')); G.patch = new Patch(file('centre.bin'));
 const N = net(), rails = Object.values(N.paths).map(p => p.xyz as unknown as number[]), water = (() => { const b = file('water.bin'), d = new DataView(b), n = d.getUint32(0, true), m = new Map<string, number>(); for (let i = 0; i < n; i++) m.set(`${Math.round(d.getInt32(8 + i * 8, true) / 160)},${Math.round(-d.getInt32(12 + i * 8, true) / 160)}`, d.getUint16(8 + n * 8 + i * 2, true) / 50); return (x: number, e: number) => m.get(`${Math.round(x / 16)},${Math.round(-e / 16)}`) ?? null; })();
@@ -33,3 +33,14 @@ test('cyclists stay on their track and wait for the tram', () => {
   const w = new Cyclists(P, 40), kind = (o: (typeof w.all)[0]) => w.lines[o.ride].reduce((a, e) => e.s <= o.s ? e : a).kind; const was = w.all.map(kind); for (let i = 0; i < 1500; i++) { w.step(.1, () => true); w.all.forEach((o, k) => { const n = kind(o); if (was[k] !== 'x') expect(n).not.toBe('x'); was[k] = n; }); }
 });
 test('nothing new is drawn where the river path from Petersøya to Schjongslunden already lies', () => { for (const t of P.walks) for (const o of t.q) expect(Math.hypot(o.x - 430, o.n + 466), t.id).toBeGreaterThan(40); });
+test('river paths stop at the new pavement on Hønefoss bru and never lie on the road', () => {
+  const Q = survey((x, n) => G.h(x, -n), water, oldDeck(N.paths.BN.xyz)), q = Q.walks.find(w => w.id === 'nordsida-vest')!.q, [s, v] = alongOld(q[0].x, q[0].n), b = alongOld(q[1].x, q[1].n);
+  expect(Math.abs(v - footEdge(s))).toBeLessThan(.05); expect(Math.abs(b[0] - s), 'at right angles').toBeLessThan(.05); expect(q[0].deck).toBe(true); expect(Math.abs(q[0].h - track(q[0].x - v * .917, q[0].n + v * .399).y)).toBeLessThan(.1); expect(q[0].h - q[1].h).toBeLessThan(.3);
+  for (const t of Q.walks) for (const o of t.q) { const [a, c] = alongOld(o.x, o.n); if (a > -58 && a < 158) expect(c > footEdge(a) + .1 && c < 10.3, `${t.id} ${o.x.toFixed(0)},${o.n.toFixed(0)}`).toBe(false); }
+});
+test('the new pavement ends on land, and the pavements in the map are not drawn on top of the bridge', () => {
+  const at = (s: number, v: number) => G.h(OLD.o[0] + OLD.u[0] * s + OLD.r[0] * v, -(OLD.o[1] + OLD.u[1] * s + OLD.r[1] * v)), deck = oldDeck(N.paths.BN.xyz)(OLD.o[0] + OLD.u[0] * FOOT.to, OLD.o[1] + OLD.u[1] * FOOT.to)!;
+  for (const v of [FOOT.inner, footEdge(FOOT.to)]) expect(Math.abs(at(FOOT.to, v) - deck)).toBeLessThan(.3);
+  const on = (json('lines.json').bridges as { name: string; k: string; w: number; p: number[] }[]).filter(b => { const [s, v] = alongOld(b.p[0], b.p[1]), [s2, v2] = alongOld(b.p[b.p.length - 3], b.p[b.p.length - 2]); return [[s, v], [s2, v2]].every(([a, c]) => a > -62 && a < 166 && c > -5 && c < 11); });
+  expect(on.length).toBeGreaterThan(5); for (const b of on) expect(heroBridge(b), `${b.k} ${b.p[0]},${b.p[1]}`).toBe(true);
+});

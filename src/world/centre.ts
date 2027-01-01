@@ -1,5 +1,5 @@
 import * as THREE from 'three'; import type { Ground, Patch } from './terrain'; import { frame, Kit, P2, P3, type Paint } from './kit'; import { Foliage, leafMaterial } from './plants'; import { carGeometry } from './nature';
-import { buildDevelopments, developmentClear } from './developments'; import { tippenSite } from '../sim/tippen';
+import { alongOld } from '../sim/byplan'; import { buildDevelopments, developmentClear } from './developments'; import { tippenSite } from '../sim/tippen';
 import { handlingensMenn } from './banner';
 import { buildKuben } from './kuben';
 import type { AdScreen } from './adscreen'; import { Alles, ALLES_BUILDINGS, allesClear } from './alles';
@@ -22,7 +22,9 @@ import { buildStation, STATION_BUILDINGS, stationClear } from './station';
 /** Buildings modelled by hand here instead of from the general footprint code. */
 export const HERO = new Set([...PLACES_BUILDINGS, ...TWIST_BUILDINGS, ...RINGKOLLEN_BUILDINGS, ...GLASS_BUILDINGS, ...PRISON_BUILDINGS, ...KARTVERKET_BUILDINGS, ...FACTORY_BUILDINGS, ...KVARTALET_BUILDINGS, ...ARENA_BUILDINGS, ...TORV_BUILDINGS, ...SENTRUM_BUILDINGS, ...STATION_BUILDINGS, ...NORDRETORV_BUILDINGS, 300732964, 206371586, 681415635, 188693681, 188693683, 188693684, 188693685, 540256987, ...ALLES_BUILDINGS, ...BRUTORGET_BUILDINGS, 690055737, 706934034, 706934041, 706934048, 708180093, 1041658692, 690055736, 707085373, 707085374, ...BLOCK_BUILDINGS]);
 /** Bridges drawn here; the general code only keeps their deck heights. */
-export const heroBridge = (b: { name: string; k: string; p: number[] }) => /Hønefoss bru|Begna bru/.test(b.name) || (b.k === 'path' && Math.hypot(b.p[0] - 6.9, b.p[1] - 69.6) < 2);
+/** The map has the pavements of Hønefoss bru, and a crossing between them, as bridges of their own. They are part of the modelled deck. */
+const onBru = (p: number[]) => { for (let i = 0; i < p.length; i += 3) { const [s, v] = alongOld(p[i], p[i + 1]); if (s < -62 || s > 166 || v < -4 || v > 11) return false; } return true; };
+export const heroBridge = (b: { name: string; k: string; p: number[] }) => /Hønefoss bru|Begna bru/.test(b.name) || (b.k === 'path' && onBru(b.p)) || (b.k === 'path' && Math.hypot(b.p[0] - 6.9, b.p[1] - 69.6) < 2);
 /** Ground that is planted and parked by hand: no automatic trees or cars. */
 const inside = (x: number, n: number, p: P2[]) => { let r = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > n) !== (p[j][1] > n) && x < (p[j][0] - p[i][0]) * (n - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) r = !r; return r; };
 const CLEAR: P2[] = [[-66, -48], [-14, -100], [6, -100], [40, -72], [92, -52], [90, -20], [60, 0], [56, 20], [26, 70], [6, 76], [-2, 100], [-40, 100], [-50, 98], [-114, 100], [-114, -48]];
@@ -339,10 +341,10 @@ export class Centre {
     const E: P3[] = [[-44.6, -13], [-47.6, -19], [-48.8, -24], [-49, -31], [-47.4, -37], [-43, -44], [-36, -50]].map(([a, b]) => [a, b, this.h(a - 1, b) + .1]); K.rail(E, 1.1, 2.2, '#4c5a50'); K.beam(E, -.3, .2, -6, .1, '#99948b'); K.quad('plain', [-44.4, -12.8, 69], [-39.2, .8, 69], [-39.2, .8, 75.3], [-44.4, -12.8, 75.1], '#171615'); K.beam([[-44.6, -13, 75.4], [-38.6, 1, 75.6]], -.4, .3, -1.1, .1, '#a29c92'); K.rail([[-44.6, -13, 75.5], [-38.6, 1, 75.7]], 1.05); { const a = P(22, -2), b = P(47, -2); K.quad('plain', [a[0], a[1], 69], [b[0], b[1], 67], [b[0], b[1], 75.6], [a[0], a[1], 75.6], '#2a2826'); } K.rail([[-79, -44, 76.2], [-71, -29, 75.8], [-64, -17.6, 75.4], [-61.4, -12.4, 75.4]], 1.05); 
     // abutment between the power station and the deck
     K.beam([[-60, -7.4, 75.35], [-55.2, -6.8, 74.95]], -1.1, 1.1, -8.5, .04, '#a29c92');
-    // the pavement from the crossing to the footbridge: the fence runs on to its outer railing, and a railing towards the road runs on to the inner one, open at the crossing
+    // the pavement from the crossing to the bridge, with a fence and a railing towards the road, open at the crossing. Where they go on depends on the city plan: see southEnd in byplan.ts
     { const on = (p: P2[], up: number) => { const q: P3[] = []; p.forEach((a, i) => { const b = p[i + 1]; if (!b) { q.push([...a, this.h(...a) + up]); return; } const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])); for (let k = 0; k < n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, y = a[1] + (b[1] - a[1]) * k / n; q.push([x, y, this.h(x, y) + up]); } }); return q; };
       K.beam([...on([[-62.6, -17.2], [-60.4, -13], [-57.7, -8.8]], .07), [-57.14, -7.81, 75.41]], -1.15, 1.15, -.5, 0, '#a6a39d');
-      K.rail([[-61.4, -12.4, 75.4], [-58.3, -7.4, 75.4]], 1.05); K.rail([[-61.6, -17.7, 75.4], [-59.4, -13.6, 75.4], [-56.1, -8.4, 75.35], [-55.85, -6.97, 75]], 1.05); }
+      K.rail([[-61.4, -12.4, 75.4], [-58.3, -7.4, 75.4]], 1.05); K.rail([[-61.6, -17.7, 75.4], [-59.4, -13.6, 75.4]], 1.05); }
     { const W: P3[] = [[-28.9, -82.5], [-31, -74], [-41, -65.5], [-53, -56.3], [-63, -54.6], [-75, -56]].map(([a, b]) => [a, b, this.h(a, b)]); K.rail(W, 1, 2.6, '#6f7375'); }
     // footbridge over the tailrace, with its painted steel girder
     const O = this.lot, H = 70.75; O.block([[36, -14.5], [41.6, -15], [41.9, 6], [36, 6]], 69.9, H, 'plain', '#8f8d89', 'plain', '#98958f'); O.block([[41.9, -14], [42.3, -14], [42.5, 5], [42.1, 5]], 69.35, 70.35, 'plain', '#7fc4b4', 'plain', '#a7d6ca'); O.block([[35.7, -14], [36, -14], [36, 5], [35.7, 5]], 69.35, 70.3, 'plain', '#7fc4b4'); for (const x of [36.4, 38.2, 41.4]) O.block([[x, -14.5], [x + .3, -14.5], [x + .3, 5.6], [x, 5.6]], H, H + (x > 40 ? .42 : .3), 'plain', '#7f7d79', 'plain', '#a19e98'); O.block([[36.4, 4.6], [43.4, 4.6], [43.4, 6.6], [36.4, 6.6]], 65, 71, 'plain', '#aba69c'); O.block([[36.4, -16], [43, -16], [43, -13.6], [36.4, -13.6]], 64.5, 71, 'plain', '#a7a298'); O.block([[43.2, 3.6], [44.4, 3.6], [44.4, 6], [43.2, 6]], 64.5, 66.8, 'plain', '#99948b'); O.block([[24, -13.6], [36, -13.6], [36, 4.6], [24, 4.6]], 64, 69.6, 'plain', '#0e0d0c', null);
