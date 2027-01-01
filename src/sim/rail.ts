@@ -80,7 +80,7 @@ export class Rail {
   /** The number train k has when the clock starts again at midnight, or null if the trains do not run the same every day. */
   nextDay(k: number) { const n = 86400 / this.every; return Number.isInteger(n) ? k - n : null; }
   /** Fraction of the way to Oslo of every train on the line, also outside the map, for the network map. */
-  onMap(t: number) { const k = Math.floor((t - DEP0) / this.every), o: { id: number; f: number }[] = []; for (let i = k - Math.ceil(RIDE / this.every); i <= k + 1 + Math.ceil((RIDE + this.lay) / this.every); i++) if (this.underway(i, t)) { const d = this.dep(i), a = this.arr(i); o.push({ id: i, f: t < a ? (a - t) / RIDE : t > d ? (t - d) / RIDE : 0 }); } return o; }
+  onMap(t: number) { const k = Math.floor((t - DEP0) / this.every), o: { id: number; f: number; /** 1 on the way to Oslo, -1 on the way from it, 0 at the platform */ side: number }[] = []; for (let i = k - Math.ceil(RIDE / this.every); i <= k + 1 + Math.ceil((RIDE + this.lay) / this.every); i++) if (this.underway(i, t)) { const d = this.dep(i), a = this.arr(i); o.push({ id: i, f: t < a ? (a - t) / RIDE : t > d ? (t - d) / RIDE : 0, side: t < a ? -1 : t > d ? 1 : 0 }); } return o; }
   /** Where a camera that follows train k looks: at the middle of the train, but never nearer the end of the line than REST.
    *  There it waits for a train that has not reached the map yet, and there it stays when one has left it. Null when the train is not under way. */
   focus(k: number, t: number, o: P3 & { hx?: number; hz?: number }) {
