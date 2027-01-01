@@ -33,5 +33,5 @@ export function* run(j: Job): Generator<Result> {
   for (const [set, l] of sets) for (const g of houses(l, ...j.at)) yield { houses: { set, g } };
   // what makes way for Ringeriksbanen: the new station and the new E16 junction. The mask is kept, since the rest is handed over
   const rail = new Rail(raw), dig = groundwork((x, n) => G.h(x, -n), rail); let w = dig.next(); while (!w.done) { yield {}; w = dig.next(); } const mask = w.value.mask.slice(), guest = (x: number, z: number) => stationMakesWay(x, z) || moved({ mask }, x, -z) || beneath(x, -z); yield { works: w.value };
-  const c = clearings(G, net, rail, lines, meta, water); yield { parked: park(j.cars, G, net, { ...c.car, guest }) }; yield { trees: sortTrees(j.trees, G, 4, c.tree).map(b => plant(b, G, guest)) };
+  const c = clearings(G, net, rail, lines, meta, water); yield { parked: park(j.cars, G, net, { ...c.car, guest }) }; yield { trees: sortTrees(j.trees, G, 5, c.tree).map(b => plant(b, G, guest)) };
 }
