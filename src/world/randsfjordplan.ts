@@ -22,8 +22,8 @@ const off = (p: P2, a: P2, b: P2) => { const x = b[0] - a[0], y = b[1] - a[1], t
 /** Metres to the middle of the nearest path. */
 export const toPath = (p: P2) => Math.min(...PATHS.flatMap(l => l.slice(1).map((b, i) => off(p, l[i], b))));
 const box = (p: Part, m: number): P2[] => [[p.u[0] - m, p.v[0] - m], [p.u[1] + m, p.v[0] - m], [p.u[1] + m, p.v[1] + m], [p.u[0] - m, p.v[1] + m]];
-const CLEAR = [box({ ...NAVE, u: [-14, 18.5] }, 1).map(p => church(...p)), box({ ...CHAPEL, u: [-7.4, 7] }, 1).map(p => chapel(...p))];
+export const CLEAR = [box({ ...NAVE, u: [-14, 18.5] }, 1).map(p => church(...p)), box({ ...CHAPEL, u: [-7.4, 7] }, 1).map(p => chapel(...p))];
 /** Ground without automatic trees and parked cars: under and close to the two houses. */
-export const randsfjordClear = (x: number, z: number) => CLEAR.some(p => inPoly(x, -z, p));
+export const randsfjordClear = (x: number, z: number) => x > 6670 && x < 6755 && z < -7860 && z > -7950 && CLEAR.some(p => inPoly(x, -z, p));
 /** Deterministic rows of graves, facing the same way as the church: place, and a number from 0 to 1 that decides what the stone looks like. */
 export const graves = () => { const out: [number, number, number][] = []; for (let i = -40; i < 40; i++) for (let j = -60; j < 60; j++) { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453, r = s - Math.floor(s); if (r < .3) continue; const p = church(j * 1.7 + (r - .5) * .2, i * 3.6); if (YARD.some(y => inPoly(...p, y)) && !randsfjordClear(p[0], -p[1]) && toPath(p) > 2) out.push([...p, (r - .3) / .7]); } return out; };
