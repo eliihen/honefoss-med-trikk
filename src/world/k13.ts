@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { frame, Kit, type P2, type P3 } from './kit';
 import type { Ground } from './terrain';
 import { Foliage, leafMaterial } from './plants';
-import { carGeometry } from './nature';
+import { carGeometry, carPaint } from './nature';
 import { surface } from './developments';
 
 // Norconsult landscape plan O-100, Kongens gate 13. Its printed E569800 /
@@ -65,7 +65,7 @@ export function buildK13(K: Kit, G: Ground) {
   };
   parking([281,299],[452,252],-1,10);
   parking([330,406],[475,369],1,8);
-  const cars=new THREE.InstancedMesh(carGeometry(),new THREE.MeshPhongMaterial({vertexColors:true}),parked.length);
+  const cars=new THREE.InstancedMesh(carGeometry(), carPaint(),parked.length);
   parked.forEach(({p,yaw,color},i)=>{cars.setMatrixAt(i,new THREE.Matrix4().makeRotationY(yaw).setPosition(p[0],p[2],-p[1]));cars.setColorAt(i,new THREE.Color(color));});
   cars.castShadow=true;K.group.add(cars);
 
