@@ -1,6 +1,6 @@
 """The end of the line at Haugsbygd ungdomsskole. The tracks leave Hvalsveien in the junction with Harehaugveien and go together into one, which ends between Fløytingen and the school.
 A tram at the stop is then clear of the road, and the platform is on the school's side. The path for people on foot and on bikes lay there, and moves in behind the platform.
-Metres east and north, as in routes.py. src/sim/haug.ts has the same path, and tests/haug.test.ts checks the clearances."""
+Metres east and north, as in routes.py. src/sim/haug.ts has the same path, and tests/haugstop.test.ts checks the clearances."""
 import math
 import numpy as np
 LEAVE = (3557.0, 952.5)                          # until here the line follows the middle of Hvalsveien
