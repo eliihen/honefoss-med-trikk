@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { frame, Kit, type P2 } from './kit';
 import { Foliage, leafMaterial } from './plants';
-import { carGeometry } from './nature';
+import { carGeometry, carPaint } from './nature';
 
 /** Kuben Senter, aligned to OSM way 300732964 and the eastern street façade. */
 export function buildKuben(K: Kit) {
@@ -93,7 +93,7 @@ export function buildKuben(K: Kit) {
     K.bx(F,u,u+5,v,v+2.2,deck+.16,deck+1.05,'plain','#a3aeb1','plain','#d3d9d8');
     for(let i=0;i<4;i++) K.bx(F,u+.3+i*1.12,u+.98+i*1.12,v+.3,v+1.9,deck+1.05,deck+1.12,'plain','#556369');
   }
-  const cars = new THREE.InstancedMesh(carGeometry(),new THREE.MeshPhongMaterial({vertexColors:true}),9);
+  const cars = new THREE.InstancedMesh(carGeometry(), carPaint(),9);
   for(let i=0;i<9;i++){const [x,n]=F(89+i*5.3,18,0);cars.setMatrixAt(i,new THREE.Matrix4().makeRotationY(Math.PI-.284).setPosition(x,deck+.22,-n));cars.setColorAt(i,new THREE.Color(['#c1c4c5','#2e3035','#7c8185'][i%3]));} cars.castShadow=true; K.group.add(cars);
   K.rail([F(84,13,deck+.2),F(150,13,deck+.2)],1,2.5,'#a4aaad');
 }

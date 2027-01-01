@@ -74,6 +74,7 @@ npm run data                         # rebuild public/data from open map data (n
     - `frame(o, d)` gives `(u, v, h)` coordinates with v to the left.
     - `g.e` is the emissive layer, which lights windows at night.
 - **Things that never move** (`world/still.ts`): `baked()` turns off all matrix work for a group, so its parts must sit at the origin with their coordinates in the vertices or instance matrices. `still()` is for an object with a position; call it again after moving the object. Painted walls (`K.wall`) do not cast shadows themselves; `Kit.finish()` merges them into a few `ShadowCaster` meshes that are drawn in the shadow map only.
+- **Cars** (`carGeometry` in `world/nature.ts`): one shape for all parked and moving cars. Every face must point outwards, or it is see-through (`tests/car.test.ts` looks at it from all sides). Draw it with `carPaint()`, where the colour of each car reaches only the white parts.
 - **Hand-modelled landmarks:**
   - `world/centre.ts` holds the landmarks (bridges, the Lloyds factory gables, Gledeshuset, the church, the city hall, …).
   - Any OSM building id listed in `HERO` there is skipped by the generic building code.
