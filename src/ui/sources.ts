@@ -17,6 +17,7 @@ export const DOC = {
   e16: ['https://www.nyeveier.no/media/2ezdaaku/planbeskrivelse-med-konsekvensutredning-mars-2020-e16-ringerike.pdf', 0, 'Reguleringsplanen for Ringeriksbanen og E16, planbeskrivelsen, 2020', 'Zoning plan for the Ringerike Line and E16, plan description, 2020'],
   e16map: ['https://www.nyeveier.no/media/hlaoscih/plankart-ringerike-kommune-mars-2020-e16-ringerike.pdf', 0, 'Plankartet for Ringerike, 2020', 'Plan map for Ringerike, 2020'],
   e16hole: ['https://www.nyeveier.no/media/shvjcrk3/plankart-hole-kommune-mars-2020-e16-ringerike.pdf', 0, 'Plankartet for Hole, 2020', 'Plan map for Hole, 2020'],
+  ring: ['https://www.ringeriksregionen.no/files/sak-12-24-mulighetsstudie-togtilbud-hokksund-roa-endelig-rapport.pdf', 0, 'Togtilbud Hokksund–Roa (Norconsult, 2024)', 'Train service Hokksund–Roa (Norconsult, 2024)'],
 } as const; type Doc = keyof typeof DOC;
 /** Pages are numbered as printed; the files have a few pages in front. */
 export const quote = (l: Lang, text: string, d: Doc, page: number) => { const [href, before, nb, en] = DOC[d]; return `<blockquote><p>${l === 'nb' ? `«${text}»` : `“${text}”`}</p><footer>${out(`${href}#page=${page + before}`, l === 'nb' ? `${nb}, side ${page}` : `${en}, page ${page}`)}</footer></blockquote>`; };
@@ -41,6 +42,7 @@ export const { fig, card } = pictures('bruer', {
   'so-modell': [1280, 720], 'so-plan': [1000, 750], 'so-kveld': [1280, 720], 'so-fontene': [960, 720], 'so-1952': [960, 682],
   'e16-modell': [1280, 720], 'e16-ve': [1280, 720], 'e16-sor': [1280, 720], 'e16-plan': [1000, 521], 'e16-sorum': [907, 434],
   'ta-modell': [1280, 720], 'ta-kart': [900, 847], 'ta-1909': [1000, 667], 'ta-bru': [1000, 750],
+  'bb-modell': [1280, 720], 'bb-tog': [1000, 667], 'bb-eppingen': [960, 723], 'bb-jevnaker': [1000, 562], 'bb-glassverk': [960, 720],
 });
 const LICENCE = { 'CC BY-SA 4.0': 'by-sa/4.0', 'CC BY-SA 3.0': 'by-sa/3.0', 'CC BY-SA 2.0': 'by-sa/2.0', CC0: 'zero/1.0', PD: '' } as const;
 /** Who took a photo, with links to its page on Wikimedia Commons and to the licence. */
