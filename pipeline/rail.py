@@ -132,7 +132,10 @@ for a, b in icov:
     else: icm.append([a, b])
 icov = icm; print("  turnout under roads", icov)
 ARR = {"in": np.round(np.c_[IN[:, 0], zi, -IN[:, 1]], 2).ravel().tolist(), "inV": np.round(vin, 1).tolist(), "inDraw": spans, "inCovered": icov}
-gz("rail.json", json.dumps(lift({"step": 2, "split": SPLIT, "tunnel": s[-1], "portal": False, "side": -1, "covered": covered, "bridges": bridges, "moved": MOVED, "xyz": np.round(np.c_[q[:, 0], z, -q[:, 1]], 2).ravel().tolist(), "ground": np.round(g, 1).tolist(), "away": [], **ARR}), separators=(",", ":")).encode())
+RAIL = {"step": 2, "split": SPLIT, "tunnel": s[-1], "portal": False, "side": -1, "covered": covered, "bridges": bridges, "moved": MOVED, "xyz": np.round(np.c_[q[:, 0], z, -q[:, 1]], 2).ravel().tolist(), "ground": np.round(g, 1).tolist(), "away": [], **ARR}
+# bake.py shapes the ground after the line as it is without the new E16 junction: that ground is shown with Ringeriksbanen off too. The site gets the lifted line
+with open(f"{CACHE}/rail.json", "w") as f: json.dump(RAIL, f)
+gz("rail.json", json.dumps(lift(RAIL), separators=(",", ":")).encode())
 # ------------------------------------------------------------------ walking network: every road and path except the motor road
 G = Graph(load("roads_*") + load("paths"), lambda t: None if t["highway"] in ("motorway", "motorway_link", "trunk", "trunk_link", "construction", "proposed") else 1.0)
 ids, pts, ed = {}, [], []

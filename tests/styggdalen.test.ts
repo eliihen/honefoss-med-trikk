@@ -6,6 +6,9 @@ const W: Groundwork = done(groundwork(g, R)), ids = Object.keys(ROADS) as (keyof
 const grade = (q: number[][]) => Math.max(...q.slice(1).map((p, i) => Math.abs(p[2] - q[i][2]) / (Math.hypot(p[0] - q[i][0], p[1] - q[i][1]) || 1)));
 const nearest = (q: number[][], x: number, n: number) => q.reduce((b, p) => Math.hypot(p[0] - x, p[1] - n) < Math.hypot(b[0] - x, b[1] - n) ? p : b);
 test('no road or railway is too steep', () => { expect(grade(S)).toBeLessThan(.021); expect(grade(N)).toBeLessThan(.021); for (const id of ids) expect(grade(ROADS[id]), id).toBeLessThan(.1); expect(grade(rows.main)).toBeLessThan(.0205); expect(grade(rows.turnout)).toBeLessThan(.0205); });
+test('arriving trains run level with the track they share with the line', () => {
+  const I = R.inXyz, X = R.raw.xyz; let k = 0, high = 0; for (let i = 1300; i < I.length / 3; i++) { let d = 1e9, y = 0; for (let j = 0; j < X.length; j += 3) { const q = Math.hypot(X[j] - I[i * 3], X[j + 2] - I[i * 3 + 2]); if (q < d) { d = q; y = X[j + 1]; } } if (d < 3.6) { k++; high = Math.max(high, Math.abs(I[i * 3 + 1] - y)); } } expect(k).toBeGreaterThan(1000); expect(high).toBeLessThan(.05);
+});
 test('the new ground carries every road that is not on a bridge or in a culvert', () => {
   const check = (id: string, q: Row[], skip: (p: Row) => boolean) => { for (const p of q) { if (skip(p) || Object.values(T).some(t => outside(t.q, t.half, p[0], p[1]) < 1)) continue; const l = level(W, p[0], p[1]); expect(l, `${id} ${p}`).not.toBeNull(); expect(Math.abs(l! - p[2]), `${id} ${p} ${l}`).toBeLessThan(.7); } };
   for (const [id, q] of [['S', S], ['N', N]] as const) check(id, dense(q), p => p[1] < KORSDALEN.n1 + 6 && p[1] > KORSDALEN.n0 - 6); for (const id of ids) check(id, road(id), p => id === 'E' && p[0] > SPAN35.x0 - 5 && p[0] < SPAN35.x1 + 5);

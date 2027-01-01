@@ -12,6 +12,7 @@ from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.ops import polygonize, split, unary_union
 from graph import *
 from height import Height
+from styggdalen import lift
 t0 = time.time(); log = lambda *a: print(f"[{time.time()-t0:5.0f}s]", *a, flush=True)
 LX, LY = X0 - E0, Y0 - N0; SPAN = NT * TILE                     # local lower-left corner
 R = json.load(open(f"{CACHE}/routes.json")); DTM, DOM = Height("dtm"), Height("dom")
@@ -53,7 +54,7 @@ C = {k: (np.array(v["X"]), np.array(v["F"])) for k, v in R["centre"].items()}
 TX = np.vstack([x for x, _ in C.values()]); TF = np.vstack([f for _, f in C.values()]); ground = ~(TF[:, 1] | TF[:, 2]).astype(bool)
 Ttree = cKDTree(TX[:, :2]); Gtree = cKDTree(TX[ground, :2]); Gz = TX[ground, 2]; Gr = TF[ground, 0].astype(bool)
 # Ringeriksbanen (rail.py): ground levelled where the line runs near it; the houses in its way are listed, not removed, so that they can stand in today's town
-Btr, TG, TGR = Gtree, TX[ground], TF[ground][:, 0].astype(bool); RB = json.loads(gzip.decompress(open(f"{OUT}/rail.json", "rb").read())); RP = np.array(RB["xyz"]).reshape(-1, 3)[:, [0, 2, 1]] * [1, -1, 1]; rs = np.arange(len(RP)) * 2.; rd = np.gradient(RP[:, :2], axis=0); rd /= np.hypot(*rd.T)[:, None]
+Btr, TG, TGR = Gtree, TX[ground], TF[ground][:, 0].astype(bool); RB = json.load(open(f"{CACHE}/rail.json")); RP = np.array(RB["xyz"]).reshape(-1, 3)[:, [0, 2, 1]] * [1, -1, 1]; rs = np.arange(len(RP)) * 2.; rd = np.gradient(RP[:, :2], axis=0); rd /= np.hypot(*rd.T)[:, None]
 RNEAR = (rs >= 30) & (rs <= RB["tunnel"]); [RNEAR.__setitem__((rs >= a) & (rs <= b), False) for a, b in RB.get("covered", []) + RB.get("bridges", [])]   # cuttings and embankments, not culverts or bridges
 RBW = np.maximum(12, 1.6 * np.abs(RP[:, 2] - np.array(RB["ground"]))); RW = np.clip((rs - RB["split"]) / 130, 0, 1); RW = 2.3 * RW * RW * (3 - 2 * RW); RADD = np.vstack([np.c_[RP[:, :2] + sd * RW[:, None] * np.c_[rd[:, 1], -rd[:, 0]], RP[:, 2]][RNEAR] for sd in (-1, 1)])
 # the turnout that takes arriving trains onto today's line is new track too: level the ground under it the same way
@@ -246,7 +247,7 @@ for w in RD:
     # one-way streets carry their number of lanes and run in the direction of travel, so the site can tell carriageways apart when it paints the lines
     one = t.get("oneway") in ("yes", "-1") or t.get("junction") == "roundabout"; P = P[::-1] if t.get("oneway") == "-1" else P; n_ = t.get("lanes", "1")
     roads.append([c, round(wid(t) * 10), [round(v * 10) for p in LineString(P).simplify(.15).coords for v in p]] + ([int(n_) if n_.isdigit() else 1] if one and c < 2 else []))
-RL_ = LineString(RP[(rs >= RB["split"]) & (rs <= RB["tunnel"]), :2]).buffer(7.5); RB["away"] = [b[0] for b in B if Polygon(np.array(b[10][0], float).reshape(-1, 2) / 10).buffer(0).intersects(RL_)]; log(len(RB["away"]), "buildings under Ringeriksbanen"); gz("rail.json", json.dumps(RB, separators=(",", ":")).encode())
+RL_ = LineString(RP[(rs >= RB["split"]) & (rs <= RB["tunnel"]), :2]).buffer(7.5); RB["away"] = [b[0] for b in B if Polygon(np.array(b[10][0], float).reshape(-1, 2) / 10).buffer(0).intersects(RL_)]; log(len(RB["away"]), "buildings under Ringeriksbanen"); gz("rail.json", json.dumps(lift(RB), separators=(",", ":")).encode())   # the site gets the line lifted past the new E16 junction, and the farm buildings there on the list
 rails = []
 for w in load("rail"):
     t = w["tags"]
