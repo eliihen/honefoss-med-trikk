@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { frame, Kit, type P2, type P3 } from './kit';
 import type { Ground } from './terrain';
 import { Foliage, leafMaterial } from './plants';
+import { buildOldSchool, oldSchoolClear } from './oldschool';
 import { buildModernSchool, modernSchoolClear } from './school';
 
 // Kvernberggata runs south from the tram stop towards Ringerike videregående skole.
@@ -12,49 +13,10 @@ export const sentrumClear = (x: number, z: number) => {
   const dx = x - 4.1, dn = -z + 366;
   const u = Math.cos(angle) * dx + Math.sin(angle) * dn;
   const v = -Math.sin(angle) * dx + Math.cos(angle) * dn;
-  return modernSchoolClear(x,z) || (u > 11 && u < 79 && Math.abs(v) < 15);
+  return modernSchoolClear(x,z) || oldSchoolClear(x,z) || (u > 11 && u < 79 && Math.abs(v) < 15);
 };
 
 export const SENTRUM_BUILDINGS = [692309224, 692309255, 663098033, 692309225, 1267509404];
-
-function school(K: Kit) {
-  const F = frame([43.4, -444.1], [-66.1, -18.3]);
-  const base = 76, eave = 87.9, ridge = 91.7, L = Math.hypot(66.1, 18.3);
-  const outline: P2[] = [[-9.8,-469.6],[32.5,-457.9],[36.8,-472.4],[39.8,-487.6],[44.6,-500],[40.7,-499.6],[1.5,-510.7],[3.7,-518.4],[.1,-520],[1.2,-523.4],[5.3,-524.2],[44.5,-513.1],[42.6,-506.4],[51,-504.9],[56,-506.8],[61.5,-501.9],[53.4,-472.9],[48.2,-474.4],[42.7,-455.1],[46.2,-454.1],[43.4,-444.1],[-22.7,-462.4],[-19.5,-473.8],[-9.4,-471.2]];
-  const brick = '#915b4c', trim = '#cbbfb0', roof = '#5e5750';
-  K.block(outline, base, eave, 'brick', brick, 'plain', roof);
-  const a = F(0,-.08,0), b = F(L,-.08,0);
-  K.wall(point(a),[b[0]-a[0],b[1]-a[1]],[[0,base],[L,base],[L,eave],[0,eave]],(g,h0)=>{
-    g.brick(brick); g.rect(0,0,L,1.15,'#a8a197'); g.rect(0,eave-h0-.36,L,.36,'#a99c8c');
-    // The ornate historical school frontage at the eastern end.
-    for(const y of [80.1,84.3]) {
-      g.rect(.2,y-h0-.32,15,.18,trim);
-      for(const x of [2,6.4,10.8]) g.win(x,y-h0,2,2.3,{frame:trim,fw:.15,cols:2,rows:3,glass:'#455457',arch:.15,sill:true});
-    }
-    g.rect(0,0,.42,eave-h0,trim); g.rect(15.25,0,.36,eave-h0,trim);
-    for(let x=.7;x<15;x+=.72)g.rect(x,eave-h0-.75,.34,.46,trim);
-    // Tall central staircase window and double entrance doors.
-    g.rect(15.7,1,5.4,eave-h0-1,'#302b28');
-    g.win(16.1,3.6,4.6,eave-h0-4.0,{frame:'#c5b6a4',fw:.15,cols:5,rows:5,glass:'#4e5550',bar:'#51463c'});
-    g.win(16.4,1.15,4,2.75,{frame:'#635b50',cols:3,rows:2,glass:'#29383a',lit:1});
-    for(const x of [22.2,33.6,42,52.5,61.3]) g.win(x,8.8,2.85,1.75,{frame:'#c8c0b3',fw:.12,cols:2,rows:1,glass:'#555955'});
-    for(const x of [22.8,42.2,51.8,61.4])g.win(x,1.9,2.1,2.2,{frame:'#b8b0a2',cols:2,rows:2});
-    g.rect(26,4.05,1.1,1.2,'#d6d6cd'); g.poly([[26.1,5.05],[27,5.05],[26.55,4.15]],'#486d79');
-    g.text('RINGERIKE',30.2,5.03,.47,'#e1dcd1',5.5); g.text('VIDEREGÅENDE SKOLE',30.2,4.45,.35,'#e1dcd1',5.5);
-  },24);
-  // The original long pitched roof and slightly taller hipped older wing.
-  K.quad('slate',F(0,-.5,eave),F(L,-.5,eave),F(L-3.5,5.2,ridge),F(3.5,5.2,ridge),roof);
-  K.quad('slate',F(L,10.9,eave),F(0,10.9,eave),F(3.5,5.2,ridge),F(L-3.5,5.2,ridge),roof);
-  K.tri('slate',F(0,10.9,eave),F(0,-.5,eave),F(3.5,5.2,ridge),new THREE.Color(roof));
-  K.tri('slate',F(L,-.5,eave),F(L,10.9,eave),F(L-3.5,5.2,ridge),new THREE.Color(roof));
-  K.bx(F,4.2,10.8,4.2,9.9,ridge-.4,ridge+2.7,'slate','#555653',null);
-  const top=ridge+2.7;
-  K.tri('slate',F(3.8,3.8,top),F(11.2,3.8,top),F(7.5,7,top+2.6),new THREE.Color('#494b4a'));
-  K.tri('slate',F(11.2,3.8,top),F(11.2,10.3,top),F(7.5,7,top+2.6),new THREE.Color('#494b4a'));
-  K.tri('slate',F(11.2,10.3,top),F(3.8,10.3,top),F(7.5,7,top+2.6),new THREE.Color('#494b4a'));
-  K.tri('slate',F(3.8,10.3,top),F(3.8,3.8,top),F(7.5,7,top+2.6),new THREE.Color('#494b4a'));
-  K.bx(F,31.5,33,5.2,6.8,ridge-.4,ridge+1.9,'brick','#67514a','plain','#393b3a');
-}
 
 function neighbours(K: Kit) {
   // The former Kefas commercial block is replaced by K13 park.
@@ -73,7 +35,7 @@ function neighbours(K: Kit) {
 
 /** The bus plaza and the public-realm details are set back from the tram crossing. */
 export function buildSentrum(K: Kit, G: Ground) {
-  school(K); buildModernSchool(K,G); neighbours(K);
+  buildOldSchool(K,G); buildModernSchool(K,G); neighbours(K);
   const F=terminal, ground=(u:number,v:number)=>{const p=F(u,v,0);return G.h(p[0],-p[1]);};
   const P=(u:number,v:number,h=0):P3=>F(u,v,ground(u,v)+h);
   const pavement=(u0:number,u1:number,v0:number,v1:number,lift:number,color:string)=>{
