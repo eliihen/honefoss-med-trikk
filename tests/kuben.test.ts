@@ -23,7 +23,7 @@ test('the entrance to the car park meets the drive of the map, level with the gr
   expect(Math.min(...ends.map(e => Math.hypot(e[0] - q[0], e[1] - q[1])))).toBeLessThan(3);
   for (const s of [GATE.a, GATE.b]) { const e = xy(gate(s, -.6)); expect(Math.abs(h(e[0], e[1]) - h(q[0], q[1])), String(s)).toBeLessThan(.5); }
   const hole = walls.find(w => w.s.length === 8)!; expect(hole.s[2][1] - h(q[0], q[1])).toBeGreaterThan(2.3); expect(hole.s[3][0] - hole.s[2][0]).toBeGreaterThan(5);
-  // nothing solid stands in the opening, and the inside ends before it reaches the other side of the building
+  // the inside ends before it reaches the other side of the building
   expect(BODY(true).length - BODY(false).length).toBe(4); expect(GATE.deep).toBeLessThan(10); expect(TOWER).toBeGreaterThan(DECK); expect(tris.every(t => t.flat().every(Number.isFinite))).toBe(true);
 });
 
@@ -50,4 +50,10 @@ test('there is no hole in the walls all the way round', () => {
     for (let s = .05; s < L; s += .37) { const p: P2 = [a[0] + x * s + y * 2.5, a[1] + y * s - x * 2.5], o = xy(p), e = xy([p[0] - y, p[1] + x]), g = xy([a[0] + x * s, a[1] + y * s]), low = h(g[0], g[1]) + .5;
       for (let z = low; z < (i === 0 && a[0] + s > 131 ? 91.4 : top); z += .71) { const t = hit([o[0], o[1], z], [e[0] - o[0], e[1] - o[1], 0]), gateway = a === CORNER && s > GATE.a && s < GATE.b; if (t > (gateway ? 2.5 + GATE.deep : 6.5)) open.push(`${g.map(k => k.toFixed(0))} side ${i} at ${s.toFixed(1)}, ${z.toFixed(1)}: ${t.toFixed(1)}`); } } });
   expect(open).toEqual([]);
+});
+test('nothing stands in either lane of the entrance to the car park', () => {
+  // the ticket machine has an island in the middle, between the lanes
+  const shut: string[] = [];
+  for (let s = GATE.a + .3; s < GATE.b - .2; s += .2) { if (Math.abs(s - (GATE.a + GATE.b) / 2) < .5) continue; const o = xy(gate(s, -2.5)), e = xy(gate(s, -1.5)), m = xy(gate((GATE.a + GATE.b) / 2)), low = h(m[0], m[1]); for (let z = low + .5; z < low + 2.4; z += .3) { const t = hit([o[0], o[1], z], [e[0] - o[0], e[1] - o[1], 0]); if (t < 2.5 + GATE.deep - .3) shut.push(`${s.toFixed(1)}, ${z.toFixed(1)}: ${t.toFixed(1)}`); } }
+  expect(shut).toEqual([]);
 });
