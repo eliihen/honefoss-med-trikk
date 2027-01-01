@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { expect, test } from 'vitest';
-import { Ground, Patch } from '../src/world/terrain'; import { FACING, forge, H, HELM, helmClear, L, NOSE, rimHeight, sightline } from '../src/world/hjelm'; import { frame, type P2 } from '../src/world/kit';
+import { Ground, Patch } from '../src/world/terrain';
+import { north } from '../src/world/nature'; import { FACING, forge, H, HELM, helmClear, L, NOSE, rimHeight, sightline } from '../src/world/hjelm'; import { frame, type P2 } from '../src/world/kit';
 const file = (n: string) => { const b = gunzipSync(readFileSync(new URL(`../public/data/${n}`, import.meta.url))); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; };
 const G = new Ground(JSON.parse(new TextDecoder().decode(file('meta.json'))), file('terrain.bin')); G.patch = new Patch(file('centre.bin'));
 const h = (p: P2) => G.h(p[0], -p[1]), F = frame(HELM, FACING), at = (u: number, v = 0) => { const p = F(u, v, 0); return h([p[0], p[1]]); }, rim = rimHeight(h);
@@ -19,7 +20,7 @@ test('no trees or houses stand in it', () => {
 });
 test('only a few trees on the slope make way for the view from the streets', () => {
   const hides = sightline(h), b = file('trees.bin'), d = new DataView(b); let cut = 0, near = 0;
-  for (let o = 0; o + 6 <= b.byteLength; o += 6) { const x = d.getUint16(o, true) / 4 + G.m.x0, n = d.getUint16(o + 2, true) / 4 + G.m.y0; if (Math.hypot(x - HELM[0], n - HELM[1]) > 200) continue; near++; if (hides(x, n, d.getUint8(o + 4) / 6)) cut++; }
+  for (let o = 0; o + 6 <= b.byteLength; o += 6) { const x = d.getUint16(o, true) / 4 + G.m.x0, n = north(G, d, o); if (Math.hypot(x - HELM[0], n - HELM[1]) > 200) continue; near++; if (hides(x, n, d.getUint8(o + 4) / 6)) cut++; }
   expect(cut).toBeGreaterThan(5); expect(cut, `of ${near}`).toBeLessThan(40);
   const [x, , ] = F(60, 0, 0), n = F(60, 0, 0)[1]; expect(hides(x, n, 40)).toBe(true); expect(hides(x, n, 1)).toBe(false); expect(hides(...[F(-30, 0, 0)[0], F(-30, 0, 0)[1]] as P2, 40), 'the trees behind stay').toBe(false);
 });

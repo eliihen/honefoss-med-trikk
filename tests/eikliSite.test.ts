@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'; import { expect, test } from 'vitest';
 import { clearing, inside, survey, type EN } from '../src/sim/byplan'; import { along, eikli, EIKLI_CLEARED } from '../src/sim/eikli'; import { BLOCKS, built, corners, SCHOOL } from '../src/sim/eikliSite';
 import { net } from './load';
 import { gunzipSync } from 'node:zlib'; import { Ground, Patch } from '../src/world/terrain';
+import { north } from '../src/world/nature';
 const file = (n: string) => { const b = gunzipSync(readFileSync(new URL(`../public/data/${n}`, import.meta.url))); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; }, json = (n: string) => JSON.parse(new TextDecoder().decode(file(n)));
 const G = new Ground(json('meta.json'), file('terrain.bin')); G.patch = new Patch(file('centre.bin')); const N = net(), h = (x: number, n: number) => G.h(x, -n), P = eikli(N.paths.RU, h), plan = survey(h, () => null, () => null), B = json('buildings.json') as [number, ...unknown[]][];
 const gap = (b: typeof BLOCKS[number], x: number, n: number) => { const [s, v] = along(x, n); return Math.hypot(Math.max(b.s[0] - s, 0, s - b.s[1]), Math.max(b.v[0] - v, 0, v - b.v[1])); };
@@ -17,6 +18,6 @@ test('new houses stand on no other building', () => { const hit: string[] = []; 
 test('today keeps every tree and house that the plan and the bridge take away', () => {
   for (const id of EIKLI_CLEARED) expect(B.some(b => b[0] === id), String(id)).toBe(true);
   const c = clearing(plan), t = new DataView(file('trees.bin')); let total = 0, today = 0, later = 0; const gone = (x: number, n: number) => c(x, n) || P.clear(x, n) || built(x, n);
-  for (let o = 0; o + 6 <= t.byteLength; o += 6) { const x = t.getUint16(o, true) / 4 + G.m.x0, n = t.getUint16(o + 2, true) / 4 + G.m.y0, only = t.getUint8(o + 5) > 1; if (Math.abs(x) > 1000 || Math.abs(n) > 1300) { if (only) throw new Error('a tree for today only, far from Eikli'); continue; } total++; if (only) { today++; expect(x > -31 && x < 341 && n > -1131 && n < -929).toBe(true); } else if (!gone(x, n)) later++; }
+  for (let o = 0; o + 6 <= t.byteLength; o += 6) { const x = t.getUint16(o, true) / 4 + G.m.x0, n = north(G, t, o), only = (t.getUint8(o + 5) & 127) > 1; if (Math.abs(x) > 1000 || Math.abs(n) > 1300) { if (only) throw new Error('a tree for today only, far from Eikli'); continue; } total++; if (only) { today++; expect(x > -31 && x < 341 && n > -1131 && n < -929).toBe(true); } else if (!gone(x, n)) later++; }
   expect(today).toBeGreaterThan(5); expect(later).toBeLessThan(total - today);
 });
