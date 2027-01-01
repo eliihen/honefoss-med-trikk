@@ -36,8 +36,10 @@ npm run data                         # rebuild public/data from open map data (n
 ## Data pipeline (Python, `pipeline/`)
 
 - **Setup:** run from `pipeline/` with `../.venv/bin/python`. Dependencies are in `pipeline/requirements.txt`: numpy, scipy, rasterio, shapely, pyproj, pillow, osmium.
-- **Order:** `fetch_osm.py` → `fetch_height.py` → `routes.py` → `rail.py` → `bake.py`.
-  - Downloads are cached in `data/cache/`. After changing routes or rail you usually only rerun the last three; `bake.py` is the slow step, about a minute.
+- **Order:** `fetch_osm.py` → `fetch_height.py` → `routes.py` → `rail.py` → `bake.py` → `south.py fetch` → `south.py`.
+  - Downloads are cached in `data/cache/`. After changing routes or rail you usually only rerun `routes.py` and onwards; `bake.py` is the slow step, about a minute.
+  - `south.py` adds 8 rows of tiles (4 km) below what `bake.py` made, for Helgelandsmoen. It stops if they are there already. It also extends the walking network (`walk.bin`) from the old edge, so run it after `rail.py`. Map data is from Overture Maps (OpenStreetMap, and Microsoft's footprints, which get negative ids from west to east), so the ids change with the release in `RELEASE`.
+  - The tiles are therefore no longer a square: `meta.json` has `ny` rows, `south` of them new. Pictures of tiles are named by the row counted from the old edge (`g_5_-3.webp`), the new rows have `ground_south.webp` in the distance, and 128 in a tree's code means that north is counted from the new edge (`north` in `world/nature.ts`).
 - **What each script owns:**
   - Tram stops and alignments: `pipeline/routes.py`.
   - Ringeriksbanen alignment and height profile: `pipeline/rail.py`, using the planned tracks in `data/plan/ringeriksbanen.json`. It writes `rail.json`, including covered spans, bridges and moved roads.
@@ -126,6 +128,9 @@ npm run data                         # rebuild public/data from open map data (n
 - **The old Hønefoss skole**, Hønengata 9, now Frivillighetens hus (`world/gamleskole.ts`): a `Place` without a gag, but the hands of the tower clock follow the time in the model. `world/gamleskoleplan.ts` holds outline, levels, window rows and fence (no drawing, tested in `tests/gamleskole.test.ts`) in the school's own axes, `at(u, v)` = north along Hønengata and in from the street.
   - Outline from the map, heights from the laser scan, facades after photos from 2023 on Wikimedia Commons. The north side, the end of the wing and the heights of the two outbuildings (`SHEDS`) are guesses.
   - The gymnasium of 1971 by the river (`GYM`) is left out: the scan has a grass slope there, although the map and a photo from July 2023 still show it.
+- **Helgelandsmoen leir** in Hole (`world/moen.ts`), the army camp from 1868 that is now a business park: one `Place` of 52 houses in every phase, without a name on the map. `world/moenplan.ts` holds outlines, heights and looks (no drawing, tested in `tests/moen.test.ts`), each house in axes of its own, `inFrame(o, d)`.
+  - Outlines are from the map, set right after the laser scan, and heights from the scan. Looks are after photos on Wikimedia Commons (categories Helgelandsmoen, Helgelandsmoen kapell and Regimentsveien, Hole). `guess` marks the houses no photo shows, among them most halls in the south and east. That `TENTS` is the listed tent store is also a guess, made from its size, as are the asphalt in `PAVED` and the exact place of the flagpole.
+  - The gag is a camouflage drill on the lawn by General Hotell (`LAWN`), without words: the recruits are bushes with legs, and the one bush that will not fall in is a bush. It is timed in `sim/bushes.ts` and drawn in `actors/bushes.ts`.
 - **Hvalsmoen leir** (`world/hval.ts`): a `Place` with the lower camp (barracks K–V in Leirgata, the magazines, the chapel, the halls and the riding hall), the school and the upper camp. `world/hvalplan.ts` holds outlines, heights, looks, containers, huts and asphalt (no drawing, tested in `tests/hval.test.ts`).
   - Outlines from the map, heights from the laser scan, facades after 66 photos from April 2020 on Wikimedia Commons ("Hvalsmoen leir 2020"). Where a wing in the map looked uneven in the scan it was trees, so check the scan before adding one.
   - Not in any photo: everything marked `guess`, the colours of the containers and the number of some magazines. `PAVED` is drawn by eye through the places the photos were taken from.
