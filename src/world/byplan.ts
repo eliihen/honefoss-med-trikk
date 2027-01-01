@@ -50,7 +50,7 @@ export class Byplan {
   /** on: the new station stands, and its models replace the square of the plan. */
   station(on: boolean) { this.square.group.visible = !on; }
   get shown() { return this.on && this.phase > 0; }
-  update(night: number, amb: number) { if (this.shown) { for (const k of [this.K, this.square]) k.light(night, amb); this.roundabout.update(night, amb); } }
+  update(night: number, amb: number) { if (this.shown) { for (const k of [this.K, this.square]) k.light(night, amb); this.roundabout.update(night, amb); } else this.today.light(night, amb); }
 
   private h(x: number, n: number) { return this.G.h(x, -n); }
   /** A flat band between two sideways distances, following the ground where the line does. */
