@@ -1,3 +1,4 @@
+import { type Car, SECTIONED } from './cars';
 // Static network: paths (one per running direction), platforms, conflict zones. Baked by pipeline/routes.py.
 export interface RawStop { stop: string; pf: string; s: number; side: number }
 /** The three tram lines: blue (phase 1), red (phase 2 and 3) and green, Eggemoen - station - Almemoen (phase 4). */
@@ -13,8 +14,8 @@ export interface RawNetwork {
 }
 export const TRAM_LEN = 32, SECTIONS = 4, SEC = TRAM_LEN / SECTIONS;
 export const ACC = 1.1, BRK = 1.0;
-/** The chosen tram model, as far as the sim cares: its top speed caps every speed limit (m/s), and the part of it that sticks out past the 32 m slot keeps following trams further back; passengers stand on its floor. */
-export const FIT = { vmax: 100 / 3.6, over: 0, floor: .36 };
+/** The chosen tram model, as far as the sim cares: its top speed caps every speed limit (m/s), and the part of it that sticks out past the 32 m slot keeps following trams further back; passengers stand on its floor, inside its cars. */
+export const FIT = { cars: SECTIONED as Car[], vmax: 100 / 3.6, over: 0, floor: .36 };
 
 export interface P3 { x: number; y: number; z: number }
 /** q: the other path through the zone. */

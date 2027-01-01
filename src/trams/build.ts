@@ -153,10 +153,10 @@ export function pantograph(L: Look) {
   else { const m = y0 + (top - y0) * .45; for (const s of [-.45, .45]) { parts.push(bar([-.35, y0 + .2, s], [-.95, m, s], .025), bar([.35, y0 + .2, s], [.95, m, s], .025), bar([-.95, m, s], [-.12, top - .04, s], .025), bar([.95, m, s], [.12, top - .04, s], .025)); } parts.push(bar([-.12, top, -.75], [-.12, top, .75], .03), bar([.12, top, -.75], [.12, top, .75], .03), bar([-.95, m, -.45], [-.95, m, .45], .02), bar([.95, m, -.45], [.95, m, .45], .02)); }
   return mergeGeometries(parts);
 }
-/** Gangway bellows between two modules, centred on the joint. */
+/** Gangway bellows between two modules, centred on the joint. The folds follow the rounded roof and stand in from the sides, so that they stay inside the car bodies when they are stretched in a curve. */
 export function bellows(L: Look) {
-  const o = new B(), P = profile(L), hw = halfAt(P, 1.5) - .06, h0 = L.floor - .05, h1 = L.roof - .1;
-  for (let i = -2; i <= 2; i++) o.box(i * .11 - .035, i * .11 + .035, h0, h1, -hw, hw, i % 2 ? L.bellows ?? '#3a3f44' : '#24282c');
+  const o = new B(), P = profile(L), hs = [L.floor - .05, L.roof - L.shoulder, L.roof - L.shoulder * .6, L.roof - L.shoulder * .3, L.roof - .1].filter((h, i, a) => !i || h > a[i - 1]);
+  for (let i = -2; i <= 2; i++) for (let j = 0; j + 1 < hs.length; j++) { const w = Math.min(halfAt(P, 1.5), halfAt(P, hs[j + 1])) - .13; o.box(i * .11 - .035, i * .11 + .035, hs[j], hs[j + 1], -w, w, i % 2 ? L.bellows ?? '#3a3f44' : '#24282c'); }
   return o.geo();
 }
 export function coupler(L: Look) { const o = new B(); o.box(-.7, .7, L.skirt + .05, L.skirt + .2, -.1, .1, '#25282b'); o.box(-.6, .6, L.floor + .2, L.floor + .3, -.8, .8, '#1b1e21'); return o.geo(); }
