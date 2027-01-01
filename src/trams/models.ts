@@ -1,4 +1,4 @@
-import { FIT, TRAM_LEN } from '../sim/network'; import { halfAt, noseDepth, profile } from './build'; import { setLayout } from '../sim/sim';
+import { FIT, TRAM_LEN } from '../sim/network'; import { type Car, SECTIONED } from '../sim/cars'; import { halfAt, noseDepth, profile } from './build'; import { setLayout } from '../sim/sim';
 import type { BogieSpec, Look, ModSpec, Nose } from './build';
 /**
  * The trams that can run in the model. Shapes, lengths and door layouts follow published specs and photos;
@@ -133,14 +133,17 @@ export function spans(m: TramModel) { let u = 0; const gap = (i: number) => m.jo
 export function doorsOf(m: TramModel, side: number) { const sp = spans(m), o: [number, number][] = []; m.mods.forEach((d, i) => { for (const x of d.doors) { const s = d.flip ? -side : side; if (x.sides.includes(s)) o.push([d.flip ? sp[i][1] - x.d : sp[i][0] + x.d, x.w]); } }); return o.sort((a, b) => a[0] - b[0]); }
 /** What the sim needs: the door u in its 32 m slot, and where along the floor there is room for seats. */
 export function simLayout(m: TramModel) {
-  const off = (TRAM_LEN - m.len) / 2; if (!m.look) return { off: 0, doors: [5.5, 12, 20, 26.5], room: [[0, TRAM_LEN]] as [number, number][], wide: 1 };
+  const off = (TRAM_LEN - m.len) / 2; if (!m.look) return { off: 0, doors: [5.5, 12, 20, 26.5], room: [[0, TRAM_LEN]] as [number, number][], wide: 1, end: 0 };
   const right = doorsOf(m, 1).map(d => d[0]), doors = m.sim.map(u => right.reduce((a, b) => Math.abs(b - u) < Math.abs(a - u) ? b : a) + off);
   const room = spans(m).map(([a, b], i) => { const d = m.mods[i], f = d.flip ? d.back : d.front, r = d.flip ? d.front : d.back, cab = (e?: string) => e === 'nose' ? 2.4 : e === 'rear' ? 1.0 : .1; return [a + off + cab(f), b + off - cab(r)] as [number, number]; });
   // seats sit 0.2 m either side of their place; narrow and old cars pull the outer ones in
   const wide = Math.min(1, halfAt(profile(m.look), m.look.winBot) - .06 - .27);
-  return { off, doors, room, wide };
+  return { off, doors, room, wide, end: off + noseDepth(m.look.nose) + .25 };
 }
+/** The model's cars in the sim's slot, with the bogies each one stands on. One list per model, so that the riders and the drawing share the answers of lie(). */
+const made = new Map<TramModel, Car[]>();
+export function carsOf(m: TramModel): Car[] { if (!m.look) return SECTIONED; const done = made.get(m); if (done) return done; const { off } = simLayout(m); const o = spans(m).map(([a, b]) => ({ a: a + off, b: b + off, piv: m.bogies.filter(q => q.u > a && q.u < b).map(q => q.u + off) })); made.set(m, o); return o; }
 /** Hands a model to the sim: its doors and seats, its top speed, how far it sticks out past the slot, and its floor height. */
 /** Where a rider sits to look ahead: u back from the front of the sim's slot, l to the right, h above the rail. Just behind the cab, at the model's own floor height. */
 export function rideEye(m: TramModel) { if (!m.look) return { u: 2.7, l: -.28, h: 1.92 }; return { u: (TRAM_LEN - m.len) / 2 + noseDepth(m.look.nose) + .55, l: -.28, h: Math.min(m.look.floor + 1.56, m.look.winTop - .36) }; } // high floors (T3, SM53) would put a standing eye above the windows, so sit a little lower
-export function useInSim(m: TramModel) { const l = simLayout(m); setLayout(l.doors, l.room, l.wide); FIT.vmax = m.kmh / 3.6; FIT.over = Math.max(0, m.len - TRAM_LEN); FIT.floor = m.look?.floor ?? .36; }
+export function useInSim(m: TramModel) { const l = simLayout(m); setLayout(l.doors, l.room, l.wide, l.end); FIT.cars = carsOf(m); FIT.vmax = m.kmh / 3.6; FIT.over = Math.max(0, m.len - TRAM_LEN); FIT.floor = m.look?.floor ?? .36; }

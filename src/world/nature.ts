@@ -12,10 +12,12 @@ function shapes() {
   const pineN = mergeGeometries([paint(new THREE.CylinderGeometry(.012, .02, .2, 5).translate(0, .1, 0), '#5d4b3c'), ...[[.17, .36, .30], [.14, .34, .5], [.10, .32, .68], [.06, .24, .87]].map(([r, h, y]) => paint(new THREE.ConeGeometry(r, h, 7).translate(0, y, 0), '#3f5b3c', .32))]);
   const pineF = paint(new THREE.ConeGeometry(.155, .92, 5).translate(0, .54, 0), '#34482f', .34); return { leafN, leafF, pineN, pineF };
 }
+/** Where the rows of trees are counted from: the old southern edge, or the new one for those with 128 in their code. */
+export const north = (G: Ground, dv: DataView, o: number) => dv.getUint16(o + 2, true) / 4 + G.m.y0 + (dv.getUint8(o + 5) & 128 ? 0 : (G.m.south ?? 0) * G.m.tile);
 /** Sorts the trees into sets in one pass, so that the ground checks run once per tree: set() gives the number of the set, or -1 for no tree. */
 export function sortTrees(buf: ArrayBuffer, G: Ground, sets: number, set: (x: number, z: number, today: boolean, tall: number) => number): ArrayBuffer[] {
   const dv = new DataView(buf), src = new Uint8Array(buf), N = Math.floor(buf.byteLength / 6), to = new Int8Array(N), n = new Array<number>(sets).fill(0);
-  for (let i = 0; i < N; i++) { const o = i * 6, k = set(dv.getUint16(o, true) / 4 + G.m.x0, -(dv.getUint16(o + 2, true) / 4 + G.m.y0), dv.getUint8(o + 5) > 1, dv.getUint8(o + 4) / 6); to[i] = k; if (k >= 0) n[k]++; }
+  for (let i = 0; i < N; i++) { const o = i * 6, k = set(dv.getUint16(o, true) / 4 + G.m.x0, -north(G, dv, o), (dv.getUint8(o + 5) & 127) > 1, dv.getUint8(o + 4) / 6); to[i] = k; if (k >= 0) n[k]++; }
   const out = n.map(k => new Uint8Array(k * 6)), at = n.map(() => 0); for (let i = 0; i < N; i++) { const k = to[i]; if (k >= 0) { out[k].set(src.subarray(i * 6, i * 6 + 6), at[k]); at[k] += 6; } }
   return out.map(o => o.buffer as ArrayBuffer);
 }
@@ -24,7 +26,7 @@ export interface TreesData { c: [number, number, number]; kinds: { kind: number;
 const TILE = 384;
 export function plant(buf: ArrayBuffer, G: Ground, guest: (x: number, z: number) => boolean = stationMakesWay): TreesData[] {
   const dv = new DataView(buf), T = TILE, by = new Map<string, number[][]>(); let a = 12345; const rnd = () => ((a = (a * 16807) % 2147483647) / 2147483647);
-  for (let o = 0; o + 6 <= buf.byteLength; o += 6) { const x = dv.getUint16(o, true) / 4 + G.m.x0, z = -(dv.getUint16(o + 2, true) / 4 + G.m.y0), k = `${Math.floor(x / T)},${Math.floor(z / T)}`; if (!by.has(k)) by.set(k, []); by.get(k)!.push([x, z, dv.getUint8(o + 4) / 6, dv.getUint8(o + 5) & 1]); }
+  for (let o = 0; o + 6 <= buf.byteLength; o += 6) { const x = dv.getUint16(o, true) / 4 + G.m.x0, z = -north(G, dv, o), k = `${Math.floor(x / T)},${Math.floor(z / T)}`; if (!by.has(k)) by.set(k, []); by.get(k)!.push([x, z, dv.getUint8(o + 4) / 6, dv.getUint8(o + 5) & 1]); }
   const M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), out: TreesData[] = [];
   for (const [k, l] of by) {
     const [i, j] = k.split(',').map(Number), x = (i + .5) * T, z = (j + .5) * T, tile: TreesData = { c: [x, G.h(x, z), z], kinds: [] }; l.sort(() => rnd() - .5);

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { bellows, bogie, buildModule, coupler, leaf, ModGeo, pantograph } from './build';
-import { doorsOf, simLayout, spans, TramModel } from './models';
+import type { Car } from '../sim/cars'; import { carsOf, doorsOf, simLayout, spans, TramModel } from './models';
 /** All the pieces of one tram model, ready to place: module bodies, running gear, joints, pantographs, door leaves. */
 export interface Kit {
-  m: TramModel; off: number; mods: { geo: ModGeo; a: number; b: number; flip: boolean; len: number }[];
+  m: TramModel; off: number; cars: Car[]; mods: { geo: ModGeo; a: number; b: number; flip: boolean; len: number }[];
   bogies: { geo: THREE.BufferGeometry; u: number }[]; joints: { geo: THREE.BufferGeometry; u: number }[];
   panto: { geo: THREE.BufferGeometry; mod: number; x: number }[];
   /** Door leaves: module, local x of the opening's centre, side in the module frame, side in the model frame, leaf width, double */
@@ -22,7 +22,7 @@ export function makeKit(m: TramModel, places: [number, number, 0 | 1, number][])
   const bel = bellows(L), cpl = coupler(L), joints = m.joints.map((j, i) => ({ geo: j === 'coupler' ? cpl : bel, u: (sp[i][1] + sp[i + 1][0]) / 2 }));
   const panto = m.mods.flatMap((d, i) => d.panto === undefined ? [] : [{ geo: panG, mod: i, x: d.flip ? -d.panto : d.panto }]);
   const doors = m.mods.flatMap((d, i) => d.doors.flatMap(x => x.sides.map(s => ({ mod: i, x: d.len / 2 - x.d, s, side: d.flip ? -s : s, w: x.w, two: x.w > 1 }))));
-  void doorsOf; return { m, off, mods, bogies, joints, panto, doors, leaf: leaf(L) };
+  void doorsOf; return { m, off, cars: carsOf(m), mods, bogies, joints, panto, doors, leaf: leaf(L) };
 }
 
 /** Matrices for a tram standing on straight track, front towards +x, its 32 m slot centred on x = 0 (for the picker). */
