@@ -18,6 +18,8 @@ export class Traffic {
   private ways: { of: number; to: [number, number] }[] = []; private rebuilt = false;
   /** Whether a car has to wait for someone at a crossing. */
   yields: ((car: { x: number; n: number; hx: number; hn: number }) => boolean) | null = null;
+  /** Where today's road is gone: cars are not drawn there. */
+  shut: ((x: number, z: number) => boolean) | null = null;
   private hold(c: Car) { return this.rebuilt && this.yields!({ x: c.x, n: -c.z, hx: c.hx, hn: -c.hz }); }
   /** Give the route that passes both ends of the new lines (east and north, in the direction of travel) a separate lane each way through a junction. */
   addWays(lines: readonly [(readonly [number, number])[], (readonly [number, number])[]], y: (x: number, z: number) => number) {
@@ -54,5 +56,5 @@ export class Traffic {
       c.s += c.v * dt; if (c.s > r.len) this.cars[i] = this.make(c.r, c.dir, 0); else { this.at(c, c.s, o); const k = Math.min(1, .12 * c.v * dt * 3 + (c.x ? 0 : 1)); Object.assign(c, { x: o.x, y: o.y, z: o.z }); c.hx += (o.hx - c.hx) * k; c.hz += (o.hz - c.hz) * k; const L = Math.hypot(c.hx, c.hz) || 1; c.hx /= L; c.hz /= L; } }
     this.mesh.count = n;
   }
-  draw() { for (let i = 0; i < this.mesh.count; i++) { const c = this.cars[i], r = this.routes[c.r], f = c.size * Math.min(1, c.s / 5, (r.len - c.s) / 5 + .01); this.M.set(c.hx * f, 0, -c.hz * f, c.x, 0, f, 0, c.y, c.hz * f, 0, c.hx * f, c.z, 0, 0, 0, 1); this.mesh.setMatrixAt(i, this.M); this.mesh.setColorAt(i, CARS[c.col]); } this.mesh.instanceMatrix.needsUpdate = true; if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true; }
+  draw() { for (let i = 0; i < this.mesh.count; i++) { const c = this.cars[i], r = this.routes[c.r], f = this.shut?.(c.x, c.z) ? 0 : c.size * Math.min(1, c.s / 5, (r.len - c.s) / 5 + .01); this.M.set(c.hx * f, 0, -c.hz * f, c.x, 0, f, 0, c.y, c.hz * f, 0, c.hx * f, c.z, 0, 0, 0, 1); this.mesh.setMatrixAt(i, this.M); this.mesh.setColorAt(i, CARS[c.col]); } this.mesh.instanceMatrix.needsUpdate = true; if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true; }
 }
