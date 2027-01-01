@@ -6,7 +6,7 @@ const F = frame(radhus(0, 0), AXIS), { upper: UP, roof: TOP, station: LOW } = LE
 type Fit = 'pairs' | 'wide' | 'none';
 export class Radhus extends Place {
   constructor(G: Ground) {
-    super(G, radhus(5, 15)); this.roofs(); this.balcony(); this.walls(); this.station(); this.front();
+    super(G, radhus(5, 15)); this.roofs(); this.balcony(); this.walls(); this.fireStation(); this.front();
     const [u, v, h] = POLE, p = at([u, v], 0), g = this.h(p); this.K.tube([p[0], p[1], g - .3], [p[0], p[1], g + 2.3], .14, '#8d959a'); this.K.tube([p[0], p[1], g + 2.3], [p[0], p[1], h], .08, '#e4e6e6', .04); this.quiet(); this.birch();
   }
   private birch() { const t = new Foliage(), [u, v, top] = BIRCH, p = at([u, v], 0), g = this.h(p); t.tree(p[0], g, -p[1], top - g, 3.1, 900, { leaf: '#8fae4a', bark: '#dcdad2' }); const m = new THREE.Mesh(t.geometry(), leafMaterial()); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; this.group.add(m); }
@@ -72,7 +72,7 @@ export class Radhus extends Place {
     for (const u of [25.2, 28.1, 30.6]) K.tube(F(u, -8.95, LOW - .5), F(u, -8.95, 151), .04, '#e6e8e8', .025);
   }
   /** One storey. The front has windows like the rest; doors for the engines are put on the south-west side, where the yard is, and that is a guess. */
-  private station() {
+  private fireStation() {
     const K = this.K, n = STATION.length, w = STATION.map(q => radhus(...q)); K.flat('plain', w, LOW - .04, FELT); K.flat('plain', w, LOW - .8, SOFFIT); this.band(STATION, LOW - .8, LOW, true, i => i === 5);
     const wall: P2[] = [[-22.3, .3], [-9.6, .2], [-9.6, 2.6], [.3, 2.5], [.3, 12.9], [-11.7, 13], [-11.7, 20.7], [-17.7, 20.7], [-17.7, 13.2], [-22.3, 13.2]];
     wall.forEach((a, i) => { if (i === 3) return; const b = wall[(i + 1) % wall.length], L = hyp(a, b), pt = (t: number): P2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], s = [0, .5, 1].map(t => this.soil(pt(t))), h0 = Math.min(...s) - .6, gates = i === wall.length - 1;
