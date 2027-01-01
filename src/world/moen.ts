@@ -1,4 +1,4 @@
-import * as THREE from 'three'; import type { Ground } from './terrain'; import { frame, type P2, type P3, type Paint } from './kit'; import { boards, chimney, face, house, inPoly, shell } from './gable'; import { Place } from './place'; import { surface } from './developments'; import { Foliage, leafMaterial } from './plants'; import { Bushes } from '../actors/bushes';
+import * as THREE from 'three'; import type { Ground } from './terrain'; import { frame, Kit, type P2, type P3, type Paint } from './kit'; import { boards, chimney, face, house, inPoly, shell } from './gable'; import { Place } from './place'; import { surface } from './developments'; import { Foliage, leafMaterial } from './plants'; import { Bushes } from '../actors/bushes';
 import { type Block, BLOCKS, CHAPEL, FLAG, inFrame, LAWN, PAVED, quad, type Skin, STORE, TENTS, type Wing } from './moenplan';
 /** Helgelandsmoen leir. Measures and looks are in moenplan.ts; the houses people know from photos get their own details here. */
 const WHITE = '#f1efe8', DARK = '#2b2d2f', shade = (c: string, k: number) => `#${new THREE.Color(c).multiplyScalar(k).getHexString()}`;
@@ -6,11 +6,13 @@ type Y = (h: number) => number;
 /** The wall itself, without openings. */
 const wall = (g: Paint, s: Skin) => { if (s.k === 'brick') g.brick(s.c); else if (s.k === 'plaster') { g.rect(0, 0, g.w, g.h, s.c); g.stain(0, 0, g.w, g.h, .05); } else if (s.k === 'metal') { g.rect(0, 0, g.w, g.h, s.c); for (let x = 1.1; x < g.w; x += 1.1) g.rect(x, 0, .04, g.h, shade(s.c, .8)); } else boards(g, s.c, shade(s.c, .72), s.k === 'lying', s.k === 'lying' ? .2 : .24); };
 export class Moen extends Place {
-  private green = new Foliage();
+  private green = new Foliage(); /** Regimentsveien 22 stands where Ringeriksbanen is to run, and is pulled down for it. */ private inWay = new Kit();
   constructor(G: Ground) {
-    super(G, [-1560, -6290]); for (const p of PAVED) surface(this.K, G, p, '#77787a', 'plain', .1); for (const b of BLOCKS) this.raise(b); this.store(); this.chapel(); this.tents(); this.guard(); this.centre(); this.west();
+    super(G, [-1560, -6290]); for (const p of PAVED) surface(this.K, G, p, '#77787a', 'plain', .1); for (const b of BLOCKS) { const K = this.K; if (b.name === 'Regimentsveien 22') this.K = this.inWay; this.raise(b); this.K = K; } this.inWay.finish(); this.group.add(this.inWay.group); this.store(); this.chapel(); this.tents(); this.guard(); this.centre(); this.west();
     this.open(new Bushes(G, LAWN, [-1, 0]), LAWN); const m = new THREE.Mesh(this.green.geometry(), leafMaterial()); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; this.group.add(m);
   }
+  override station(on: boolean) { this.inWay.group.visible = !on; }
+  override update(night: number, amb: number, hour: number, cam: THREE.Vector3, dt: number, range: number) { super.update(night, amb, hour, cam, dt, range); if (this.group.visible) this.inWay.light(night, amb); }
   private block(name: string) { const b = BLOCKS.find(b => b.name === name)!; return { ...b, F: frame(b.o, b.d), at: inFrame(b.o, b.d) }; }
   /** One wing at a time. Walls and windows that stand inside a neighbouring wing are left plain. */
   private raise(b: Block) {

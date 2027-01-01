@@ -3,7 +3,7 @@ import type { P3 } from './network';
 /** tunnel: where the drawn line ends (a tunnel mouth unless portal is false); side -1: the line leaves the platform westwards, so left and right swap;
  *  covered: culverts and roads over the line; banked: where a fill carries it, which sim/styggdalen.ts makes; bridges: spans that keep the ground below them. */
 /** in: the way arriving trains come, from the start of the line outwards (it is run backwards); inV: its speed limit every step; inDraw: stretches of it that are new track. */
-export interface RawRail { step: number; split: number; tunnel: number; xyz: number[]; ground: number[]; away: number[]; portal?: boolean; side?: number; covered?: number[][]; banked?: number[][]; bridges?: number[][]; in?: number[]; inV?: number[]; inDraw?: number[][]; inCovered?: number[][] }
+export interface RawRail { step: number; split: number; tunnel: number; xyz: number[]; ground: number[]; away: number[]; portal?: boolean; side?: number; covered?: number[][]; banked?: number[][]; bridges?: number[][]; /** Where the line used to end, before pipeline/e16_south.py took it on to the new edge of the map. */ was?: number; in?: number[]; inV?: number[]; inDraw?: number[][]; inCovered?: number[][] }
 /** A train is two sets of SET carriages coupled together; each set has a driver's cab at both ends. */
 export const CAR = 21.1, SET = 5, CARS_N = SET * 2, TRAIN_LEN = CAR * CARS_N, RIDE = 1800, PLAT_Y = .76;
 /** Door centres in metres behind the southern end: two per car and side (assumed). */

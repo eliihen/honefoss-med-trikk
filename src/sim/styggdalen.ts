@@ -7,11 +7,11 @@ export type P2 = [number, number]; type P3 = [number, number, number]; type Heig
 /** The roundabout: middle, level, half axes outside, of the island, and of the line the cars follow. */
 export const RING = { c: [-2312, -2074] as P2, z: 118, out: [42, 27.3] as P2, inn: [23, 13.5] as P2, lane: [33.5, 20.6] as P2 };
 export const ringAt = (a: number, r: P2): P2 => [RING.c[0] + Math.cos(a) * r[0], RING.c[1] + Math.sin(a) * r[1]];
-export const SMALL = new Set(['PW', 'PE']), RAMPS = new Set(['NW', 'NE', 'SW', 'SE', 'RN', 'RS', 'L', 'RW']);
+export const SMALL = new Set(['PW', 'PE', 'GP']), RAMPS = new Set(['NW', 'NE', 'SW', 'SE', 'RN', 'RS', 'L', 'RW']);
 /** Ramps that start out beside a carriageway of E16: which one, whether their lane narrows in towards the north (1) or the south (-1), and over how many metres. RN and RS have a lane of their own in the carriageway instead. */
 const BESIDE: Record<string, [Row[], 1 | -1, number]> = { NW: [S, 1, 88], NE: [N, 1, 88], SW: [S, -1, 88], SE: [N, -1, 88], L: [N, 1, 88], RW: [S, 1, 60] };
 /** Half the width of a road's asphalt. */
-export const halfOf = (id: string) => SMALL.has(id) ? 1.5 : id === 'RN' || id === 'RS' ? 2.9 : RAMPS.has(id) || id === 'DW' || id === 'DE' ? 3.1 : id === 'R7' ? 4.6 : id === 'SG' || id === 'FS' || id === 'KW' ? 2.8 : id === 'F' || id === 'DA' ? 2.5 : 4.25;
+export const halfOf = (id: string) => SMALL.has(id) ? 1.5 : id === 'RN' || id === 'RS' ? 2.9 : RAMPS.has(id) || id === 'DW' || id === 'DE' ? 3.1 : id === 'R7' ? 4.6 : id === 'SG' || id === 'FS' || id === 'KW' ? 2.8 : id === 'F' || id === 'DA' || id === 'ML' || id === 'MV' || id === 'HV' || id === 'HW' ? 2.5 : id === 'BU' || id === 'GV' ? 3.8 : id === 'SV' || id === 'JM' ? 3.25 : 4.25;
 /** Points every `st` metres at most, with everything in between worked out evenly. */
 export function dense<T extends number[]>(q: readonly T[], st = 4): T[] { const o: T[] = [q[0]]; for (let i = 1; i < q.length; i++) { const a = q[i - 1], b = q[i], k = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / st)); for (let j = 1; j <= k; j++) o.push(a.map((v, e) => v + (b[e] - v) * j / k) as T); } return o; }
 /** Height and sideways place of a carriageway at a latitude. */
@@ -33,13 +33,21 @@ function beside(p: Row, q: Row[], long = 70): Row[] {
   for (let k = i + 1, s = 0; k < q.length - 1; k++) { s += Math.hypot(q[k][0] - q[k - 1][0], q[k][1] - q[k - 1][1]); if (s > long) break; const f = 1 - s / long, w = Math.max(.3, out * f * f * (3 - 2 * f)), inn = .3 + Math.max(0, 2 * p[3] - out - .3) * f ** 3, e = side * (q[k][3] + (w - inn) / 2), r = right(k); o.push([q[k][0] + r[0] * e, q[k][1] + r[1] * e, q[k][2], (w + inn) / 2]); } return o;
 }
 /** Where the new roads meet today's: the end, and the way today's road goes on from there. Beyond it today's ground and road stay. */
-export const JOINTS: { at: P2; d: P2; half: number }[] = [...(['E', 'A', 'DW', 'DE', 'DA', 'PE', 'PW', 'F', 'R7', 'SG', 'FS'] as const).map(id => [ROADS[id].at(-3)!, ROADS[id].at(-1)!, halfOf(id)] as const), [ROADS.W[2], ROADS.W[0], 4.25] as const, [ROADS.FS[2], ROADS.FS[0], 2.8] as const, [[-2298.8, 328], [-2294.2, 335.6], 4.4] as const].map(([a, b, half]) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); return { at: [b[0], b[1]], d: [(b[0] - a[0]) / L, (b[1] - a[1]) / L], half }; });
+export const JOINTS: { at: P2; d: P2; half: number }[] = [...(['E', 'A', 'DW', 'DE', 'DA', 'PE', 'PW', 'F', 'R7', 'SG', 'FS', 'BU', 'ML', 'HV', 'SV', 'JM', 'GV', 'GP'] as const).map(id => [ROADS[id].at(-3)!, ROADS[id].at(-1)!, halfOf(id)] as const), [ROADS.W[2], ROADS.W[0], 4.25] as const, [ROADS.FS[2], ROADS.FS[0], 2.8] as const, ...(['BU', 'ML', 'HV', 'HW', 'SV', 'JM', 'GV', 'GP'] as const).map(id => [ROADS[id][2], ROADS[id][0], halfOf(id)] as const), [[-2298.8, 328], [-2294.2, 335.6], 4.4] as const].map(([a, b, half]) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); return { at: [b[0], b[1]], d: [(b[0] - a[0]) / L, (b[1] - a[1]) / L], half }; });
 
 /** Ringveien where Sørumgata meets it: today's road and ground stay. */
 const RINGVEIEN: P2[] = [[-1594.6, -307.1], [-1592.1, -295.4], [-1585.7, -282.1], [-1574.5, -268.4], [-1557.7, -250.5], [-1534.7, -222.6], [-1508.8, -179.6]];
 
 /** Bridges: rv. 35 over the railway and the cycle path, by east; E16 over Korsdalen, by north. */
 export const SPAN35 = { x0: -2268, x1: -2193, piers: [-2246, -2219] }, KORSDALEN = { n0: -3645, n1: -3540 };
+/** Further south, in the same way: over Mælingen (the meadow, with a fill of 600 m between two bridges), Storelva, Gomnesveien and Jørgen Moes vei. The railway has its own at the same places (`bridges` in rail.json). */
+export const SPANS: { n0: number; n1: number; /** No piers here. */ river?: P2 }[] = [KORSDALEN, { n0: -5318, n1: -4492 }, { n0: -6190, n1: -5905, river: [-6072, -5966] as P2 }, { n0: -6822, n1: -6758 }, { n0: -7859, n1: -7741 }];
+/** Is E16 on a bridge at this latitude? m: metres more at both ends. */
+export const onSpan = (n: number, m = 0) => SPANS.some(b => n > b.n0 - m && n < b.n1 + m);
+/** Is this under one of the long bridges in the south, or close beside it? Trees there are taller than the bridge is high. */
+export const beneath = (x: number, n: number) => { if (n > -4480 || !onSpan(n, 4)) return false; const a = across(S, n), b = across(N, n); return x > a[0] - a[3] - 7 && x < b[0] + b[3] + 32; };
+/** Busundveien on its bridge over E16 and the railway (110 m), by east. */
+export const BUSUND = { x0: -2299, x1: -2199, piers: [-2279, -2223] };
 /** At Ve: rv. 7 towards Oslo over E16 (Vebrua søndre, 136 m), by north, and Sørumgata over Bergensbanen and rv. 7 (Sørumsbrua, 75 m), by east. */
 export const VEBRUA = { n0: -885, n1: -752, piers: [-862, -832, -806, -779] }, SORUM = { x0: -2183, x1: -2117, piers: [-2161, -2137] };
 /** Today's bridge for Sørumgata over E16 stays, and the sides of the road are steep under it. */
@@ -68,12 +76,14 @@ export const inside = (p: readonly (readonly number[])[], x: number, n: number) 
 const toLine = (p: readonly (readonly number[])[], x: number, n: number) => { let d = 1e9; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [a, b] = [p[j], p[i]], dx = b[0] - a[0], dn = b[1] - a[1], f = Math.max(0, Math.min(1, ((x - a[0]) * dx + (n - a[1]) * dn) / (dx * dx + dn * dn || 1))); d = Math.min(d, Math.hypot(x - a[0] - dx * f, n - a[1] - dn * f)); } return d; };
 
 /** The grid of the new ground: corner, size of a square, and number of points each way; rows run from south to north. */
-export const GRID = { x0: -2622, n0: -4095, st: 3, w: 366, h: 1549 };
+export const GRID = { x0: -2622, n0: -8190, st: 3, w: 693, h: 2914 };
 /** Fills and cuttings fall 1:2. Within REACH metres of a road that is enough for the highest of them. */
 const SLOPE = .5, REACH = 42;
 export interface Groundwork { /** Height at every point of the grid; NaN where nobody has been. */ y: Float32Array; /** 255 for every square where the new ground replaces today's. */ mask: Uint8Array; trenches: Trench[]; /** The stretches of each trench the fill closes over, as indexes into its points. */ roofs: [number, number][][] }
 /** One way through the ground. cb: how much freer it stands than an open road there, between walls (no slope down to it). */
 interface Way { q: Row[]; bed: number; drop: number; fill: (p: Row, i: number) => boolean; cut: boolean; cb?: (p: Row) => number; force?: boolean; /** Sides this many times steeper than elsewhere. */ steep?: (p: Row) => number }
+/** Is there room for a pier in the south, between the roads that pass under the bridges? */
+export const pierAt = (x: number, n: number) => !(['ML', 'MV', 'HV', 'JM', 'GV', 'GP'] as const).some(id => toLine([...ROADS[id], ...ROADS[id].slice(1, -1).reverse()], x, n) < halfOf(id) + 3);
 const between = (v: number, a: number, b: number) => Math.max(0, Math.min(v - a, b - v));
 /** The railway past the junction, as the ground meets it: fill only where it is on a bank. */
 export function railRows(R: Rail) {
@@ -81,13 +91,13 @@ export function railRows(R: Rail) {
   for (const [a, b] of R.raw.inDraw ?? []) for (let p = Math.max(a, 2560); p <= b; p += 6) { R.atIn(p, 0, o); turnout.push([o.x, -o.z, o.y, 2.6]); } return { main, turnout };
 }
 /** Is this point of a road on a bridge? */
-export const bridged = (id: string, p: readonly number[]) => id === 'E' ? p[0] > SPAN35.x0 && p[0] < SPAN35.x1 : id === 'RS' ? p[1] > VEBRUA.n0 && p[1] < VEBRUA.n1 : id === 'SG' && p[0] > SORUM.x0 && p[0] < SORUM.x1;
+export const bridged = (id: string, p: readonly number[]) => id === 'E' ? p[0] > SPAN35.x0 && p[0] < SPAN35.x1 : id === 'RS' ? p[1] > VEBRUA.n0 && p[1] < VEBRUA.n1 : id === 'BU' ? p[0] > BUSUND.x0 && p[0] < BUSUND.x1 : id === 'SG' && p[0] > SORUM.x0 && p[0] < SORUM.x1;
 /** Works out the new ground. `ground` is today's. Takes a tenth of a second or so, with breaks. */
 export function* groundwork(ground: Height, R: Rail): Generator<void, Groundwork> {
   const { x0, n0, st, w, h } = GRID, lo = new Float32Array(w * h).fill(-1e9), hi = new Float32Array(w * h).fill(1e9), force = new Uint8Array(w * h), pin = new Float32Array(w * h), near = new Float32Array(w * h).fill(.8), rows = railRows(R), T = trenches(ground), dal = (p: Row) => 1.2 * between(p[0], -2394, -2258);
   const yes = () => true, both = { bed: 2.5, drop: .08, cut: true, force: true }, ways: Way[] = [
-    ...[S, N].map(q => ({ ...both, q: dense(q), fill: (p: Row) => p[1] > KORSDALEN.n1 || p[1] < KORSDALEN.n0, cb: (p: Row) => 1.2 * between(p[1], UNDER.n0, UNDER.n1), steep: (p: Row) => 1 + Math.min(5, .3 * between(p[1], KEPT.n0, KEPT.n1)) })),
-    ...(Object.keys(ROADS) as (keyof typeof ROADS)[]).map((id): Way => { const low = id === 'DW' || id === 'DE' || id === 'PW' || id === 'PE'; return { ...both, bed: SMALL.has(id) || id === 'F' || id === 'DA' ? .7 : 1.4, q: road(id), fill: p => !bridged(id, p), cb: id === 'E' ? p => -Math.min(1.9, .4 * between(p[0], SPAN35.x0, SPAN35.x1)) : low ? dal : id === 'R7' ? p => 1.2 * between(p[0], UNDER7.x0, UNDER7.x1) : undefined }; }),
+    ...[S, N].map(q => ({ ...both, q: dense(q), fill: (p: Row) => !onSpan(p[1]), cb: (p: Row) => 1.2 * between(p[1], UNDER.n0, UNDER.n1), steep: (p: Row) => 1 + Math.min(5, .3 * between(p[1], KEPT.n0, KEPT.n1)) })),
+    ...(Object.keys(ROADS) as (keyof typeof ROADS)[]).map((id): Way => { const low = id === 'DW' || id === 'DE' || id === 'PW' || id === 'PE'; return { ...both, bed: SMALL.has(id) || halfOf(id) === 2.5 ? .7 : 1.4, q: road(id), fill: p => !bridged(id, p), cb: id === 'E' ? p => -Math.min(1.9, .4 * between(p[0], SPAN35.x0, SPAN35.x1)) : low ? dal : id === 'R7' ? p => 1.2 * between(p[0], UNDER7.x0, UNDER7.x1) : undefined }; }),
     { q: rows.main, bed: 1, drop: .5, fill: p => !!(p as { bank?: boolean }).bank, cut: true }, { q: rows.turnout, bed: 1, drop: .3, fill: () => false, cut: true },
     { q: dense(TODAY).map(p => [p[0], p[1], ground(p[0], p[1]), 2.5] as Row), bed: .5, drop: .02, fill: () => false, cut: true, cb: p => 1.2 * between(p[1], TODAY[TODAY.length - 1][1], TODAY[0][1]) },
     { q: dense(BERGEN).map(p => [p[0], p[1], ground(p[0], p[1]), 2.5] as Row), bed: .5, drop: .02, fill: () => false, cut: true, cb: p => 1.2 * between(p[1], BERGEN[0][1], BERGEN[BERGEN.length - 1][1]) }];
@@ -105,7 +115,7 @@ export function* groundwork(ground: Height, R: Rail): Generator<void, Groundwork
   for (const t of T) for (const p of dense(t.q)) { const r = Math.ceil((t.half + st) / st), I = Math.round((p[0] - x0) / st), J = Math.round((p[1] - n0) / st); for (let j = J - r; j <= J + r; j++) for (let k = I - r; k <= I + r; k++) if (outside(t.q, t.half, x0 + k * st, n0 + j * st) < st) moved[j * w + k] = 1; }
   spread(moved, w, h);
   for (const { at: [X, M], d } of JOINTS) for (let j = Math.max(0, Math.floor((M - 60 - n0) / st)); j < h && j * st + n0 < M + 60; j++) for (let k = Math.max(0, Math.floor((X - 60 - x0) / st)); k < w && k * st + x0 < X + 60; k++) { const x = x0 + k * st - X, n = n0 + j * st - M, u = x * d[0] + n * d[1]; if (u > 0 && u < 50 && Math.abs(x * d[1] - n * d[0]) < 15) moved[j * w + k] = 0; }
-  for (let j = 0; j < h; j++) { const n = n0 + j * st; if (n < -325 || n > -195) continue; for (let k = Math.floor((-1610 - x0) / st); k < w && x0 + k * st < -1490; k++) if (toLine([RINGVEIEN[0], ...RINGVEIEN, ...RINGVEIEN.slice(1, -1).reverse()], x0 + k * st, n) < 7) moved[j * w + k] = 0; }
+  for (const [q, r] of [[RINGVEIEN, 7]] as const) { const xs = q.map(p => p[0]), ns = q.map(p => p[1]), l = [...q, ...q.slice(1, -1).reverse()]; for (let j = Math.floor((Math.min(...ns) - 18 - n0) / st); n0 + j * st < Math.max(...ns) + 18; j++) for (let k = Math.floor((Math.min(...xs) - 15 - x0) / st); x0 + k * st < Math.max(...xs) + 17; k++) if (toLine(l, x0 + k * st, n0 + j * st) < r) moved[j * w + k] = 0; }
   const mask = new Uint8Array(w * h); for (let j = 0; j + 1 < h; j++) for (let k = 0; k + 1 < w; k++) { const c = j * w + k; if (moved[c] || moved[c + 1] || moved[c + w] || moved[c + w + 1]) { mask[c] = 255; for (const e of [c, c + 1, c + w, c + w + 1]) if (Number.isNaN(y[e])) y[e] = ground(x0 + (e % w) * st, n0 + Math.floor(e / w) * st); } }
   const o: Groundwork = { y, mask, trenches: T, roofs: [] }; for (const t of T) o.roofs.push(t.id === 'e16' ? [] : roofs(o, t));
   // where the fill beside the road is thinner than the culvert is high, it gets a cover of its own
