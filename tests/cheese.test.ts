@@ -13,7 +13,7 @@ describe('the state budget at Klækken', () => {
   it('keeps the trolley clear of the podium', () => all(t => { const { cart } = cheese(t); for (const x of [-PODIUM.w / 2, PODIUM.w / 2]) { const dx = .35 + x - cart.x, dz = PODIUM.z0 - cart.z; expect(Math.abs(dx * cart.dx + dz * cart.dz) > CHEESE.l / 2 + .5 || Math.abs(dx * cart.dz - dz * cart.dx) > CHEESE.d / 2, `at ${t.toFixed(2)}`).toBe(true); } }));
   it('has everyone behind a slice when the cheese is taken, and fills the hole with the slices', () => {
     for (const i of [0, 1, 2]) { expect(slice(STEAL - .5, i).held).toBeGreaterThan(.95); expect(slice(CUTS[i] - .1, i).shown).toBe(false); expect(slice(PATCHES[i] + .1, i).shown).toBe(false); expect(cheese(BITES[i] + .1).hole).toBe(i + 1); expect(cheese(PATCHES[i] + .1).hole).toBe(2 - i); }
-    const o = cheese(BUDGET - .01); expect(o.hole).toBe(0); expect(o.cut).toBeCloseTo(0, 6); expect(o.belly).toBe(0);
+    const o = cheese(BUDGET - .01); expect(o.hole).toBe(0); expect(o.cut).toBeCloseTo(0, 6); expect(o.belly).toBe(0); for (const k of ['up', 'ahead'] as const) expect(o.grip[k], k).toBeCloseTo(cheese(0).grip[k], 2);
   });
   it('is told without words', () => expect(readFileSync(new URL('../src/actors/cheese.ts', import.meta.url), 'utf8')).not.toContain('shout'));
 });

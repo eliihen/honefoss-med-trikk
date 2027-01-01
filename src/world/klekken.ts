@@ -2,7 +2,9 @@ import { Color } from 'three'; import type { Ground } from './terrain'; import {
 /** Klækken hotell, Hadelandsveien 386: long cream wings under red roofs, the entrance pavilion with its dark band, and the round pool house. After photos, OpenStreetMap and the laser scan. */
 export const KLEKKEN_BUILDINGS = [1041640988, 1041656587, 1041657962, 1041734678];
 const FRONT: P2[] = [[3797, 50], [3809, 50.5], [3812, 46], [3811, 32], [3796, 32]], CREAM = '#f0eadb', LINE = '#d9d1bf', PAN = '#a84a35', DARK = '#3c3431';
-export const klekkenClear = (x: number, z: number) => inPoly(x, -z, FRONT);
+/** The lawn behind, where the budget is cut up. */
+export const LAWN: P2[] = [[3753.7, 77.4], [3763.5, 70.6], [3771.2, 81.6], [3761.4, 88.5]];
+export const klekkenClear = (x: number, z: number) => inPoly(x, -z, FRONT) || inPoly(x, -z, LAWN);
 export class Klekken extends Place {
   constructor(G: Ground) {
     super(G, [3785, 60], [7, 23]); const K = this.K, f0 = 231.9;
@@ -23,6 +25,7 @@ export class Klekken extends Place {
     // forecourt, flagpole, white fence and the brown oval by the road
     surface(K, G, FRONT, '#77736c', 'concrete', .1); this.flag(3813, 53, 10); { const p: P2[] = [[3813.5, 58], [3828, 74.5]], n = 80; for (let i = 0; i <= n; i++) { const k = i / n, x = p[0][0] + (p[1][0] - p[0][0]) * k + 1.4, m = p[0][1] + (p[1][1] - p[0][1]) * k - 1.2, g = this.h([x, m]); K.bx(frame([x, m], [.66, .75]), -.05, .05, -.015, .015, g, g + .95, 'plain', '#fbf9f2'); if (i % 10 === 0) K.tube([x, m, g], [x, m, g + 1.05], .06, '#fbf9f2'); } }
     { const c: P2 = [3817, 41], g = this.h(c), S = frame(c, [.66, .75]); for (const u of [-1.3, 1.3]) K.tube(S(u, 0, g - .3), S(u, 0, g + 2.2), .08, '#fbf9f2'); for (const s of [-1, 1]) { const a = S(-2 * -s, .06 * s, 0), b = S(2 * -s, .06 * s, 0), D: P2 = [b[0] - a[0], b[1] - a[1]], oval: P2[] = Array.from({ length: 28 }, (_, i) => [2 + Math.cos(i / 28 * 6.2832) * 2, g + 3 + Math.sin(i / 28 * 6.2832) * 1.05]); K.wall([a[0], a[1]], D, oval, q => { q.rect(0, 0, q.w, q.h, '#5d3a26'); q.g.save(); q.text('Klækken', 2, 1.36, .82, '#f7efdc', 3.3); q.text('Hotell', 2, .66, .56, '#f7efdc'); q.g.restore(); q.e.fillStyle = 'rgba(255,214,150,.6)'; q.e.fillRect(0, 0, q.w, q.h); }, 60); face(K, [a[0] + D[0] * .12, a[1] + D[1] * .12], [a[0] + D[0] * .88, a[1] + D[1] * .88], g + 1.25, g + 1.75, (q, L) => { q.rect(0, 0, L, .5, '#f7efdc'); q.text('Pool / Tennis  →', L / 2, .26, .36, '#5d3a26'); }, 60, .03); } }
-    this.open(new BudgetCheese(G, [3803.7, 36.2], [-.08, .997]).raise(.1), [3804, 40]);
+    // on the lawn behind the hotel, between the round pool house and the low wing
+    this.open(new BudgetCheese(G, [3761, 77.1], [.57, .82]), [3763.4, 80.5]);
   }
 }
