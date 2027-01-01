@@ -1,0 +1,14 @@
+import { expect, test } from 'vitest'; import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { net } from './load';
+import { Ground } from '../src/world/terrain'; import type { RawBuilding } from '../src/data'; import { back, BOXES, BRIDGE, BRIDGE_LOW, GALLERY, ROUND, ROUND_TOP, SILO_BUILDINGS, siloClear, STEEL, STEEL_EAVE, STEEL_R, STEEL_TIP, STONES, TOWER, uv, WALK } from '../src/world/siloplan';
+const bytes = (n: string) => gunzipSync(readFileSync(new URL(`../public/data/${n}`, import.meta.url))), json = (n: string) => JSON.parse(bytes(n).toString()), B: RawBuilding[] = json('buildings.json');
+const t = bytes('terrain.bin'), G = new Ground(json('meta.json'), t.buffer.slice(t.byteOffset, t.byteOffset + t.byteLength) as ArrayBuffer);
+const covered = (u: number, v: number, slack: number) => BOXES.some(b => u > b.u[0] - slack && u < b.u[1] + slack && v > b.v[0] - slack && v < b.v[1] + slack) || STEEL.some(s => Math.hypot(u - s[0], v - s[1]) < STEEL_R + slack);
+test('the axes of the silo go there and back', () => { const [x, n] = uv(17, -9), [u, v] = back(x, n); expect(u).toBeCloseTo(17); expect(v).toBeCloseTo(-9); });
+test('the grain silo stands on its outlines on the map', () => { for (const id of SILO_BUILDINGS) { const m = B.find(b => b[0] === id)!; expect(m, String(id)).toBeTruthy(); const r = m[10][0]; for (let i = 0; i < r.length; i += 2) { const [u, v] = back(r[i] / 10, r[i + 1] / 10); expect(covered(u, v, .6), `${id}: ${u.toFixed(1)}, ${v.toFixed(1)}`).toBe(true); } } });
+test('it is as high as in the laser scan', () => { const top = (id: number) => { const m = B.find(b => b[0] === id)!; return (m[3] + m[6]) / 20; }; expect(Math.abs(GALLERY.top - top(1041637865))).toBeLessThan(.5); expect(TOWER.top - G.h(uv(1, -20)[0], -uv(1, -20)[1])).toBeGreaterThan(37); expect(ROUND_TOP).toBeLessThan(GALLERY.top); for (const id of [1041637848, 1041637849]) { expect(top(id)).toBeGreaterThan(STEEL_EAVE); expect(Math.abs(STEEL_TIP - top(id))).toBeLessThan(.6); } expect(WALK).toBeGreaterThan(STEEL_TIP); });
+test('the silos stand side by side without running into each other', () => { for (const list of [ROUND, STEEL.map(([u, v]) => [u, v, STEEL_R] as [number, number, number])]) list.forEach((a, i) => list.slice(i + 1).forEach(b => expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThan(a[2] + b[2] - .05))); });
+test('the conveyor bridge leaves room for trains, and nothing stands in the street or in the way of trams', () => {
+  for (let k = 0; k <= 10; k++) { const [x, n] = uv(BRIDGE[0][0], BRIDGE[0][1] + (BRIDGE[1][1] - BRIDGE[0][1]) * k / 10); expect(BRIDGE_LOW - G.h(x, -n)).toBeGreaterThan(6.8); }
+  for (const p of Object.values(net().paths)) for (let i = 0; i < p.n; i++) expect(siloClear(p.xyz[i * 3], p.xyz[i * 3 + 2]), p.id).toBe(false);
+  for (const [a, b] of STONES) for (const p of [a, b]) { const [x, n] = uv(...p); expect(siloClear(x, -n)).toBe(true); }
+});
