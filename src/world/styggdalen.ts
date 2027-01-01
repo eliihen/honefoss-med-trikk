@@ -1,8 +1,8 @@
 import * as THREE from 'three'; import { col, Mesher, type RPoint } from './ribbon'; import { asphalt, dense as fine, flat, plain, Tiles } from './roads'; import { baked } from './still'; import type { Ground, Terrain } from './terrain'; import { CARS, carGeometry } from './nature'; import { uE16Map } from './cut';
-import { across, dense, floorAt, type Groundwork, GRID, halfOf, JOINTS, KORSDALEN, level, N, outside, type P2, RAMPS, RING, RING_EDGE, TEE, inside, road, ringAt, ROADS, type Row, S, SMALL, SPAN35, type Trench } from '../sim/styggdalen'; import { cars, type Route, routes } from '../sim/styggdalenCars';
-/** The new E16 junction at Styggedalen: the moved ground, the roads with their bridges and walls, and the cars. Lines, levels and sources are in sim/styggdalen.ts. Shown with Ringeriksbanen. */
+import { across, bridged, dense, floorAt, type Groundwork, GRID, halfOf, JOINTS, KORSDALEN, level, N, outside, type P2, RAMPS, RING, RING_EDGE, TEE, inside, road, ringAt, ROADS, type Row, S, SMALL, SORUM, SPAN35, type Trench, VEBRUA } from '../sim/styggdalen'; import { cars, type Route, routes } from '../sim/styggdalenCars';
+/** The new E16 junction at Styggedalen: the moved ground, the roads with their bridges and walls, and the cars, with the junction at Ve further north. Lines, levels and sources are in sim/styggdalen.ts. Shown with Ringeriksbanen. */
 const GRASS = col('#8a9a63'), BARE = col('#9a9278'), CONC = col('#b9b5ab'), EDGE = col('#cbc7bd'), DARK = col('#4a4946'), GRAVEL = col('#8f897d'), STEEL = col('#a3a9ab'), WHITE = col('#eceae2'), POLE = col('#7a8084'), /** Grass where the ground shader does not reach. */ TURF = col('#566939'), BED = col('#8b8178');
-const MAX = 90, CHUNK = 48, DECK = 1.25;
+const MAX = 130, CHUNK = 48, DECK = 1.25;
 export class Junction {
   group = baked(new THREE.Group()); private road: Tiles; private gravel = new Tiles(1100, flat); private solid = new Tiles(6000, plain, false, true); private paint = new Tiles(900, flat); private small = new Tiles(900, plain, false, true); private tiles: Tiles[];
   private mesh: THREE.InstancedMesh; private ways: Route[] = routes(); private lamps = new Mesher(); private glow = new THREE.MeshBasicMaterial({ color: '#c9ccc8' });
@@ -16,9 +16,9 @@ export class Junction {
   private h(x: number, n: number) { return level(this.W, x, n) ?? this.G.h(x, -n); }
   *build() {
     yield* this.earth();
-    for (const [q, out] of [[S, 1], [N, -1]] as const) { this.surface(dense(q, 6), 2, true); this.fence(dense(q, 4), out); } this.median(); yield;
+    for (const [q, out] of [[S, 1], [N, -1]] as const) { const o = dense(q, 6), one = o.findIndex((p, i) => p[1] < 250 && (o[i + 1]?.[3] ?? 9) > 3.6); this.surface(o.slice(0, one + 1), 0, true); this.surface(o.slice(one), 2, true); this.fence(dense(q, 4), out); }   // one lane each way north of where rv. 7 leaves this.median(); yield;
     for (const id of Object.keys(ROADS) as (keyof typeof ROADS)[]) { this.surface(this.trim(id).filter(p => id !== 'A' || !inside(TEE, p[0], p[1])), SMALL.has(id) || RAMPS.has(id) || halfOf(id) < 4 ? 0 : 2, RAMPS.has(id), SMALL.has(id)); yield; }
-    for (const { at: [x, n], d, half } of JOINTS) this.surface([-6, 0, 5].map(u => { const X = x + d[0] * u, M = n + d[1] * u; return [X, M, this.h(X, M) + .03, half] as Row; }), 0, false, half < 2); this.tee(); this.ring(); yield; this.over35(); this.korsdalen(); yield; for (const [i, t] of this.W.trenches.entries()) { this.trench(t, this.W.roofs[i]); yield; } this.light(); yield;
+    for (const id of ['RN', 'RS', 'R7'] as const) for (const s of [1, -1]) this.fence(road(id).filter(p => !bridged(id, p)), s); for (const { at: [x, n], d, half } of JOINTS) this.surface([-6, 0, 5].map(u => { const X = x + d[0] * u, M = n + d[1] * u; return [X, M, this.h(X, M) + .03, half] as Row; }), 0, false, half < 2); this.tee(); this.ring(); yield; this.over35(); this.deck('RS', VEBRUA.piers, 1); this.deck('SG', SORUM.piers, 0); this.korsdalen(); yield; for (const [i, t] of this.W.trenches.entries()) { this.trench(t, this.W.roofs[i]); yield; } this.light(); yield;
     for (const t of this.tiles) { t.finish(); this.group.add(t.group); yield; }
     const l = new THREE.Mesh(this.lamps.geometry(), this.glow); this.group.add(l, this.mesh);
   }
@@ -67,7 +67,7 @@ export class Junction {
   private rail(q: readonly (readonly number[])[], off: (i: number) => number, top = .75) { const o = this.line(q).map((p, i) => { const a = q[Math.max(0, i - 1)], b = q[Math.min(q.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return { x: p.x + (b[1] - a[1]) / L * off(i), y: p.y, z: p.z + (b[0] - a[0]) / L * off(i) }; });
     for (let i = 0; i + 1 < o.length; i += 16) { const k = o.slice(i, i + 17); this.small.at(k[0].x, k[0].z).beam(k, -.04, .04, top - .3, top, STEEL, false); } for (const p of fine(o, 4)) this.small.at(p.x, p.z).tube({ ...p, y: p.y - .3 }, { ...p, y: p.y + top - .05 }, .05, POLE); }
   /** The strip between the carriageways: a low concrete barrier where both stand apart. */
-  private median() { const q: [number, number, number][] = []; for (let n = -930; n > -4040; n -= 8) { const a = across(S, n), b = across(N, n); if (b[0] - b[3] - a[0] - a[3] > 1.1 && !(n < KORSDALEN.n1 && n > KORSDALEN.n0)) q.push([(a[0] + a[3] + b[0] - b[3]) / 2, n, (a[2] + b[2]) / 2]); else if (q.length > 2) { this.barrier(q.splice(0)); } } if (q.length > 2) this.barrier(q); }
+  private median() { const q: [number, number, number][] = []; for (let n = -372; n > -4040; n -= 8) { const a = across(S, n), b = across(N, n); if (b[0] - b[3] - a[0] - a[3] > 1.1 && !(n < KORSDALEN.n1 && n > KORSDALEN.n0)) q.push([(a[0] + a[3] + b[0] - b[3]) / 2, n, (a[2] + b[2]) / 2]); else if (q.length > 2) { this.barrier(q.splice(0)); } } if (q.length > 2) this.barrier(q); }
   private barrier(q: [number, number, number][]) { const o = this.line(q); for (let i = 0; i + 1 < o.length; i += 14) { const k = o.slice(i, i + 15), M = this.solid.at(k[0].x, k[0].z); M.beam(k, -.3, .3, -.3, .25, CONC); M.beam(k, -.12, .12, .25, .85, CONC); } }
   /** The oval roundabout: asphalt, the slab over E16 with its edge beams and railings, and paint. */
   private ring() {
@@ -88,6 +88,11 @@ export class Junction {
     const q = dense(ROADS.E, 3).filter(p => p[0] > SPAN35.x0 - 1.5 && p[0] < SPAN35.x1 + 1.5), half = halfOf('E') + .9, o = this.line(q), M = this.solid.at(o[0].x, o[0].z); M.beam(o, -half, half, -DECK, -.02, CONC); for (const s of [-1, 1]) { const c = s * (half - .2); M.beam(o, c - .25, c + .25, -DECK - .05, .18, EDGE); this.rail(q, () => c, 1.2); }
     for (const x of SPAN35.piers) this.pier(q, q.reduce((b, p, i) => Math.abs(p[0] - x) < Math.abs(q[b][0] - x) ? i : b, 0), 1.9); for (const i of [0, q.length - 1]) this.end(q, i, half);
   }
+  /** A bridge at Ve; its piers stand at these places along axis k. */
+  private deck(id: 'RS' | 'SG', at: readonly number[], k: 0 | 1) {
+    const q = dense(ROADS[id], 3).filter(p => bridged(id, p)), half = halfOf(id) + .8; for (let i = 0; i + 1 < q.length; i += 14) { const o = this.line(q.slice(i, i + 15)), M = this.solid.at(o[0].x, o[0].z); M.beam(o, -half, half, -DECK, -.02, CONC); for (const s of [-1, 1]) { const c = s * (half - .2); M.beam(o, c - .25, c + .25, -DECK - .05, .18, EDGE); } } for (const s of [-1, 1]) this.rail(q, () => s * (half - .2), 1.2);
+    for (const v of at) this.pier(q, q.reduce((b, p, i) => Math.abs(p[k] - v) < Math.abs(q[b][k] - v) ? i : b, 0), 1.3); for (const i of [0, q.length - 1]) this.end(q, i, half);
+  }
   private pier(q: [number, number, number][], i: number, w: number) { const p = q[i], a = q[Math.max(0, i - 1)], b = q[Math.min(q.length - 1, i + 1)], g = this.h(p[0], p[1]) - 1.5, A = Math.atan2(b[1] - a[1], b[0] - a[0]), M = this.solid.at(p[0], -p[1]), top = p[2] - DECK; for (const s of [-w, w]) { const x = p[0] - Math.sin(A) * s, n = p[1] + Math.cos(A) * s; M.tube({ x, y: g, z: -n }, { x, y: top, z: -n }, .55, CONC); } M.box(p[0], top - .8, -p[1], 1.2, .8, w * 2 + 2, A, CONC); }
   /** Where a bridge meets the ground. */
   private end(q: [number, number, number][], i: number, half: number) { const p = q[i], a = q[Math.max(0, i - 1)], b = q[Math.min(q.length - 1, i + 1)]; this.solid.at(p[0], -p[1]).box(p[0], p[2] - 4.5, -p[1], 1, 4.4, half * 2, Math.atan2(b[1] - a[1], b[0] - a[0]), CONC); }
@@ -96,7 +101,7 @@ export class Junction {
   /** Floor, walls and, under the fills, the culvert with its two mouths. */
   private trench(t: Trench, roofs: [number, number][]) {
     const dir = (i: number) => { const a = t.q[Math.max(0, i - 1)], b = t.q[Math.min(t.q.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; }, side = (i: number, l: number): P2 => { const d = dir(i); return [t.q[i][0] + d[1] * l, t.q[i][1] - d[0] * l]; }, covered = (i: number) => roofs.some(r => i >= r[0] && i < r[1]), H = t.clear, h = t.half;
-    const M = (i: number) => this.solid.at(t.q[i][0], -t.q[i][1]), quad = (m: Mesher, c: THREE.Color, ...p: [P2, number][]) => { const k = p.map(([q, y]) => m.v(q[0], y, -q[1], c)); m.ix.push(k[0], k[1], k[2], k[0], k[2], k[3]); }, floor = t.id === 'rail' ? BED : GRAVEL;
+    const M = (i: number) => this.solid.at(t.q[i][0], -t.q[i][1]), quad = (m: Mesher, c: THREE.Color, ...p: [P2, number][]) => { const k = p.map(([q, y]) => m.v(q[0], y, -q[1], c)); m.ix.push(k[0], k[1], k[2], k[0], k[2], k[3]); }, floor = t.id === 'rail' || t.id === 'bergen' ? BED : GRAVEL;
     for (let i = 0; i + 1 < t.q.length; i++) { const m = M(i), a = t.q[i][2], b = t.q[i + 1][2], shut = covered(i); quad(m, floor, [side(i, -h), a - .06], [side(i + 1, -h), b - .06], [side(i + 1, h), b - .06], [side(i, h), a - .06]);
       for (const s of [-1, 1]) { const top = (k: number, z: number) => shut ? z + H : Math.max(z - .05, this.h(...side(k, s * (h + .5))) + .1), u = top(i, a), v = top(i + 1, b), low = !shut && Math.max(u - a, v - b) < 1.1, foot = (k: number, z: number) => shut ? z - .3 : Math.min(z - .3, this.h(...side(k, s * (h + .5))) - .5), fa = foot(i, a), fb = foot(i + 1, b), c = shut ? DARK : low ? TURF : CONC;
         quad(m, c, [side(i, s * (h - .45)), fa], [side(i + 1, s * (h - .45)), fb], [side(i + 1, s * (h - .45)), v], [side(i, s * (h - .45)), u]); if (!shut) { quad(m, low ? TURF : EDGE, [side(i, s * (h - .45)), u], [side(i + 1, s * (h - .45)), v], [side(i + 1, s * (h + .15)), v], [side(i, s * (h + .15)), u]); quad(m, low ? TURF : CONC, [side(i, s * (h + .15)), fa], [side(i + 1, s * (h + .15)), fb], [side(i + 1, s * (h + .15)), v], [side(i, s * (h + .15)), u]);
