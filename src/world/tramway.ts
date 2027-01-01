@@ -1,5 +1,5 @@
 import { lean } from '../load/lean'; import * as THREE from 'three';
-import type { Bridge, Meta } from '../data'; import { Network, Path, Platform } from '../sim/network'; import { GARAGE_NORTH } from './north'; import { DECK } from '../sim/eikli'; import { within } from '../sim/roundabout'; import type { Ground } from './terrain'; import type { Water } from './water'; import { cell, col, Mesher, RPoint } from './ribbon'; import { Decks, dense, flat, plain, Tiles } from './roads';
+import type { Bridge, Meta } from '../data'; import { Network, Path, Platform } from '../sim/network'; import { GARAGE_NORTH } from './north'; import { DECK } from '../sim/eikli'; import { within } from '../sim/roundabout'; import { besideRoad, HAUG_PHASE, overRoad, WALK, WALK_W } from '../sim/haug'; import type { Ground } from './terrain'; import type { Water } from './water'; import { cell, col, Mesher, RPoint } from './ribbon'; import { Decks, dense, flat, plain, Tiles } from './roads';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js'; import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js'; import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 export const RED = '#CB0000', BLUE = '#2E4DFD', GREEN_LINE = '#1E9E3E', NAVY = '#0B1464';
 export const lineColour = (l: string) => l === 'blue' ? BLUE : l === 'green' ? GREEN_LINE : RED;
@@ -41,11 +41,11 @@ export class Tramway {
         for (let i = 0; i < p.n; i++) {
           if (i % 500 === 499) yield;
           const q = this.pt(p, i), rail = onRail(this.meta, id, i, 'rail'), tun = onRail(this.meta, id, i, 'tunnel'), br = onRail(this.meta, id, i, 'bridge') || this.decks.at(q.x, q.z) !== null && Math.abs(this.decks.at(q.x, q.z)! - q.y) < 1.2;
-          const paved = Math.abs(q.x - 40) < 420 && q.z > -330 && q.z < 780, m = tun ? 'tunnel' : rail ? (br ? (onViaduct(q) ? 'deck' : 'skip') : this.railCentre(q) ? 'old' : 'rail') : br ? 'bridge' : paved ? 'street' : ph === 1 || Math.hypot(q.x, q.z) < 2900 ? 'street' : 'grass';
+          const paved = Math.abs(q.x - 40) < 420 && q.z > -330 && q.z < 780, m = tun ? 'tunnel' : rail ? (br ? (onViaduct(q) ? 'deck' : 'skip') : this.railCentre(q) ? 'old' : 'rail') : br ? 'bridge' : paved ? 'street' : ph === 1 || Math.hypot(q.x, q.z) < 2900 || overRoad(q.x, q.z) ? 'street' : 'grass';
           const dup = seen.has(q.x, q.y, q.z, .5); if (dup || m !== mode) { if (part.length && !dup && m !== 'skip' && mode !== 'skip') part.push(q); flush(); } if (!dup) seen.add(q.x, q.y, q.z); mode = m; if (!dup && m !== 'skip') part.push(q);
           // overhead line: one mast to the right every 34 m, wire 5.6 m above the rail
-          if (!tun && i % 17 === 4 && i < p.n - 1 && !wireSeen.has(q.x, q.y, q.z, 2.2) && m !== 'old' && m !== 'skip') { const c = p.beside(i * 2, 0, { x: 0, y: 0, z: 0 }), off = 2.75, bx = c.x - c.hz * off, bz = c.z + c.hx * off, y0 = br ? q.y : Math.min(q.y, this.G.h(bx, bz)) - .2, M = within(bx, -bz) ? swapped : poles.at(q.x, q.z);
-            M.tube({ x: bx, y: y0, z: bz }, { x: bx, y: q.y + 6.7, z: bz }, .11, pole, .075); M.tube({ x: bx, y: q.y + 6.35, z: bz }, { x: c.x + c.hz * .3, y: q.y + 6.2, z: c.z - c.hx * .3 }, .035, pole); M.tube({ x: bx, y: q.y + 5.75, z: bz }, { x: c.x, y: q.y + 5.72, z: c.z }, .025, pole); }
+          if (!tun && i % 17 === 4 && i < p.n - 1 && !wireSeen.has(q.x, q.y, q.z, 2.2) && m !== 'old' && m !== 'skip') { const c = p.beside(i * 2, 0, { x: 0, y: 0, z: 0 }), off = besideRoad(q.x, q.z) ? id === 'GO' ? -4.35 : 4.35 : 2.75, bx = c.x - c.hz * off, bz = c.z + c.hx * off, y0 = br ? q.y : Math.min(q.y, this.G.h(bx, bz)) - .2, M = within(bx, -bz) ? swapped : poles.at(q.x, q.z);
+            M.tube({ x: bx, y: y0, z: bz }, { x: bx, y: q.y + 6.7, z: bz }, .11, pole, .075); M.tube({ x: bx, y: q.y + 6.35, z: bz }, { x: c.x + c.hz * .3 * Math.sign(off), y: q.y + 6.2, z: c.z - c.hx * .3 * Math.sign(off) }, .035, pole); M.tube({ x: bx, y: q.y + 5.75, z: bz }, { x: c.x, y: q.y + 5.72, z: c.z }, .025, pole); }
           if (!tun && i % 5 === 0 && i + 5 < p.n && !wireSeen.has(q.x, q.y, q.z, .5)) { const e = this.pt(p, i + 5), M = wires.at(q.x, q.z), sag = (k: number) => 6.18 - .42 * Math.sin(((k - 4 + 170) % 17) / 17 * Math.PI); M.beam([q, e], -.012, .012, 5.58, 5.605, wire, false); if (Math.abs(e.y - q.y) < 2) M.beam([{ ...q, y: q.y + sag(i) }, { ...e, y: e.y + sag(i + 5) }], -.01, .01, 0, .02, wire, false); }
           if (i % 2 === 0) wireSeen.add(q.x, q.y, q.z);
         }
@@ -53,7 +53,7 @@ export class Tramway {
       }
       for (const t of [track, poles, wires, solid]) { t.finish(); this.groups[ph].add(t.group); this.tiles.push(t); yield; } if (swapped.n) { const o = new THREE.Mesh(swapped.geometry(), plain); o.castShadow = true; this.swapped.push(o); this.groups[ph].add(o); } alwaysT.finish(); this.groups[0].add(alwaysT.group); this.tiles.push(alwaysT);
     }
-    this.tunnel(); for (const pf of Object.values(this.net.platforms)) { this.platform(pf); yield; }
+    this.haugWalk(); this.tunnel(); for (const pf of Object.values(this.net.platforms)) { this.platform(pf); yield; }
     this.garage(90, -2601, 150, 1); this.garage(757, 1608, 75, 1); this.garage(GARAGE_NORTH.x, GARAGE_NORTH.n, GARAGE_NORTH.deg, 4); yield; this.depot(635, 1000, 270); yield; this.tollRing(); yield; this.overlay();   // garages and depot on spots clear of roads, tracks and houses
   }
   private railCentre(q: RPoint) { return !this.loops.some(([x, z]) => Math.hypot(q.x - x, q.z - z) < 95) || true; }
@@ -71,12 +71,14 @@ export class Tramway {
       else for (let i = 8; i < q.length - 6; i += 12) { const g = this.G.h(q[i].x, q[i].z) - 2; if (q[i].y - g > 4) M.box(q[i].x, g, q[i].z, 1, q[i].y - 1 - g, 2.4, 0, white); }
     }
   }
+  /** The path behind the platform at Haugsbygd ungdomsskole, in the same grey as the map's paths. Two strips side by side, so that it follows the ground. */
+  private haugWalk() { const M = new Mesher(), q = dense(WALK.map(([x, n]) => ({ x, y: 0, z: -n })), 1), h = WALK_W / 2, c = new THREE.Color(.26, .255, .25); for (const [l, r] of [[-h, 0], [0, h]]) M.strip(q, l, r, c, .09, 0, (x, z) => this.G.h(x, z)); const o = new THREE.Mesh(M.geometry(), flat); o.receiveShadow = true; this.groups[HAUG_PHASE].add(o); }
   private tunnel() { const M = new Mesher(), p = this.net.paths.JO, c = col('#4c4a47'), stone = col('#8d867b'); for (const [a, b] of this.meta.track.JO.tunnel) { const q: RPoint[] = []; for (let i = a; i <= b; i++) q.push(this.pt(p, i)); M.beam(q, -2.9, -2.6, -.3, 6.6, c); M.beam(q, 2.6, 2.9, -.3, 6.6, c); M.beam(q, -2.9, 2.9, 6.6, 7, c); M.strip(q, -2.6, 2.6, c, -.1); for (const k of [0, q.length - 1]) { const e = p.beside((a + k) * 2, 0, { x: 0, y: 0, z: 0 }), an = Math.atan2(-e.hz, e.hx); for (const s of [-1, 1]) M.box(e.x - e.hz * s * 4.6, e.y - 1, e.z + e.hx * s * 4.6, 1.2, 9.4, 3.6, an, stone); M.box(e.x, e.y + 6.9, e.z, 1.2, 1.6, 6.4, an, stone); } } const o = new THREE.Mesh(M.geometry(), plain); this.groups[0].add(o); }
   private platform(pf: Platform) {
     const g = new THREE.Group(), M = new Mesher(), q: RPoint[] = [], sd = pf.side, at = (u: number, l: number, y = 0): RPoint => { const o = pf.path.beside(pf.s + u, sd * l, { x: 0, y: 0, z: 0 }); return { x: o.x, y: o.y + y, z: o.z }; };
     const conc = col('#c9c6bf'), edge = col('#f3f1ea'), dark = col('#33383f'), glass = col('#b9d2da'), wood = col('#a57d52'), line = col(lineColour(pf.path.raw.line));
     for (let u = -17; u <= 17; u += 2) q.push(at(u, 0)); const a = sd > 0 ? 1.42 : -4.5, b = sd > 0 ? 4.5 : -1.42; M.beam(q, a, b, -1.2, .3, conc); M.strip(q, sd > 0 ? 1.42 : -1.8, sd > 0 ? 1.8 : -1.42, edge, .31); M.strip(q, sd > 0 ? 1.95 : -2.1, sd > 0 ? 2.1 : -1.95, col('#8b8f94'), .312);
-    const ramp = (s: number) => M.beam([{ ...at(s * 17, 0) }, { ...at(s * 20, 0, -.29) }], a + .3, b - .3, -.8, .3, conc); ramp(1); ramp(-1);
+    const ramp = (s: number) => { const r = [at(s * 17, 0), at(s * 20, 0, -.29)]; M.beam(s > 0 ? r : r.reverse(), a + .3, b - .3, -.8, .3, conc); };   // always along the track, or the ramp ends up on the other side of it ramp(1); ramp(-1);
     // shelter
     const P = (u: number, l: number, y: number) => at(u, l, y); for (const u of [-9.4, -6.2, -3]) { M.tube(P(u, 4.15, .3), P(u, 4.15, 2.75), .05, dark); } const roof = [P(-9.9, 0, 0), P(-2.5, 0, 0)]; M.beam(roof, sd > 0 ? 2.45 : -4.4, sd > 0 ? 4.4 : -2.45, 2.75, 2.87, dark); M.beam([P(-9, 0, 0), P(-6.8, 0, 0)], sd > 0 ? 3.55 : -3.95, sd > 0 ? 3.95 : -3.55, .72, .78, wood); M.beam([P(-8.9, 0, 0), P(-8.8, 0, 0)], sd > 0 ? 3.6 : -3.9, sd > 0 ? 3.9 : -3.6, .3, .72, dark); M.beam([P(-7, 0, 0), P(-6.9, 0, 0)], sd > 0 ? 3.6 : -3.9, sd > 0 ? 3.9 : -3.6, .3, .72, dark);
     M.tube(P(3, 4.1, .3), P(3, 4.1, 3.6), .06, dark); M.tube(P(12, 4.1, .3), P(12, 4.1, 5), .05, dark); M.tube(P(12, 4.1, 5), P(12, 2.8, 5), .04, dark); M.beam([P(2.94, 0, 0), P(3.06, 0, 0)], sd > 0 ? 4.02 : -4.18, sd > 0 ? 4.18 : -4.02, 3.6, 3.75, line);

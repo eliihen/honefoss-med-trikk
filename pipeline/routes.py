@@ -6,7 +6,7 @@ from scipy.interpolate import CubicSpline
 from scipy.spatial import cKDTree
 from graph import *
 from height import Height
-import ciro
+import ciro, haug
 STEP, HALF, PLAT, TRAM = 2.0, 1.75, 36.0, 32.0
 S = {  # id: (name, lat, lon) anchors from the brief
  "hverv": ("Hvervenmoen P+R", 60.1446, 10.2574), "syk": ("Sykehuset", 60.1483, 10.2549), "univ": ("Universitetet", 60.1529, 10.2621),
@@ -138,8 +138,8 @@ def report(name, Q, z, F):
 class Line:
     """One centreline with heights. Later lines copy the height of earlier ones wherever they share track."""
     done = []
-    def __init__(s, name, segs, grade=.062, cross=None, north=False):
-        s.name = name; s.Q, s.F = ciro.reroute(*(aside(*build(segs)) if north else build(segs)), STEP); s.z = profile(s.Q, s.F, grade=grade)
+    def __init__(s, name, segs, grade=.062, cross=None, north=False, end=None):
+        s.name = name; s.Q, s.F = ciro.reroute(*(aside(*build(segs)) if north else build(segs)), STEP); s.Q, s.F = end(s.Q, s.F, STEP) if end else (s.Q, s.F); s.z = profile(s.Q, s.F, grade=grade)
         if cross is not None:                                  # where the line runs over its own tracks: both at the same height
             d = np.hypot(*(s.Q - cross).T); m = d < 6; f = np.clip(1 - (d - 8) / 40, 0, 1); g = np.split(np.where(d < 48)[0], np.where(np.diff(np.where(d < 48)[0]) > 1)[0] + 1); z0 = float(s.z[m].mean())
             for a in g: k = a[np.argmin(d[a])]; print("   crossing itself at", s.Q[k].round(), "height", s.z[k].round(2), "->", round(z0, 2)); s.z[a] += (z0 - s.z[k]) * f[a] * f[a] * (3 - 2 * f[a])
@@ -168,7 +168,7 @@ def track(l, s0, s1, offs, back=False):
 
 def main():
     blue = Line("blue", A + BLUE_MID); blueN = Line("blue north", A + BLUE_N, north=True); red = Line("red + Heradsbygda", RED_A + SCHJ + CLIMB + WEST + LOOP + rev(CLIMB) + rev(SCHJ) + rev(RED_A), cross=CROSS)
-    jev = Line("Jevnaker", ROA + JEV); hau = Line("Haugsbygd", ROA + HAUG, .065)
+    jev = Line("Jevnaker", ROA + JEV); hau = Line("Haugsbygd", ROA + HAUG, .065, end=haug.reroute)
     eggN = Line("Eggemoen north", EGG_N, north=True); eggS = Line("Eggemoen south", EGG_S)     # street running up Hvalsveien: 6.5 % on the centreline, under 7.5 % on the inside of curves, as on the steepest tram streets in Oslo and Trondheim
     half = red.s((-605, 65), 0, 9000); half2 = red.s((-605, 65), half + 3000)      # out and back passage of the station
     up_end, dn_beg = red.s((-681, 66), half - 200, half + 200), red.s((-681, 66), half2 - 200, half2 + 200)
@@ -197,7 +197,8 @@ def main():
     T["RT"] = track(red, dn_beg, END, lambda s: np.where(s < dn_beg + 128, -HALF, f_all(s)))      # phase 2: trams turn on the arrival platform and cross over
     for o, i, l in (("JO", "JI", jev), ("GO", "GI", hau)):
         e = len(l.Q) * STEP - STEP; lo = (l.s(STOP_AT["honenR"]), l.s(STOP_AT["hvals"])); lo = (lo[0], (lo[0] + lo[1]) / 2, lo[1], lo[1] + 70)     # a passing loop halfway along the 2.5 km of single track, and double track on from Hvalsmoen to the Haugsbygd junction
-        T[o] = track(l, 0, e, plan(l, 0, e, 128, loops=lo)); T[i] = track(l, 0, e, plan(l, e, 0, 78, 128, loops=lo), back=True)
+        one = ((l.s(haug.ONE), e),) if l is hau else ()     # beside the road at Haugsbygd ungdomsskole there is one track, and no changing sides in the street
+        T[o] = track(l, 0, e, plan(l, 0, e, 128, loops=lo, single=one)); T[i] = track(l, 0, e, plan(l, e, 0, 0 if one else 78, 128, loops=lo, single=one), back=True)
     # green line: double track on the streets, single track on the railway with a passing loop at every stop there; the tram turns on its own platform
     # at each end, at Almemoen on the far side from the blue line's
     eN, eS = len(eggN.Q) * STEP - STEP, len(eggS.Q) * STEP - STEP
@@ -221,7 +222,8 @@ def main():
                 p = np.array(STOP_AT[key]); dd = np.hypot(*(X[:, :2] - p).T); dd[:cur] = 1e9
                 loc_ = np.where((dd[1:-1] <= dd[:-2]) & (dd[1:-1] <= dd[2:]) & (dd[1:-1] < 20))[0] + 1; i = int(loc_[0]) if len(loc_) else int(np.argmin(dd))
             cur = i + 20; term = (a == 0 and k in ("RT", "BS", "RL", "RU", "JO", "JI", "GO", "GI")) or (a == len(names) - 1 and k in ("BS", "JI", "GI", "EN", "ES"))
-            side = -1 if term else 1; t = X[min(i + 1, n - 1), :2] - X[i - 1, :2]; t /= np.hypot(*t); c = X[i, :2] + np.array([t[1], -t[0]]) * side * 3
+            side = -1 if term != (st == "haug") else 1      # at Haugsbygd ungdomsskole the platform is on the school's side
+            t = X[min(i + 1, n - 1), :2] - X[i - 1, :2]; t /= np.hypot(*t); c = X[i, :2] + np.array([t[1], -t[0]]) * side * 3
             pid = next((q for q, v in pfs.items() if v["stop"] == st and np.hypot(*(np.array(v["c"]) - c)) < 6), None)
             if pid is None: pid = f"{st}{sum(v['stop'] == st for v in pfs.values()) + 1}"; pfs[pid] = {"stop": st, "c": c.tolist(), "path": k, "s": i * STEP}
             else:                 # line up exactly with the tram that already uses this platform
