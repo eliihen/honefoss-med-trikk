@@ -2,7 +2,7 @@
 
 bake.py makes 28 x 28 tiles from Geofabrik's extract. This adds 8 rows of tiles below them, so run it once after bake.py (it stops if the rows are there already):
     python south.py fetch      map data from Overture Maps (OpenStreetMap and Microsoft's footprints) and Kartverket's laser scan
-    python south.py            adds to terrain, water, buildings, lines, trees, cars and meta, and writes ground_south.webp and g_<i>_<negative j>.webp
+    python south.py            adds to terrain, water, buildings, lines, trees, cars, walk and meta, and writes ground_south.webp and g_<i>_<negative j>.webp
 Everything north of the old edge is left as it is. The pictures of its tiles keep their names: j is counted from the old edge, so the new rows are -8 to -1."""
 import gzip, json, math, os, struct, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
@@ -123,6 +123,34 @@ for c in chains:
     bridges.append({"k": c["k"], "w": round(c["w"], 1), "name": c["name"], "p": np.round(np.c_[Q, deck], 2).ravel().tolist()})
 B3 = np.vstack([np.array(b["p"]).reshape(-1, 3) for b in bridges]); Bw = np.concatenate([np.full(len(b["p"]) // 3, b["w"] / 2) for b in bridges]); Bt = cKDTree(B3[:, :2])
 lines["roads"] += roads; lines["bridges"] += bridges; gz("lines.json", json.dumps(lines, separators=(",", ":"), ensure_ascii=False).encode()); log(len(roads), "roads,", len(bridges), "bridges")
+# ------------------------------------------------------------------ walking network: the stretches rail.py left out at the old edge, and everything below it
+o = raw("walk.bin"); n, m = struct.unpack("<II", o[:8]); P0 = np.frombuffer(o, "<i4", n * 2, 8).reshape(-1, 2) / 10; E1 = np.frombuffer(o, "<u4", m * 2, 8 + n * 8).reshape(-1, 2); edge = TOP + 20; old = np.where(P0[:, 1] < edge + 600)[0]; P0t = cKDTree(P0[old])
+ids, pts, ed, tied = {}, P0.tolist(), set(), set()
+def nid(p, tie=True):
+    k = (round(p[0], 1), round(p[1], 1))
+    if k not in ids:
+        d, i = P0t.query(k) if tie and p[1] > edge - 1 else (9, 0)
+        if d < 1.5: ids[k] = int(old[i]); tied.add(ids[k])
+        else: ids[k] = len(pts); pts.append(k)
+    return ids[k]
+for r in sorted(rows("seg"), key=lambda r: r["id"]):
+    if r["subtype"] != "road" or r["class"] in ("motorway", "trunk") or r["g"].geom_type != "LineString": continue
+    Q = [p[:2] for p in r["g"].coords]
+    for a, b in zip(Q, Q[1:]):
+        if min(a[1], b[1]) > edge or not all(LX + 20 < p[0] < LX + SPAN - 20 and p[1] > LY + 20 for p in (a, b)): continue
+        k = max(1, math.ceil(math.dist(a, b) / 30)); l = nid(a)
+        for i in range(1, k + 1):
+            v = nid(b) if i == k else nid((a[0] + (b[0] - a[0]) * i / k, a[1] + (b[1] - a[1]) * i / k), False)
+            if v != l: ed.add((min(l, v), max(l, v)))
+            l = v
+near = {}                                                   # only what hangs together with the network in the north: a lone stretch would lead nowhere
+for a, b in ed: near.setdefault(a, []).append(b); near.setdefault(b, []).append(a)
+reach, todo = set(tied), list(tied)
+while todo:
+    for v in near.get(todo.pop(), []):
+        if v not in reach: reach.add(v); todo.append(v)
+keep = sorted(v for v in reach if v >= n); to = {v: n + i for i, v in enumerate(keep)}; E2 = np.array(sorted((to.get(a, a), to.get(b, b)) for a, b in ed if a in reach)); P2 = np.array([pts[v] for v in keep])
+gz("walk.bin", struct.pack("<II", n + len(P2), m + len(E2)) + o[8:8 + n * 8] + np.round(P2 * 10).astype("<i4").tobytes() + E1.astype("<u4").tobytes() + E2.astype("<u4").tobytes()); log(len(P2), "places to walk,", len(tied), "ties to the north,", len(pts) - n - len(P2), "left out")
 # ------------------------------------------------------------------ terrain
 def mask(x0, y1, res, n):
     q = Wt.query(box(x0, y1 - n * res, x0 + n * res, y1)); return rasterize([(wat[a], 1) for a in q], (n, n), transform=from_origin(x0, y1, res, res)).astype(bool) if len(q) else np.zeros((n, n), bool)

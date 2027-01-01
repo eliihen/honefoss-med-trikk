@@ -25,7 +25,7 @@ export function drill(time: number) {
   });
   // the real one: shaken, pulled up by the roots, over the sergeant's head, and planted again
   const pull = clamp((t - ROOTS) / .7), on = ss(t, ROOTS + .7, ROOTS + .71) * (1 - ss(t, LEAVE, LEAVE + .01)), tug = t > TUG && t < ROOTS ? Math.max(0, Math.sin((t - TUG) * 7)) * .8 + .2 : 0;
-  return { t, x, z, speed, way: Math.atan2(v[0], v[1]), recruits, pull, tug, /** the bush sits on the sergeant */ worn: on > .5, /** there is a hole where it stood */ hole: t > ROOTS && t < LEAVE, down: ss(t, ROOTS, ROOTS + .5) * (1 - ss(t, UP - 1.2, UP)), crouch: ss(t, HIDE, HIDE + .6) * (1 - ss(t, LEAVE - .5, LEAVE)),
+  return { t, x, z, speed, way: Math.atan2(v[0], v[1]), recruits, pull, tug, /** the bush sits on the sergeant */ worn: on > .5, /** there is a hole where it stood */ hole: t > ROOTS && t < LEAVE, /** it is set down on the lawn, and stays there while the sergeant gets up out of it */ set: ss(t, HIDE, HIDE + .6) * (t < LEAVE ? 1 : 0), down: ss(t, ROOTS, ROOTS + .5) * (1 - ss(t, UP - 1.2, UP)), crouch: ss(t, HIDE, HIDE + .6) * (1 - ss(t, LEAVE - .5, LEAVE)),
     /** press-ups: 0 standing, 1 flat on the arms; and how far down */ flat: ss(t, PRESS, PRESS + .6) * (1 - ss(t, TUG - .7, TUG - .1)), dip: t > PRESS + .6 && t < TUG - .7 ? .5 - .5 * Math.cos((t - PRESS - .6) / (TUG - 1.3 - PRESS) * 4 * 2 * Math.PI) : 0,
     /** who is being counted */ count: t > COUNT + 1.1 && t < TALLY ? Math.min(MEN - 1, Math.max(0, Math.round(x / 1.45 + (MEN - 1) / 2))) : -1, whistle: ss(t, WHISTLE, WHISTLE + .15) * (1 - ss(t, WHISTLE + 1, WHISTLE + 1.2)) };
 }

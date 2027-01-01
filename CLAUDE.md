@@ -37,7 +37,7 @@ npm run data                         # rebuild public/data from open map data (n
 - **Setup:** run from `pipeline/` with `../.venv/bin/python`. Dependencies are in `pipeline/requirements.txt`: numpy, scipy, rasterio, shapely, pyproj, pillow, osmium.
 - **Order:** `fetch_osm.py` → `fetch_height.py` → `routes.py` → `rail.py` → `bake.py` → `south.py fetch` → `south.py`.
   - Downloads are cached in `data/cache/`. After changing routes or rail you usually only rerun `routes.py` and onwards; `bake.py` is the slow step, about a minute.
-  - `south.py` adds 8 rows of tiles (4 km) below what `bake.py` made, for Helgelandsmoen. It stops if they are there already. Map data is from Overture Maps (OpenStreetMap, and Microsoft's footprints, which get negative ids from west to east), so the ids change with the release in `RELEASE`.
+  - `south.py` adds 8 rows of tiles (4 km) below what `bake.py` made, for Helgelandsmoen. It stops if they are there already. It also extends the walking network (`walk.bin`) from the old edge, so run it after `rail.py`. Map data is from Overture Maps (OpenStreetMap, and Microsoft's footprints, which get negative ids from west to east), so the ids change with the release in `RELEASE`.
   - The tiles are therefore no longer a square: `meta.json` has `ny` rows, `south` of them new. Pictures of tiles are named by the row counted from the old edge (`g_5_-3.webp`), the new rows have `ground_south.webp` in the distance, and 128 in a tree's code means that north is counted from the new edge (`north` in `world/nature.ts`).
 - **What each script owns:**
   - Tram stops and alignments: `pipeline/routes.py`.
