@@ -185,6 +185,7 @@ npm run data                         # rebuild public/data from open map data (n
   - A new mark must not cover the tram in the opening picture.
 - **Byplan 431:** cycle tracks, river paths, bridges, squares and the bus street from the city plan.
   - S1 north of Nordre Torg, along Hønengata to Gummikrysset, is our own extension. It passes under the railway bridge, so there is no rail crossing there. Part kinds: `t` track, `x` tram crossing (cyclists wait for trams), `s` side street.
+  - S1 stays west of the trams all the way from Gummikrysset to the bridge, as on the plan map, and never crosses them (tested). To make room, the southbound platform at Nordre Torg (`ntorg2`) is on the east side of its track (`side: -1`). `side` and the footpaths to that stop (`approaches`) were changed directly in `network.json`; `pipeline/routes.py` knows the side, but not the footpaths. In the bend S1 keeps further out, clear of the cars.
   - `sim/byplanData.ts` holds the traced lines, `sim/byplan.ts` the heights, the bridges (`SPANS`) and the cyclists.
   - `world/byplan.ts` draws it and `actors/cyclists.ts` draws the people on bikes.
   - Shown from phase 1 with its own checkbox. Buildings in `CLEARED` are hidden while it is on.
