@@ -1,7 +1,7 @@
 import type * as THREE from 'three'; import type { Ground } from './terrain'; import { frame, Kit, type P2, type P3, type Paint } from './kit'; import { boards, hyp, row } from './gable'; import { surface } from './developments'; import { Place } from './place'; import { Beetle } from '../actors/beetle';
-import { AHEAD, at, AXIS, BASE, CRANE, DECK, DECKS, FENCE, FLAT, FRONT, GATES, GROUND, HALL, LOW, PAVED, ROOF, roofAt, SHORT, SIDING, STAGE, TRAIN, WEST } from './samferdselplan';
-/** Norsk Samferdselshistorisk Senter in the old goods shed at Hønefoss station, with the veteran train on its siding and the gantry crane. After photos on Wikimedia Commons: "Vinterroveien 2B, Hønefoss.jpg" (January 2022, from the gate: the east end, the train, the crane, gates) and "10hønefoss arbeidstog.jpg" (July 2010: the west gable and the side towards the tracks). Heights from the laser scan.
- *  Guess: the doors and windows under the deep roof on the south side, those in the west end, how the goods on the long deck look, and the spacing of the windows towards the tracks. */
+import { AHEAD, at, AXIS, BASE, CRANE, DECK, DECKS, DEEP, FENCE, FLAT, FRONT, GATES, GROUND, HALL, LOW, PAVED, ROOF, roofAt, SHORT, SIDING, STAGE, TRAIN, WEST } from './samferdselplan';
+/** Norsk Samferdselshistorisk Senter in the old goods shed at Hønefoss station, with the veteran train on its siding and the gantry crane. After photos on Wikimedia Commons: "Vinterroveien 2B, Hønefoss.jpg" (January 2022, from the gate: the east end, the train, the crane, gates) and "10hønefoss arbeidstog.jpg" (July 2010: the west gable and the side towards the tracks), and two on the centre's own site, nshs.no: the yard from a drone, and the west end of the south front behind a shunter. Heights from the laser scan.
+ *  Guess: the doors and windows on the south side beyond the first ten metres of the tall shed, those in the west end, how the goods on the long deck look, and the spacing of the windows towards the tracks. */
 const WHITE = '#dcddd7', LINE = 'rgba(70,74,78,.24)', RED = '#8b2f2a', FELT = '#4d5052', WOOD = '#6f675c', STEEL = '#5b6266', LOCO = '#6a1e1f', COACH = '#8a3d38';
 const F = frame(at(0, 0), AXIS);
 export class Samferdsel extends Place {
@@ -18,6 +18,7 @@ export class Samferdsel extends Place {
   }
   private win(g: Paint, x: number, y: number, w: number, h: number, cols = 2, rows = 3) { g.win(x - w / 2, y, w, h, { frame: RED, fw: .11, bar: '#a55b55', cols, rows, glass: '#3d474c', lit: .35 }); }
   private door(g: Paint, x: number, y: number, w: number, h: number, c = RED, leaves = 2) { g.rect(x - w / 2 - .1, y, w + .2, h + .1, '#6f2521'); g.rect(x - w / 2, y, w, h, c); for (let i = 1; i < w / .16; i++) g.rect(x - w / 2 + i * .16, y, .02, h, 'rgba(0,0,0,.2)'); for (let i = 1; i < leaves; i++) g.rect(x - w / 2 + w * i / leaves - .02, y, .04, h, '#3c1513'); }
+  private roller(g: Paint, x: number, y: number, w: number, h: number) { g.rect(x - w / 2 - .12, y, w + .24, h + .1, '#e6e6e0'); g.rect(x - w / 2, y, w, h, RED); for (let i = 1; i < h / .14; i++) g.rect(x - w / 2, y + i * .14, w, .025, 'rgba(0,0,0,.24)'); }
   /** Felt along a profile from u0 to u1, with barge boards at the ends that stand free and gutters along the eaves. */
   private roof(p: P2[], u0: number, u1: number, ends = [true, true], eaves = [true, true]) {
     const K = this.K; for (let i = 0; i + 1 < p.length; i++) { const [a, b] = [p[i], p[i + 1]]; K.quad('plain', F(u0, a[0], a[1]), F(u1, a[0], a[1]), F(u1, b[0], b[1]), F(u0, b[0], b[1]), FELT); K.quad('plain', F(u1, a[0], a[1] - .12), F(u0, a[0], a[1] - .12), F(u0, b[0], b[1] - .12), F(u1, b[0], b[1] - .12), '#a9aaa4'); for (const [k, u] of [u0, u1].entries()) if (ends[k]) for (const o of [-.02, .03]) K.quad('plain', F(u + o, a[0], a[1] - .3), F(u + o, b[0], b[1] - .3), F(u + o, b[0], b[1] + .05), F(u + o, a[0], a[1] + .05), RED); }
@@ -28,21 +29,26 @@ export class Samferdsel extends Place {
     this.wall([u0, v0], [u1, v0], top, (g, L, y) => { for (const x of [3, 11.5, 20]) this.door(g, x, f(y), 2.3, 2.3); for (const x of [6, 7.8, 15, 16.8, 23.4]) this.win(g, x, y(98.6), .85, 1.35); g.stain(0, 0, L, g.h, .05); });
     // towards the tracks: grey planks in the corner by the tall shed, then tall narrow windows in pairs
     this.wall([u1, v1], [u0, v1], top, (g, L, y) => { g.rect(0, f(y), 2.9, g.h - f(y), '#b3b2ab'); for (let x = 0; x < 2.9; x += .22) g.rect(x, f(y), .03, g.h, 'rgba(50,50,50,.4)'); for (const x of [6.2, 7.9, 10.6, 12.3, 16.2, 17.9, 21.4, 23.1]) this.win(g, x, y(98.55), .85, 1.45); g.stain(0, 0, L, g.h, .07); });
-    this.wall([u0, v1], [u0, v0], top, (g, L, y) => { this.door(g, L / 2 + 1.6, f(y), 1.9, 2.2); this.win(g, L / 2 - 1.9, y(98.6), 1, 1.3); g.stain(0, 0, L, g.h, .06); }, [4.75]); this.roof(R, -.8, u1, [true, false]);
+    this.wall([u0, v1], [u0, v0], top, (g, L, y) => { this.door(g, L / 2 + 1.6, f(y), 1.9, 2.2); this.win(g, L / 2 - 1.9, y(98.6), 1, 1.3); g.stain(0, 0, L, g.h, .06); }, [4.75]); this.roof(R, -.8, u1 + .2, [true, true]);
+    // the gable that stands up over the deep roof of the tall shed
+    this.wall([u1, v0], [u1, 6], top, (g, L) => g.stain(0, 0, L, g.h, .05), [4.75], 99.9);
   }
   private hall() {
     const { u0, u1, v0, v1 } = HALL, long = (v: number) => roofAt(ROOF.hall, v), f = (y: (h: number) => number) => y(DECK);
-    // under the deep roof, from the deck: wide doors for goods, now rooms for clubs and the café
-    this.wall([u0, v0], [u1, v0], () => 101, (g, L, y) => { for (const x of [3.2, 11.2, 19.2, 27.2]) this.door(g, x, f(y), 2.6, 2.6); for (const x of [6.3, 8.2, 14.3, 16.2, 22.3, 24.2, 30.4, 32.3, 38.5, 40.6]) this.win(g, x, y(98.5), 1.05, 1.35, 2, 2); this.door(g, 35.4, f(y), 1.1, 2.15, RED, 1); g.rect(33.5, y(100.2), 4, .42, '#f4f3ec'); g.text('NORSK SAMFERDSELSHISTORISK SENTER', 35.5, y(100.41), .2, '#23344f', 3.8); g.stain(0, 0, L, g.h, .04); }, []);
+    // the front under the eaves of the deep roof: roller doors for goods and broad windows; the first three openings are from a photo, the rest a guess in the same rhythm
+    this.wall([DEEP.u0, DEEP.v0], [DEEP.u1, DEEP.v0], long, (g, L, y) => { for (const x of [5, 8.4, 16.2, 19.6, 27.4, 30.8]) this.roller(g, x, f(y), 2.3, 2.55); for (const x of [2.9, 11.6, 13.8, 22.8, 25, 33.6]) this.win(g, x, y(98.2), 1.45, 1.35, 4, 2); g.stain(0, 0, L, g.h, .04); });
+    this.wall([DEEP.u1, DEEP.v0], [DEEP.u1, v0 + .15], long, (g, L, y) => { this.door(g, .75, f(y), 1, 2.1, RED, 1); this.win(g, 2.45, y(98.45), 1, 1.25, 2, 2); g.stain(0, 0, L, g.h, .04); });
+    this.wall([DEEP.u1, v0], [u1, v0], v => roofAt(ROOF.bare, v), (g, L) => g.stain(0, 0, L, g.h, .04));
     // towards the tracks: narrow windows high up, a stone foundation, flaking paint
     this.wall([u1, v1], [u0, v1], () => long(v1), (g, L, y) => { for (const x of [5.4, 16.4, 27.6, 36.6]) { this.win(g, x, y(99.2), .85, 1.45, 2, 4); } for (const x of [10.9, 33]) { g.rect(x, y(96.8), .11, 4.3, '#383c3e'); } g.stain(0, 0, L, g.h, .09); });
     // the west gable over the lower wing, with the tall sliding door
     this.wall([u0, v1], [u0, v0], long, (g, L, y) => { const x = (v: number) => v1 - v; g.rect(x(15.2), y(96.5), 3.9, 4.5, '#e4e4de'); for (let h = y(96.5); h < y(101); h += .19) g.rect(x(15.2), h, 3.9, .025, LINE); for (const a of [x(15.2), x(11.3) - .12]) g.rect(a, y(96.5), .12, 4.5, '#c5c6bf'); g.rect(x(15.2), y(100.9), 3.9, .12, '#c5c6bf'); this.win(g, x(10.5), y(101.15), 1.25, .95, 4, 2); g.stain(0, 0, L, g.h, .07); }, [10.6, 4.6]);
-    this.wall([u1, v0], [u1, v1], v => roofAt(ROOF.bare, v), (g, L) => g.stain(0, 0, L, g.h, .05), [10.6]);
-    this.roof(ROOF.hall, u0 - .55, SHORT, [true, true]); this.roof(ROOF.bare, SHORT, u1 + .5, [false, true]);
-    // what is open under the deep roof at both ends is boarded; snow guards towards the tracks
-    { const K = this.K, h = ROOF.hall; for (const u of [u0, SHORT - .1]) K.quad('wood', F(u, .2, 99.2), F(u, 4.5, 99.2), F(u, 4.5, 100.95), F(u, .2, 99.98), '#cfcfc8'); const z = roofAt(h, 14.6) + .05; for (const d of [0, .18]) K.beam([F(u0, 14.6 - d * .6, z + d + .1), F(u1, 14.6 - d * .6, z + d + .1)], -.02, .02, -.02, .02, '#a4a9ab'); for (let u = u0; u <= u1; u += 1.5) K.tube(F(u, 14.6, z - .08), F(u, 14.4, z + .32), .018, '#a4a9ab'); }
-    for (let u = u0 + 1.2; u < SHORT; u += 3.9) { this.K.bx(F, u - .09, u + .09, -.05, .13, DECK, 99.92, 'plain', WHITE); this.K.tube(F(u, .05, 99.1), F(u + .7, .05, 99.85), .05, WHITE); this.K.tube(F(u, .05, 99.1), F(u - .7, .05, 99.85), .05, WHITE); }
+    this.wall([u1, v0], [u1, v1], v => roofAt(ROOF.bare, v), (g, L, y) => { this.win(g, 6.2, y(102.1), 1.2, .8, 2, 1); g.stain(0, 0, L, g.h, .05); }, [10.6]);
+    this.roof(ROOF.hall, u0 - .55, SHORT, [true, false]); for (const o of [-.02, .03]) this.K.quad('plain', F(SHORT + o, -.3, 99.65), F(SHORT + o, 4.7, 100.8), F(SHORT + o, 4.7, 101.15), F(SHORT + o, -.3, 100), RED); this.roof(ROOF.bare, SHORT, u1 + .5, [false, true]);
+    // snow guards towards the tracks
+    { const K = this.K, h = ROOF.hall; const z = roofAt(h, 14.6) + .05; for (const d of [0, .18]) K.beam([F(u0, 14.6 - d * .6, z + d + .1), F(u1, 14.6 - d * .6, z + d + .1)], -.02, .02, -.02, .02, '#a4a9ab'); for (let u = u0; u <= u1; u += 1.5) K.tube(F(u, 14.6, z - .08), F(u, 14.4, z + .32), .018, '#a4a9ab'); }
+    // struts under the eaves, and a vent on the ridge
+    for (const [u, v, w, e] of [[u0 + .15, DEEP.v0, -.1, 99.8], [SHORT - .15, DEEP.v0, -.1, 99.8], [u1 - .1, v0, 3.85, 100.45]]) { this.K.tube(F(u, v, e - 1.15), F(u, w, e), .045, '#54585a'); this.K.tube(F(u, v, e), F(u, w, e), .045, '#54585a'); } this.K.bx(F, 28.2, 28.8, 10.45, 10.75, 104.2, 104.5, 'plain', '#c9ccca');
   }
   private east() {
     const low = (v: number) => roofAt(ROOF.low, v), flat = (v: number) => roofAt(ROOF.flat, v);
@@ -50,16 +56,17 @@ export class Samferdsel extends Place {
     this.wall([LOW.u1, LOW.v0], [LOW.u1, LOW.v1], low, (g, L, y) => { this.win(g, 2.75, y(98.1), 2.5, 1.35, 3, 1); g.circle(L * .7, y(102.3), .13, '#9ea3a4'); g.stain(0, 0, L, g.h, .03); }, [8.5]);
     this.wall([LOW.u1, FLAT.v0], [FLAT.u1, FLAT.v0], flat, (g, L, y) => { this.door(g, 1.7, y(96.5), 1.5, 2.6, '#7d2b2a', 1); this.door(g, 5, y(96.5), 2.1, 2.7, '#7d2b2a', 2); g.rect(3.1, y(99.75), .5, .16, '#e9ebea'); g.e.fillStyle = '#ffe2a8'; g.e.fillRect(3.1, y(99.75), .5, .16); g.stain(0, 0, L, g.h, .03); });
     this.wall([FLAT.u1, FLAT.v0], [FLAT.u1, FLAT.v1], flat, (g, L) => g.stain(0, 0, L, g.h, .05)); this.wall([FLAT.u1, FLAT.v1], [FLAT.u0, FLAT.v1], () => flat(FLAT.v1), (g, L, y) => { row(g, 2, 13, y(98.8), .9, .8, 3.4, { frame: RED, cols: 2, rows: 1, lit: .3 }); g.stain(0, 0, L, g.h, .07); }); // guess: the windows on this side
+    this.wall([LOW.u1, LOW.v1], [LOW.u0, LOW.v1], low, (g, L) => g.stain(0, 0, L, g.h, .05), [], 100.7); // above the flat roof
     this.roof(ROOF.low, LOW.u0, LOW.u1 + .45, [false, true], [true, false]);
-    { const K = this.K, [a, b] = ROOF.flat, u0 = FLAT.u0 - .05, u1 = FLAT.u1 + .35; K.quad('plain', F(u0, a[0], a[1]), F(u1, a[0], a[1]), F(u1, b[0], b[1]), F(u0, b[0], b[1]), '#55595a'); K.quad('plain', F(u1, a[0], a[1] - .2), F(u0, a[0], a[1] - .2), F(u0, b[0], b[1] - .2), F(u1, b[0], b[1] - .2), '#a9aaa4'); K.beam([F(LOW.u1, a[0], a[1]), F(u1, a[0], a[1]), F(u1, b[0], b[1]), F(u0, b[0], b[1])], -.05, .05, -.24, .04, '#3a3d3f'); }
-    // guess: a flue
-    this.K.tube(F(74.5, 7.2, 102.3), F(74.5, 7.2, 103.3), .09, '#8d9294');
+    { const K = this.K, [a, b] = ROOF.flat, u0 = FLAT.u0 - .05, u1 = FLAT.u1 + .35; K.quad('plain', F(u0, a[0], a[1]), F(u1, a[0], a[1]), F(u1, b[0], b[1]), F(u0, b[0], b[1]), '#8f6450'); for (let u = u0 + .3; u < u1; u += .6) { const o = u < LOW.u1 + .5 ? 11.35 : a[0], z = roofAt(ROOF.flat, o); K.beam([F(u, o, z), F(u, b[0], b[1])], -.05, .05, 0, .035, (u * 7 | 0) % 3 ? '#7f5543' : '#a07a66'); } /* rusty corrugated iron */ K.quad('plain', F(u1, a[0], a[1] - .2), F(u0, a[0], a[1] - .2), F(u0, b[0], b[1] - .2), F(u1, b[0], b[1] - .2), '#a9aaa4'); K.beam([F(LOW.u1, a[0], a[1]), F(u1, a[0], a[1]), F(u1, b[0], b[1]), F(u0, b[0], b[1])], -.05, .05, -.24, .04, '#3a3d3f'); }
   }
   private decks() {
     const K = this.K; for (const [i, [u0, u1, v0, v1]] of DECKS.entries()) { K.bx(F, u0, u1, v0, v1, BASE, DECK, i ? 'wood' : 'concrete', i ? '#7d756a' : '#9a968d', i ? 'wood' : 'concrete', i ? '#8d8578' : '#8f8b82'); K.beam([F(u0, v0, DECK), F(u1, v0, DECK)], -.03, .1, -.24, .03, WOOD); }
     // the eastern part lies open: railing, tables and steps down to the yard
     K.rail([F(61.9, -.4, DECK), F(67.4, -.4, DECK), F(67.4, 2.3, DECK)], 1, 1.8, '#6a6157'); for (const u of [63.2, 65.9]) { K.bx(F, u - .95, u + .95, .9, 1.6, DECK + .72, DECK + .78, 'wood', '#8f7f68'); for (const v of [.3, 1.95]) K.bx(F, u - .95, u + .95, v, v + .28, DECK + .42, DECK + .47, 'wood', '#8f7f68'); for (const s of [-.7, .7]) { K.tube(F(u + s, .5, DECK), F(u + s, 1.4, DECK + .74), .035, WOOD); K.tube(F(u + s, 2, DECK), F(u + s, 1.1, DECK + .74), .035, WOOD); } }
     const g = this.h(at(69, 3.4)), n = 6; for (let i = 0; i < n; i++) K.bx(F, 67.5, 67.5 + (n - i) * .28, 2.5, 4.3, g - .3, g + (DECK - g) * (i + 1) / n - .02, 'wood', '#857c6f');
+    // steps from the broad deck in the west, along the front
+    { const g = this.h(at(26.5, -1)), n = 6; for (let i = 0; i < n; i++) K.bx(F, 25.5, 25.5 + (n - i) * .28, -1.4, -.52, g - .3, g + (DECK - g) * (i + 1) / n - .02, 'wood', '#857c6f'); K.rail([F(25.5, -1.36, DECK), F(27.1, -1.36, g + .2)], .95, 1.2, '#6a6157'); }
     // guess: what lies under the tarpaulins on the long deck; the scan shows lumps 1 to 2.5 m high here
     for (const [u, v, l, w, h, c] of [[-52, 1.8, 4.2, 1.9, 2.1, '#4f6a58'], [-36, 1.4, 4.4, 1.8, 1.9, '#5f7385'], [-44.5, 2.2, 2.2, 1.6, 1.1, '#8a6f4d'], [-24.5, 1.6, 2.6, 1.6, 1, '#77716a'], [-16, 1.3, 3.6, 1.8, 2, '#4f6a58']] as const) { const a = [F(u - l / 2, v - w / 2, DECK), F(u + l / 2, v - w / 2, DECK), F(u + l / 2, v + w / 2, DECK), F(u - l / 2, v + w / 2, DECK)], b = [F(u - l * .36, v - w * .36, DECK + h), F(u + l * .22, v - w * .36, DECK + h), F(u + l * .22, v + w * .36, DECK + h), F(u - l * .36, v + w * .36, DECK + h)]; for (let i = 0; i < 4; i++) K.quad('plain', a[i], a[(i + 1) % 4], b[(i + 1) % 4], b[i], c); K.quad('plain', b[0], b[1], b[2], b[3], c); }
   }

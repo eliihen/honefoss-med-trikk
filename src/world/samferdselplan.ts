@@ -7,9 +7,11 @@ export const at = (u: number, v: number): P2 => [O[0] + DU[0] * u - DU[1] * v, O
 export const AXIS = DU;
 /** The low wing in the west, the tall shed, the lower gable and the flat-roofed end towards the gate: walls from and to, along u and v. */
 export const WEST = { u0: .2, u1: 25.5, v0: 1.1, v1: 8.7 }, HALL = { u0: 25.5, u1: 70.4, v0: 4.5, v1: 15.6 }, LOW = { u0: 70.4, u1: 78.2, v0: 5.2, v1: 9.8 }, FLAT = { u0: 70.4, u1: 86, v0: 9.8, v1: 15.7 };
+/** The closed part under the deep roof, its front in line with the low wing. From photos on the centre's own site. */
+export const DEEP = { u0: 25.5, u1: 61.6, v0: 1.1, v1: 4.5 };
 /** Roofs: the height at some v, as straight lines between the points (v, height). */
 export const ROOF: Record<'west' | 'hall' | 'bare' | 'low' | 'flat', P2[]> = { west: [[.3, 100.45], [4.75, 102.3], [9.6, 100.25]], hall: [[-.3, 99.95], [4.6, 101.05], [10.6, 104.3], [16, 101]], /** where the roof stops short of the eastern part of the deck */ bare: [[3.7, 100.56], [10.6, 104.3], [16, 101]], low: [[4.8, 101], [8.5, 103.05], [11.3, 101.45]], flat: [[9.6, 100.95], [16, 100.05]] };
-export const SHORT = 61.6;                                                                       // the deep roof over the deck ends here
+export const SHORT = 61.6;                                                                       // the deep roof ends here
 export const roofAt = (p: P2[], v: number) => { let i = 0; while (i + 2 < p.length && p[i + 1][0] < v) i++; const [a, b] = [p[i], p[i + 1]]; return a[1] + (b[1] - a[1]) * (v - a[0]) / (b[0] - a[0]); };
 /** Loading decks at the height of a goods wagon's floor: round the west wing, along the south side, and the long one that runs on westwards. Each is u0, u1, v0, v1. */
 export const DECK = 97.5, DECKS: [number, number, number, number][] = [[-62, -11, 0, 6], [-11, 0, -1.4, 11.2], [0, 25.5, -1.4, 11.2], [25.5, 67.5, -.5, 4.5]], GROUND = 96.35, BASE = 95.6;

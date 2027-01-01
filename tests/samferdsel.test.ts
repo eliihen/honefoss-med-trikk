@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { expect, test } from 'vitest';
 import { groundOf } from '../src/load/jobs'; import type { RawBuilding } from '../src/data'; import type { P2 } from '../src/world/kit'; import { inPoly } from '../src/world/gable'; import { HERO, heroClear } from '../src/world/centre'; import { BRIDGE, DRIVEWAY, LOT, RAMP, RAMP_N, RAMP_W } from '../src/world/stationplan';
-import { AHEAD, at, CRANE, DECK, DECKS, FENCE, FLAT, FRONT, HALL, LOW, NSHS, nshsClear, ROOF, roofAt, SIDING, STAGE, TRAIN, WEST } from '../src/world/samferdselplan';
+import { AHEAD, at, CRANE, DECK, DECKS, DEEP, FENCE, FLAT, FRONT, HALL, LOW, NSHS, nshsClear, ROOF, roofAt, SIDING, STAGE, TRAIN, WEST } from '../src/world/samferdselplan';
 import { BEETLE, BEHIND, bonnet, CLEAR, creeper, DOWN, drive, GO, GULP, HOME, IN, jacked, LAND, LAP, lamps, LENGTH, LIE, lid, LIFT, mechanic, OUT, PUSH, RIDE, SHUT, SPIT, STOP, thrown, TIRED, UNDER, UP, WIDTH } from '../src/sim/beetle';
 const file = (n: string) => { const b = gunzipSync(readFileSync(new URL(`../public/data/${n}`, import.meta.url))); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; }, json = (n: string) => JSON.parse(new TextDecoder().decode(file(n)));
 const G = groundOf(json('meta.json'), file('terrain.bin'), file('centre.bin')), h = (p: P2) => G.h(p[0], -p[1]), hyp = (a: P2, b: P2) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-const box = (o: { u0: number; u1: number; v0: number; v1: number }): P2[] => [at(o.u0, o.v0), at(o.u1, o.v0), at(o.u1, o.v1), at(o.u0, o.v1)], HOUSE = [WEST, HALL, LOW, FLAT].map(box), decks = DECKS.map(([u0, u1, v0, v1]) => box({ u0, u1, v0, v1 }));
+const box = (o: { u0: number; u1: number; v0: number; v1: number }): P2[] => [at(o.u0, o.v0), at(o.u1, o.v0), at(o.u1, o.v1), at(o.u0, o.v1)], HOUSE = [WEST, HALL, DEEP, LOW, FLAT].map(box), decks = DECKS.map(([u0, u1, v0, v1]) => box({ u0, u1, v0, v1 }));
 const gap = (q: P2, p: P2[], closed = true) => closed && inPoly(q[0], q[1], p) ? 0 : Math.min(...p.slice(0, closed ? undefined : -1).map((a, i) => { const b = p[(i + 1) % p.length], x = b[0] - a[0], y = b[1] - a[1], t = Math.max(0, Math.min(1, ((q[0] - a[0]) * x + (q[1] - a[1]) * y) / (x * x + y * y))); return Math.hypot(q[0] - a[0] - x * t, q[1] - a[1] - y * t); }));
 /** From the stage of the gag to the map. */
 const LEFT: P2 = [-AHEAD[1], AHEAD[0]], onMap = (x: number, z: number): P2 => [STAGE[0] + LEFT[0] * x + AHEAD[0] * z, STAGE[1] + LEFT[1] * x + AHEAD[1] * z];
@@ -18,6 +18,8 @@ test('the walls keep within the outline on the map, and the generic building is 
 test('roofs clear the walls and the decks, and the decks the ground', () => {
   expect(roofAt(ROOF.hall, 10.6)).toBe(104.3); expect(roofAt(ROOF.hall, HALL.v0)).toBeCloseTo(roofAt(ROOF.bare, HALL.v0), 0); expect(roofAt(ROOF.hall, .1) - DECK, 'headroom under the deep roof').toBeGreaterThan(2.3);
   for (const [p, o] of [[ROOF.west, WEST], [ROOF.hall, HALL], [ROOF.low, LOW], [ROOF.flat, FLAT]] as const) { expect(p[0][0]).toBeLessThan(o.v0); expect(p[p.length - 1][0]).toBeGreaterThan(o.v1); for (const v of [o.v0, o.v1]) expect(roofAt(p, v)).toBeGreaterThan(99.9); } expect(roofAt(ROOF.low, LOW.v1)).toBeGreaterThan(roofAt(ROOF.flat, LOW.v1));
+  // where one roof stands up over the next there must be a wall between them: these are the spots the walls are drawn for
+  expect(DEEP.v0, 'the front in line with the low wing').toBe(WEST.v0); expect(roofAt(ROOF.west, 4.75)).toBeGreaterThan(roofAt(ROOF.hall, 4.75) + 1); expect(roofAt(ROOF.west, 6)).toBeLessThan(roofAt(ROOF.hall, 6)); expect(roofAt(ROOF.flat, LOW.v1)).toBeGreaterThan(100.7);
   for (const p of decks) for (const q of p) expect(h(q), String(q)).toBeLessThan(DECK + .05);
 });
 test('the train stands on its siding, clear of the decks, the fence and the crane, and of the new station when that is there', () => {
