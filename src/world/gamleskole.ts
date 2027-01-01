@@ -1,0 +1,111 @@
+import * as THREE from 'three'; import type { Ground } from './terrain'; import { frame, type P2, type P3, type Paint } from './kit'; import { face, hyp } from './gable'; import { inset } from './blockkit'; import { surface } from './developments'; import { Place } from './place';
+import { at, BACK, COURT, DEEP, FENCE, FENCE2, LEVEL as H, LONG, SHEDS, SHELTER, SOUTH, SOUTH_TOP, TOWER, WEST, WING, YARD } from './gamleskoleplan';
+/** The old Hønefoss skole, now Frivillighetens hus: the school of 1891, raised by a storey clad in slate and given a wing and a clock tower in 1923. After photos on Wikimedia Commons ("Hønefoss skole - Skolen.jpg", 2023, and "HønefossSkole01.jpg" and "05.jpg") and one in Ringerikes Blad from the hill to the west, 2023. No photo shows the north side and the east end of the wing: those are guesses. The clock on the tower shows the time of day in the model. */
+const WALL = '#efd6aa', LINE = 'rgba(120,85,45,.11)', TRIM = '#e6c793', FOOT = '#e9e7e6', ROOF = '#5b6064', DARK = '#3b3433', RED = '#a35a3f', BROWN = '#6a463b', COPPER = '#5d6a64', METAL = '#3a302e', GLASS = '#3b464c';
+const SLATES = ['#9a9f9f', '#8e9394', '#a5a8a3', '#959a9a', '#84898b', '#aeb0a8'];
+interface Win { x: number; w: number; /** from and to, metres above the sea */ a: number; b: number; k: 'bars' | 'pane' | 'cellar'; blind?: number }
+export class Gamleskole extends Place {
+  private hands: THREE.Mesh[] = []; private shown = -1;
+  constructor(G: Ground) { super(G, [212, 309]); this.walls(); this.roofs(); this.south(); this.tower(); this.extras(); this.yard(); this.quiet(); this.clock(); }
+  override update(night: number, amb: number, hour: number, cam: THREE.Vector3, dt: number, range: number) { super.update(night, amb, hour, cam, dt, range); const m = Math.floor(hour * 60); if (m === this.shown) return; this.shown = m; this.hands[0].rotation.z = -m / 720 * 2 * Math.PI; this.hands[1].rotation.z = -m / 60 * 2 * Math.PI; for (const h of this.hands) h.updateMatrix(); }
+  /** Painted brick on a white plinth, and the slate storey above the cornice. */
+  private skin(g: Paint, L: number, y: (h: number) => number, slate = true) {
+    g.rect(0, 0, L, g.h, WALL); for (let h = 0; h < g.h; h += .15) g.rect(0, h, L, .035, LINE); g.stain(0, 0, L, g.h, .03); g.rect(0, 0, L, y(H.plinth), FOOT); g.rect(0, y(H.plinth), L, .1, TRIM); g.rect(0, y(77.95), L, .1, 'rgba(120,85,45,.2)');
+    if (!slate) return; const y0 = y(H.cornice) + .1; g.rect(0, y0, L, g.h - y0, '#63686a'); for (let r = 0, h = y0; h < g.h; r++, h += .24) for (let i = -1, x = r % 2 ? -.17 : 0; x < L; i++, x += .34) g.rect(x, h, .325, .225, SLATES[(r * 7 + i * i * 3 + i * 5 + r * i + 60) % 6]); g.rect(0, y0, L, .16, DARK);
+  }
+  private win(g: Paint, y: (h: number) => number, o: Win) {
+    const x = o.x - o.w / 2, h = o.b - o.a, Y = y(o.a);
+    if (o.k === 'cellar') { g.rect(x - .12, Y - .1, o.w + .24, h + .2, '#cfccc9'); g.win(x, Y, o.w, h, { frame: BROWN, bar: BROWN, cols: 2, rows: 1, glass: '#2d3336', lit: .3 }); return; }
+    if (o.a < H.cornice) g.rect(x - .16, Y - .17, o.w + .32, .12, '#d8b983');
+    if (o.k === 'bars') { g.win(x, Y, o.w, h, { frame: RED, bar: RED, cols: o.w > 1.35 ? 3 : 2, rows: 1, glass: GLASS, lit: .55 }); g.rect(x, Y + h * .64, o.w, .11, RED); g.rect(x, Y + h * .31, o.w, .04, RED); return; }
+    g.win(x, Y, o.w, h, { frame: BROWN, bar: BROWN, cols: 1, rows: 1, glass: GLASS, lit: .55 }); g.rect(x, Y + h * .68, o.w, .09, BROWN); g.rect(x - .12, Y + h - .02, o.w + .24, .2, DARK);
+    if (o.blind) { const d = h * o.blind; g.rect(x, Y + h - d, o.w, d, '#77736a'); for (let k = 0; k < d; k += .09) g.rect(x, Y + h - k - .03, o.w, .03, '#4c4944'); g.e.fillStyle = 'rgba(0,0,0,.8)'; g.e.fillRect(x, Y + h - d, o.w, d); }
+  }
+  private side(a: P2, b: P2, wins: (L: number) => Win[], more?: (g: Paint, y: (h: number) => number, L: number) => void) { face(this.K, a, b, H.base, H.eave, (g, L) => { const y = (h: number) => h - H.base; this.skin(g, L, y); for (const w of wins(L)) this.win(g, y, w); more?.(g, y, L); }, 24, 0); }
+  /** The same row on every floor. */
+  private rows(xs: number[], w: number, k: Win['k'], o: { top?: number[]; cellar?: number; short?: boolean; tw?: number } = {}): Win[] {
+    const r: Win[] = []; H.floors.forEach((a, f) => (f === 2 && o.top ? o.top : xs).forEach((x, i) => r.push({ x, w: f === 2 ? o.tw ?? w : w, a: a + (o.short ? .45 : 0), b: H.heads[f], k, blind: k === 'pane' ? [0, .62, 0, .97, 0, .3, 0][(i * 3 + f * 5) % 7] : 0 }))); if (o.cellar) for (const x of xs) r.push({ x, w: o.cellar, a: 76.15, b: 76.95, k: 'cellar' }); return r;
+  }
+  private walls() {
+    // towards Hønengata: three times three tall windows with red bars; then the narrower part north of it
+    this.side(at(LONG, 0), at(0, 0), L => this.rows(WEST.map(u => L - u), 1.5, 'bars', { cellar: 1.05 }));
+    this.side(at(LONG, BACK), at(LONG, 0), () => [], (g, y) => { g.rect(4.2, y(79), .7, 1.4, BROWN); for (let i = 0; i < 9; i++) g.rect(4.25, y(79.05) + i * .15, .6, .05, '#c09070'); });
+    { const n: P2 = WING.nw, m = at(LONG, BACK), L = hyp(n, m); this.side(n, m, () => this.rows([2.4, L - 8.1, L - 5, L - 1.8], 1.4, 'bars', { short: true, cellar: 1.05 })); }
+    // the yard: the long side up to the tower, and the south side of the wing
+    this.side(at(0, DEEP), TOWER.a, () => this.rows(YARD, 1.5, 'pane', { cellar: 1.2 }));
+    this.side(WING.inner, WING.se, () => this.rows(SOUTH, 1.6, 'pane', { top: SOUTH_TOP, cellar: 1.6, tw: 1.5 }));
+    // guess: the end towards the river and the north side, laid out like the sides that can be seen
+    this.side(WING.se, WING.ne, L => this.rows([L / 2], 1.4, 'bars', { short: true })); this.side(WING.ne, WING.nw, L => this.rows(Array.from({ length: 12 }, (_, i) => L * (i + .5) / 12), 1.4, 'bars', { short: true, cellar: 1.05 }));
+    this.side(at(0, 0), at(0, DEEP), () => [{ x: 9, w: 1.2, a: 86.6, b: 88.4, k: 'bars' }], (g, y) => { for (const [s, h] of [['HØNEFOSS', 83.75], ['SKOLE', 83]] as const) g.text(s, 4.3, y(h), .74, '#2b2624', s.length > 5 ? 3.7 : 2.2, '700'); });
+    // the cornice, with a dark flashing on top, round everything but the tower
+    const run: P2[] = [TOWER.b, WING.inner, WING.se, WING.ne, WING.nw, at(LONG, BACK), at(LONG, 0), at(0, 0), at(0, DEEP), TOWER.a]; const line = (h: number): P3[] => run.map(p => [p[0], p[1], h]); this.K.beam(line(H.cornice), -.04, .26, -.16, .02, TRIM); this.K.beam(line(H.cornice), -.04, .14, -.32, -.16, TRIM); this.K.beam(line(H.cornice), -.04, .3, .02, .1, DARK);
+  }
+  private roofs() {
+    const K = this.K, up = (p: P2, h: number): P3 => [p[0], p[1], h], o = .42, z = H.eave - .2, s = 'slate';
+    // hipped roof over the oldest part; the ridge is as far from the ends as from the sides
+    const e = [at(-o, -o), at(-o, DEEP + o), at(LONG + o, DEEP + o), at(LONG + o, -o)].map(p => up(p, z)), m = DEEP / 2, a = up(at(m, m), H.ridge), b = up(at(LONG - m, m), H.ridge); K.quad(s, e[0], e[1], a, a, ROOF); K.quad(s, e[1], e[2], b, a, ROOF); K.quad(s, e[2], e[3], b, b, ROOF); K.quad(s, e[3], e[0], a, b, ROOF);
+    // the lower roof round the corner to the wing, with a hip at the outer corner and a valley behind the tower
+    const from = LONG - 6, inner = this.cross(at(0, DEEP), at(1, DEEP), WING.se, WING.inner), p: P2[] = [at(from, DEEP), inner, WING.se, WING.ne, WING.nw, at(from, BACK)], q = inset(p, i => i === 5 ? 0 : -o).map(c => up(c, z - .01)), half = (c: P2, d: P2): P2 => [(c[0] + d[0]) / 2, (c[1] + d[1]) / 2], mid = (DEEP + BACK) / 2, w0 = half(inner, this.cross(WING.nw, WING.ne, at(0, DEEP), at(1, DEEP))), w1 = half(WING.se, WING.ne), k = 5 / hyp(w0, w1);
+    const r0 = up(at(from, mid), H.low), r1 = up(this.cross(at(0, mid), at(1, mid), w0, w1), H.low), r2 = up([w1[0] + (w0[0] - w1[0]) * k, w1[1] + (w0[1] - w1[1]) * k], H.low); K.quad(s, q[0], q[1], r1, r0, ROOF); K.quad(s, q[1], q[2], r2, r1, ROOF); K.quad(s, q[2], q[3], r2, r2, ROOF); K.quad(s, q[3], q[4], r1, r2, ROOF); K.quad(s, q[4], q[5], r0, r1, ROOF);
+    // gutters, soffits and the lead on the hips
+    for (const [x, y] of [[e[0], e[1]], [e[1], e[2]], [e[2], e[3]], [e[3], e[0]], [q[1], q[2]], [q[2], q[3]], [q[3], q[4]], [q[4], q[5]], [q[0], q[1]]]) K.beam([x, y], -.09, .09, -.14, .03, DARK); for (const [x, y] of [[e[0], a], [e[1], a], [e[2], b], [e[3], b], [a, b], [q[4], r1], [q[2], r2], [q[3], r2], [r1, r2], [r0, r1]]) K.beam([x, y], -.11, .11, -.02, .06, '#8b9194'); K.flat('plain', [at(-o, -o), at(LONG + o, -o), at(LONG + o, DEEP + o), at(-o, DEEP + o)], z - .02, DARK); K.flat('plain', q.map(c => [c[0], c[1]] as P2), z - .04, DARK);
+    // chimneys and ventilation, placed after the scan
+    const F = frame(at(0, 0), [at(1, 0)[0] - at(0, 0)[0], at(1, 0)[1] - at(0, 0)[1]]), box = (u: number, v: number, w: number, d: number, h0: number, h1: number, kind: string, c: string) => K.bx(F, u - w / 2, u + w / 2, -v - d / 2, -v + d / 2, h0, h1, kind, c, 'plain', DARK);
+    box(18.4, 6.7, 1.15, 1.15, 92, 95.3, 'brick', '#c9ab74'); box(18.4, 6.7, 1.3, 1.3, 95.3, 95.42, 'plain', '#6d625a'); box(9.5, 7.2, 1.3, 1, 92, 94.7, 'plain', '#4b3a35'); box(13.9, 9.9, 4.8, 1.5, 92.6, 95.1, 'plain', '#3f3b3b'); for (let i = 0; i < 6; i++) box(13.9, 9.9, 4.9, 1.6, 93.9 + i * .19, 93.98 + i * .19, 'plain', '#59524f'); box(13.9, 9.9, 5, 1.7, 95.1, 95.2, 'plain', DARK); for (const u of [8.9, 20.4]) { box(u, 11.4, .85, .85, 91.8, 95, 'plain', '#6b6867'); box(u, 11.4, 1, 1, 95, 95.1, 'plain', DARK); }
+  }
+  /** Where the line through a and b meets the one through c and d. */
+  private cross(a: P2, b: P2, c: P2, d: P2): P2 { const x = b[0] - a[0], y = b[1] - a[1], X = d[0] - c[0], Y = d[1] - c[1], t = ((c[0] - a[0]) * Y - (c[1] - a[1]) * X) / (x * Y - y * X); return [a[0] + x * t, a[1] + y * t]; }
+  /** The stairwell that stands out from the south end, under a low pediment. */
+  private south() {
+    const K = this.K, v0 = 6.4, v1 = 11.2, out = 1.9, w = v1 - v0, top = H.cornice, apex = 87.35, y = (h: number) => h - H.base, a = at(-out, v0), b = at(-out, v1);
+    K.wall(a, [b[0] - a[0], b[1] - a[1]], [[0, H.base], [w, H.base], [w, top], [w / 2, apex], [0, top]], g => { this.skin(g, w, y, false); this.win(g, y, { x: 2.4, w: 1.5, a: 80.75, b: 83.3, k: 'bars' }); this.win(g, y, { x: 2.4, w: 1.5, a: 84.15, b: 85.75, k: 'bars' }); g.rect(1.45, y(75.7), 1.9, 3.1, '#a8854f'); g.rect(1.6, y(75.7), 1.6, 2.5, BROWN); g.win(1.8, y(76.6), 1.2, 1.4, { frame: BROWN, bar: BROWN, cols: 2, rows: 1, lit: 1 }); }, 26);
+    for (const [p, q] of [[at(0, v0), a], [b, at(0, v1)]] as [P2, P2][]) face(K, p, q, H.base, top, (g, L) => this.skin(g, L, y, false), 16, 0);
+    const P = (u: number, v: number, h: number): P3 => [...at(u, v), h], m = (v0 + v1) / 2, e = .3; for (const s of [-1, 1]) { const v = m + s * (w / 2 + e), h = top + .02, A = P(-out - e, v, h), B = P(.05, v, h), C = P(.05, m, apex + .16), D = P(-out - e, m, apex + .16); if (s < 0) K.quad('plain', A, D, C, B, DARK); else K.quad('plain', B, C, D, A, DARK); K.beam([A, D], -.05, .05, -.2, .03, TRIM); } K.beam([P(0, v0, top), P(-out, v0, top), P(-out, v1, top), P(0, v1, top)], -.24, .04, -.3, .02, TRIM);
+  }
+  private tower() {
+    const K = this.K, S = TOWER.side, F = frame(TOWER.a, [TOWER.b[0] - TOWER.a[0], TOWER.b[1] - TOWER.a[1]]), W = hyp(TOWER.a, TOWER.b), P = (u: number, v: number): P2 => { const q = F(u, v, 0); return [q[0], q[1]]; }, y = (h: number) => h - H.base, plain = (g: Paint, L: number) => { g.rect(0, 0, L, g.h, WALL); for (let h = 0; h < g.h; h += .15) g.rect(0, h, L, .035, LINE); g.stain(0, 0, L, g.h, .03); };
+    face(K, P(0, 0), P(W, 0), H.base, H.tower, (g, L) => {
+      plain(g, L); g.rect(0, 0, L, y(77), FOOT); const c = 2.15; this.win(g, y, { x: c, w: 1.55, a: 82.4, b: 84.75, k: 'pane' }); this.win(g, y, { x: c, w: 1.55, a: 86.5, b: 88.5, k: 'pane' });
+      // the entrance, deep in a round arch
+      g.g.fillStyle = '#c5a26a'; g.path(g.g, c - 1.28, y(77.2), 2.56, 3.45, 1.15); g.g.fill(); g.g.fillStyle = '#a98650'; g.path(g.g, c - 1.28, y(77.2), .36, 2.3, 0); g.g.fill(); g.win(c - .92, y(77.2), 1.84, 2.85, { arch: .8, frame: BROWN, cols: 2, rows: 1, bar: BROWN, glass: '#4a3027', lit: 0 }); g.rect(c - .92, y(79.2), 1.84, .1, BROWN); for (let i = 1; i < 6; i++) { const t = i / 6 * Math.PI; g.stroke([[c, y(79.3)], [c + Math.cos(t) * .86, y(79.3) + Math.sin(t) * .68]], .035, '#c08a5a'); } for (const x of [c - .72, c + .2]) g.win(x, y(77.95), .52, .95, { frame: 'none', cols: 1, rows: 1, glass: '#46525a', lit: 1 }); g.e.fillStyle = 'rgba(255,205,140,.45)'; g.e.beginPath(); g.e.arc(c, y(79.75), .85, 0, Math.PI); g.e.fill();
+      for (let i = 1; i <= 12; i++) { const t = i / 6 * Math.PI; g.text(String(i), c + Math.sin(t) * .78, y(91) + Math.cos(t) * .78, .4, '#2b2321', undefined, '700'); }
+    }, 34, .02);
+    face(K, P(W, 0), P(W, S), H.base, H.tower, (g, L) => plain(g, L), 16, 0); face(K, P(W, S), P(0, S), 88.5, H.tower, (g, L) => plain(g, L), 14, 0); face(K, P(0, S), P(0, 0), 88.5, H.tower, (g, L) => plain(g, L), 14, 0);
+    const mu = W / 2, mv = S / 2, ring = (r: number, h: number): P3[] => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => F(mu + a * r, mv + b * r, h)), step = (r0: number, h0: number, r1: number, h1: number, c: string, k = 'seam') => { const a = ring(r0, h0), b = ring(r1, h1); for (let i = 0; i < 4; i++) K.quad(k, a[i], a[(i + 1) % 4], b[(i + 1) % 4], b[i], c); };
+    K.beam([...ring(W / 2 + .02, H.tower), ring(W / 2 + .02, H.tower)[0]], -.16, .16, -.18, .04, TRIM); step(2.55, 92.5, 2.55, 92.62, METAL, 'plain'); step(2.55, 92.62, 1.72, 93.35, '#4a4a45'); step(1.72, 93.35, 1.52, 93.9, '#4a4a45'); step(1.5, 93.9, 1.5, 95.3, METAL); step(1.86, 95.18, 1.86, 95.26, METAL, 'plain'); step(1.86, 95.26, 1, 95.85, COPPER); step(1, 95.85, .7, 96.25, COPPER); step(.68, 96.2, .68, 96.75, METAL, 'plain'); step(.55, 96.75, .55, 100.3, METAL, 'plain'); step(.7, 100.28, .7, 100.36, METAL, 'plain'); step(.7, 100.36, .28, 101.05, COPPER, 'plain'); step(.28, 101.05, .03, H.spire, COPPER, 'plain'); K.flat('plain', ring(1.86, 0).map(q => [q[0], q[1]] as P2), 95.18, METAL); K.flat('plain', ring(.7, 0).map(q => [q[0], q[1]] as P2), 100.28, METAL);
+    // louvres in the lantern, and a small window in each side below it
+    for (const [a, b] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { for (let i = 0; i < 9; i++) { const h = 97.05 + i * .35, X = (s: number, o: number) => F(mu + a * o - b * s, mv + b * o + a * s, 0), l = X(-.33, .6), r = X(.33, .6); K.beam([[l[0], l[1], h], [r[0], r[1], h]], -.06, .06, 0, .13, '#6a5a52'); } const p = F(mu + a * 1.52 + b * .3, mv + b * 1.52 - a * .3, 0), q = F(mu + a * 1.52 - b * .3, mv + b * 1.52 + a * .3, 0); K.quad('glass', [p[0], p[1], 94.4], [q[0], q[1], 94.4], [q[0], q[1], 95], [p[0], p[1], 95], '#59646a'); }
+    const c = F(mu, mv, 0), top = (h: number): P3 => [c[0], c[1], h]; K.tube(top(H.spire - .1), top(105.9), .035, METAL); K.tube(top(101.72), top(101.9), .04, METAL, .17); K.tube(top(101.9), top(102.08), .17, METAL, .04); const f = F(mu - .75, mv, 0), g = F(mu - .06, mv, 0); for (const [a, b] of [[f, g], [g, f]]) face(K, [a[0], a[1]], [b[0], b[1]], 104.1, 104.75, (p, L) => { p.rect(0, 0, L, p.h, '#2f4a44'); p.text('ANNO', L / 2, .5, .2, '#e8e4d8'); p.text('1923', L / 2, .22, .32, '#e8e4d8'); }, 70, .012); { const h = F(mu + .7, mv, 0); K.tube(top(104.42), [h[0], h[1], 104.42], .03, METAL); }
+    // the steps up to the door
+    const g0 = Math.min(this.h(P(1, -2.8)), this.h(P(3, -2.8))), n = Math.max(3, Math.round((77.2 - g0) / .17)), r = (77.2 - g0) / n; for (let i = 0; i < n; i++) K.bx(F, .15, W - .05, -1.1 - (n - 1 - i) * .3, 0, g0 - .3, g0 + (i + 1) * r, 'concrete', '#8f9290'); const o = -1.1 - (n - 1) * .3; for (const u of [.25, W - .15]) K.rail([F(u, 0, 77.2), F(u, -1.1, 77.2), F(u, o, g0 + r)], .95, 1.2, METAL);
+    const l = F(3.9, -.35, 79.9); K.tube(l, [l[0], l[1], l[2] + .32], .12, '#ffe2a4', .08); K.tube(F(3.9, 0, 80.3), F(3.9, -.35, 80.3), .025, METAL);
+  }
+  private extras() {
+    const K = this.K, F = frame(at(0, 0), [at(1, 0)[0] - at(0, 0)[0], at(1, 0)[1] - at(0, 0)[1]]), y = (h: number) => h - H.base, box = (u0: number, u1: number, v0: number, v1: number, h0: number, h1: number, c: string, rc = DARK) => K.bx(F, u0, u1, -v1, -v0, h0, h1, 'plain', c, 'plain', rc);
+    // two low sheds over the cellar doors in the yard; pupils have painted the southern one
+    for (const [u0, u1, mural] of [[4, 9.9, 1], [18.2, 24, 0]]) { const v = DEEP + 1.8; box(u0, u1, DEEP - .1, v, H.base, 78.2, mural ? '#efeeea' : WALL); box(u0 - .25, u1 + .25, DEEP, v + .3, 78.2, 78.42, DARK);
+      face(K, at(u0, v), at(u1, v), H.base, 78.2, (g, L) => { if (!mural) { g.rect(0, 0, L, g.h, WALL); g.rect(0, 0, L, y(76.9), FOOT); g.rect(.5, y(76.4), .9, .8, '#bfc2c1'); g.circle(.95, y(76.8), .3, '#5c6163'); return; } g.rect(0, 0, L, g.h, '#2f9a93'); g.poly([[1.4, 0], [3.9, y(77)], [4, g.h], [L, g.h], [L, 0]], '#e9d63a'); g.poly([[.7, 0], [3.4, y(77.1)], [4.6, y(76.9)], [3.9, 0]], '#d9546a'); g.circle(2.6, y(77.6), .22, '#e8b48e'); g.poly([[2.35, y(76.9)], [2.9, y(76.9)], [2.8, y(77.4)], [2.4, y(77.4)]], '#c9382f'); g.poly([[2.3, y(77.7)], [2.95, y(77.7)], [2.65, y(77.95)]], '#c9382f'); for (const x of [1.2, 2.2, 3.4, 4.8]) g.rect(x, y(77.85), .14, .14, '#2b2b2b'); }, 40, .02); }
+    // the stair tower towards Hønengata, windowless, and the lean-to in front of it
+    const a = [37.4, 41.05, 3.8, BACK] as const, wall = (p: P2, q: P2, s: number) => face(K, p, q, H.base, 88.9, (g, L) => this.skin(g, L, y, false), s, 0); wall(at(a[1], a[2]), at(a[0], a[2]), 16); wall(at(a[0], a[2]), at(a[0], a[3]), 14); wall(at(a[1], a[3]), at(a[1], a[2]), 14);
+    { const e = .32, P = (u: number, v: number, h: number): P3 => [...at(u, v), h], m = (a[0] + a[1]) / 2, z = 88.85, c = [P(a[0] - e, a[2] - e, z), P(a[1] + e, a[2] - e, z), P(a[1] + e, a[3] + .6, z), P(a[0] - e, a[3] + .6, z)], t = P(m, a[2] + 1.75, 90.35), b = P(m, a[3] + 2.6, 90.35); K.quad('slate', c[1], c[0], t, t, ROOF); K.quad('slate', c[2], c[1], t, b, ROOF); K.quad('slate', c[0], c[3], b, t, ROOF); K.beam([c[3], c[0], c[1], c[2]], -.08, .08, -.14, .03, DARK); K.flat('plain', c.map(q => [q[0], q[1]] as P2), z - .02, DARK);
+      const p = [P(37.1, 2, 78), P(41, 2, 78), P(41, 3.85, 79.4), P(37.1, 3.85, 79.4)]; K.quad('slate', p[1], p[0], p[3], p[2], ROOF); const l = p.map((q): P3 => [q[0], q[1], q[2] - .1]); K.quad('plain', l[0], l[1], l[2], l[3], DARK); K.beam([p[0], p[1]], -.04, .04, -.14, .02, DARK); for (const u of [37.3, 40.8]) K.tube(P(u, 2.15, this.h(at(u, 2.15)) - .2), P(u, 2.15, 78.05), .07, BROWN); }
+    // down pipes
+    for (const [u, v] of [[-.08, .3], [-.08, DEEP - .3], [LONG + .1, .25]]) K.tube([...at(u, v), 75.5], [...at(u, v), 88.8], .06, DARK); { const p = WING.se, q = WING.inner, L = hyp(p, q), c: P2 = [q[0] + (p[0] - q[0]) / L * .15 + .03, q[1] + (p[1] - q[1]) / L * .15 - .1]; K.tube([...c, 75.5], [...c, 88.8], .06, DARK); }
+  }
+  /** The forecourt in the south: fence with slanting boards, shelter and flagpole. */
+  private yard() {
+    const K = this.K, C = '#d8c79f', POST = '#6d4b41', panel = (a: P2, b: P2, way: boolean) => { const L = hyp(a, b), ha = this.h(a) + .12, hb = this.h(b) + .12, P = (t: number, h: number): P3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, ha + (hb - ha) * t + h]; for (const h of [0, .98]) K.beam([P(0, h), P(1, h)], -.035, .035, 0, .1, C); const n = Math.round((L + 1) / .25); for (let i = 0; i < n; i++) { const x = i * .25 - .9, x0 = Math.max(0, x), x1 = Math.min(L, x + .9); if (x1 - x0 > .1) K.beam([P((way ? x0 : L - x0) / L, x0 - x + .03), P((way ? x1 : L - x1) / L, x1 - x + .03)], -.015, .015, 0, .17, C); } K.tube([a[0], a[1], ha - .3], [a[0], a[1], ha + 1.12], .07, POST); };
+    let odd = false; for (const f of [FENCE, FENCE2]) for (let i = 0; i + 1 < f.length; i++) { const a = f[i], b = f[i + 1], n = Math.max(1, Math.round(hyp(a, b) / 2.4)), p = (k: number): P2 => [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]; for (let k = 0; k < n; k++) panel(p(k), p(k + 1), odd = !odd); }
+    // the stone posts of the gate
+    for (const p of [FENCE[FENCE.length - 1], FENCE2[0]]) { const h = this.h(p); K.bx(frame(p, [.9, -.44]), -.28, .28, -.28, .28, h - .3, h + 1.5, 'concrete', '#9a8580'); }
+    surface(K, this.G, COURT, '#85888a', 'concrete', .07);
+    for (const p of Object.values(SHEDS)) { const g = this.low(p), e = inset(p, -.25); K.block(p, g - .3, g + 2.6, 'wood', '#8b7f74', null); K.block(e, g + 2.6, g + 2.8, 'plain', DARK, 'plain', '#4d4f50'); K.flat('plain', e, g + 2.6, DARK); }
+    { const F = frame(SHELTER, [DEEP, -10]), g = this.h(SHELTER), r = 1.6, o = 2.15, z = g + 2.05, t = F(0, 0, g + 3.15), c = [F(-o, -o, z), F(o, -o, z), F(o, o, z), F(-o, o, z)]; for (let i = 0; i < 4; i++) { K.quad('slate', c[i], c[(i + 1) % 4], t, t, '#3a3839'); K.quad('plain', c[(i + 1) % 4], c[i], t, t, '#2d2a29'); K.beam([c[i], c[(i + 1) % 4]], -.05, .05, -.13, .02, '#2d2a29'); } for (const u of [-r, r]) for (const v of [-r, r]) K.tube(F(u, v, g - .2), F(u, v, z + .15), .07, '#2d2a29'); K.tube(t, [t[0], t[1], t[2] + .35], .05, '#2d2a29'); K.bx(F, -1.2, 1.2, 1.1, 1.5, g + .4, g + .47, 'wood', '#6d5544'); K.bx(F, -1.2, 1.2, -.35, .35, g + .7, g + .77, 'wood', '#6d5544'); for (const u of [-.8, .8]) K.tube(F(u, 0, g - .1), F(u, 0, g + .7), .05, '#2d2a29'); }
+    { const p: P2 = [190.3, 285], g = this.h(p); K.tube([...p, g], [...p, g + 12], .08, '#f1f1ee', .04); K.tube([...p, g + 12], [...p, g + 12.15], .08, '#d8c36a'); } // guess: the pole stands about here, its height is judged against the house
+  }
+  /** Hands that follow the time in the model, on the numbers painted on the tower. */
+  private clock() {
+    const d: P2 = [TOWER.b[0] - TOWER.a[0], TOWER.b[1] - TOWER.a[1]], L = Math.hypot(...d), F = frame(TOWER.a, d), c = F(2.15, -.07, 91), g = new THREE.Group(); g.position.set(c[0], c[2], -c[1]); g.rotation.y = Math.atan2(d[1] / L, d[0] / L); const m = new THREE.MeshStandardMaterial({ color: '#241d1b', roughness: .7 });
+    for (const [l, w] of [[.42, .085], [.64, .06]]) { const s = new THREE.BoxGeometry(w, l + .14, .03); s.translate(0, l / 2 - .07, this.hands.length * .035); const h = new THREE.Mesh(s, m); h.matrixAutoUpdate = false; this.hands.push(h); g.add(h); } this.group.add(g);
+  }
+}
