@@ -1,5 +1,5 @@
 import * as THREE from 'three'; import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { PLACES, SEATS, Sim, Tram } from '../sim/sim'; import type { Kit } from '../trams/kit'; import { leaves } from '../trams/kit'; import { boardTexture, halfAt, profile } from '../trams/build'; import { P3, SEC } from '../sim/network'; import { BLUE, GREEN_LINE, RED } from '../world/tramway';
+import { PLACES, SEATS, Sim, Tram } from '../sim/sim'; import type { Kit } from '../trams/kit'; import { leaves } from '../trams/kit'; import { boardTexture, halfAt, profile } from '../trams/build'; import { P3, SEC } from '../sim/network'; import { lie } from '../sim/cars'; import { BLUE, GREEN_LINE, RED } from '../world/tramway';
 const HW = 1.325, DX = [-1.5, 0], MAX = 48;
 export type V3 = [number, number, number]; type V = V3;
 export class B { p: number[] = []; c: number[] = [];
@@ -88,15 +88,16 @@ export class TramView {
   }
   private drawKit(k: Kit, t: Tram, c: THREE.Color, row: number, dist: number) {
     const { a, b } = nextFrame, X = this.X, Y = this.Y, Z = this.Z, rot = new THREE.Matrix4().makeRotationY(Math.PI), off = k.off;
-    const basis = (u0: number, u1: number) => { t.path.at(t.s - u0, a); t.path.at(t.s - u1, b); X.set(a.x - b.x, a.y - b.y, a.z - b.z).normalize(); Z.set(-X.z, 0, X.x).normalize(); Y.crossVectors(Z, X); return new THREE.Matrix4().makeBasis(X, Y, Z).setPosition((a.x + b.x) / 2, (a.y + b.y) / 2 + .02, (a.z + b.z) / 2); };
-    const mm = k.mods.map((d, i) => { const m = basis(d.a + off, d.b + off); if (d.flip) m.multiply(rot);
+    // the bodies stand on their bogies, and the joints sit between the ends of the bodies (see sim/cars.ts)
+    const cars = lie(k.cars, t.path, t.s), span = (a: P3, b: P3) => { X.set(a.x - b.x, a.y - b.y, a.z - b.z).normalize(); Z.set(-X.z, 0, X.x).normalize(); Y.crossVectors(Z, X); return new THREE.Matrix4().makeBasis(X, Y, Z).setPosition((a.x + b.x) / 2, (a.y + b.y) / 2 + .02, (a.z + b.z) / 2); };
+    const mm = k.mods.map((d, i) => { const m = span(cars[i].f, cars[i].r); if (d.flip) m.multiply(rot);
       this.put(`b${i}`, m); this.put(`g${i}`, m); if (d.geo.board && this.gm[`r${i}`]) this.put(`r${i}`, m); if (dist < 900) this.put(`i${i}`, m);
       if (d.geo.sign) { const j = this.put(`s${i}`, m); this.grow[`s${i}`].setXYZW(j, row, c.r, c.g, c.b); }
       if (d.geo.lamps.length) this.gm[`l${i}`].setColorAt(this.put(`l${i}`, m), new THREE.Color(d.flip ? '#d01818' : '#fff6da'));
       return m; });
-    const at = (u: number) => basis(u + off - 1, u + off + 1);
+    const at = (u: number) => span(t.path.at(t.s - u - off + 1, a), t.path.at(t.s - u - off - 1, b));
     const bg = [...new Set(k.bogies.map(b => b.geo))]; for (const q of k.bogies) this.put(`q${bg.indexOf(q.geo)}`, at(q.u));
-    const jg = [...new Set(k.joints.map(b => b.geo))]; for (const j of k.joints) this.put(`j${jg.indexOf(j.geo)}`, at(j.u));
+    const jg = [...new Set(k.joints.map(b => b.geo))]; k.joints.forEach((j, i) => { const p = cars[i], q = cars[i + 1], mx = (p.r.x + q.f.x) / 2, my = (p.r.y + q.f.y) / 2, mz = (p.r.z + q.f.z) / 2, to = (e: P3, f: P3, o: P3) => { const L = Math.hypot(e.x - f.x, e.y - f.y, e.z - f.z); o.x += (e.x - f.x) / L; o.y += (e.y - f.y) / L; o.z += (e.z - f.z) / L; }; a.x = b.x = mx; a.y = b.y = my; a.z = b.z = mz; to(p.f, p.r, a); to(q.f, q.r, a); to(p.r, p.f, b); to(q.r, q.f, b); this.put(`j${jg.indexOf(j.geo)}`, span(a, b)); });
     for (const p of k.panto) this.put('pa', mm[p.mod].clone().multiply(new THREE.Matrix4().makeTranslation(p.x, 0, 0)));
     if (dist < 700) { const o = THREE.MathUtils.smoothstep(t.doors, 0, 1), tmp: THREE.Matrix4[] = []; for (const d of k.doors) { tmp.length = 0; for (const l of leaves(d, this.doorZ, d.side === t.side ? o : 0, tmp)) { const m = mm[d.mod].clone().multiply(l); this.put('lf', m); this.put('lg', m); } } }
   }

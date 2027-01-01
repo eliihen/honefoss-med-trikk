@@ -1,4 +1,4 @@
-import { ACC, BRK, FIT, LineColour, Network, P3, Path, Platform, SEC, TRAM_LEN, ZoneRef } from './network';
+import { ACC, BRK, FIT, LineColour, Network, P3, Path, Platform, TRAM_LEN, ZoneRef } from './network'; import { lie } from './cars';
 import { CAR, FRONT, PLAT_Y, Rail, SEAT_L, SEAT_U, SET, Train, TRAIN_DOORS, TRAIN_LEN } from './rail';
 import { buildServices, Call, defaultPlan, firstFrom, isRush, Plan, runTime, ServiceDef } from './timetable';
 
@@ -11,8 +11,8 @@ export const PLACES: [number, number, 0 | 1, number][] = [];
 export let SEATS = 0;
 /** Door u on a side: the doors on the left are the right-hand ones turned round, so a tram looks the same after it changes direction. */
 export const doorU = (side: number, d: number) => side < 0 ? TRAM_LEN - DOORS[3 - d] : DOORS[d];
-/** Seats and standing places for a door layout (right-hand side, front to back) and the stretches of floor with room for seats. */
-export function layoutPlaces(doors: number[], room: [number, number][] = [[0, TRAM_LEN]], wide = 1) {
+/** Seats and standing places for a door layout (right-hand side, front to back) and the stretches of floor with room for seats; nobody stands closer to the ends of the slot than end, where the cab is. */
+export function layoutPlaces(doors: number[], room: [number, number][] = [[0, TRAM_LEN]], wide = 1, end = 0) {
   const places: [number, number, 0 | 1, number][] = [], all = [...doors, ...doors.map(d => TRAM_LEN - d)], inRoom = (u: number, m: number) => room.some(([a, b]) => u > a + m && u < b - m);
   const sym = doors.every((d, i) => Math.abs(d + doors[3 - i] - TRAM_LEN) < .01);
   for (let k = 0, u = 3.29; k < 32; k++, u = 3.29 + k * .82) {   // symmetrical, so the car looks the same from both ends
@@ -20,13 +20,13 @@ export function layoutPlaces(doors: number[], room: [number, number][] = [[0, TR
     for (const l of [-1, -.52, .52, 1]) places.push([u, l * wide, 1, u < 16 ? 1 : -1]);
   }
   const seats = places.length;
-  for (const d of new Set(doors)) for (const [a, l] of [[-.75, -.7], [.75, .7], [-.8, .65], [.8, -.65], [-.3, -.85], [.3, .85]]) places.push([d + a, (sym ? l : Math.abs(l) * .9) * wide, 0, a > 0 ? 1 : -1]);
+  for (const d of new Set(doors)) for (const [a, l] of [[-.75, -.7], [.75, .7], [-.8, .65], [.8, -.65], [-.3, -.85], [.3, .85]]) places.push([Math.max(end, Math.min(TRAM_LEN - end, d + a)), (sym ? l : Math.abs(l) * .9) * wide, 0, a > 0 ? 1 : -1]);
   for (let u = 4; u < 28.5; u += 1.05) if (!all.some(d => Math.abs(d - u) < 1.3) && inRoom(u, .4)) places.push([u, 0, 0, 1]);
   return { places, seats };
 }
 /** Sets the doors and seats of the chosen tram model. */
-export function setLayout(doors = [5.5, 12, 20, 26.5], room: [number, number][] = [[0, TRAM_LEN]], wide = 1) {
-  const o = layoutPlaces(doors, room, wide); DOORS.splice(0, 4, ...doors); PLACES.length = 0; PLACES.push(...o.places); SEATS = o.seats;
+export function setLayout(doors = [5.5, 12, 20, 26.5], room: [number, number][] = [[0, TRAM_LEN]], wide = 1, end = 0) {
+  const o = layoutPlaces(doors, room, wide, end); DOORS.splice(0, 4, ...doors); PLACES.length = 0; PLACES.push(...o.places); SEATS = o.seats;
 }
 setLayout();
 
@@ -47,13 +47,12 @@ export interface Tram {
   state: 'run' | 'dwell' | 'idle'; doors: number; side: number; doorT: number; stopT: number; sched: number[]; riders: Rider[]; free: Set<number>;
   held: Set<number>; queue: Rider[][]; gate: number[]; flips: number; idleAt: string; next: { svc: ServiceDef; k: number } | null; blocked: string; fade: number;
 }
-const tmpA: P3 = { x: 0, y: 0, z: 0 }, tmpB: P3 = { x: 0, y: 0, z: 0 };
-/** Tram-local (u behind the front, l to the right) to world, using the rigid section the point sits in. */
+const tmpA: P3 = { x: 0, y: 0, z: 0 };
+/** Tram-local (u behind the front, l to the right) to world, using the rigid car of the chosen model that the point is in, or nearest to. */
 export function local(p: Path, s: number, u: number, l: number, o: { x: number; y: number; z: number; hx: number; hz: number }) {
-  const k = Math.max(0, Math.min(3, Math.floor(u / SEC)));
-  p.at(s - k * SEC, tmpA); p.at(s - (k + 1) * SEC, tmpB);
-  let hx = tmpA.x - tmpB.x, hz = tmpA.z - tmpB.z; const L = Math.hypot(hx, hz) || 1, f = (u - k * SEC) / SEC; hx /= L; hz /= L;
-  o.x = tmpA.x + (tmpB.x - tmpA.x) * f - hz * l; o.z = tmpA.z + (tmpB.z - tmpA.z) * f + hx * l; o.y = tmpA.y + (tmpB.y - tmpA.y) * f; o.hx = hx; o.hz = hz; return o;
+  const cars = FIT.cars; let k = 0; while (k + 1 < cars.length && u >= (cars[k].b + cars[k + 1].a) / 2) k++;
+  const { f: a, r: b } = lie(cars, p, s)[k]; let hx = a.x - b.x, hz = a.z - b.z; const L = Math.hypot(hx, hz) || 1, f = (u - cars[k].a) / (cars[k].b - cars[k].a); hx /= L; hz /= L;
+  o.x = a.x + (b.x - a.x) * f - hz * l; o.z = a.z + (b.z - a.z) * f + hx * l; o.y = a.y + (b.y - a.y) * f; o.hx = hx; o.hz = hz; return o;
 }
 
 // demand: how many journeys start (home) and end (work, school, shops, sport) at each stop
@@ -270,6 +269,19 @@ export class Sim {
     if (this.time < leave || this.hold) return;
     this.departures.push({ tram: t.id, pf, stop: c.stop, line: t.line, t: this.time }); if (this.departures.length > 4000) this.departures.splice(0, 1000);
     t.call++; t.state = 'run'; void terminal;
+  }
+  /** The visitor has chosen another tram model: everyone on board gets a place in the new one, and those on their way in or out go by its doors. If it is too small, the last ones are left out. */
+  refit() {
+    for (const t of this.trams) {
+      t.free = new Set(PLACES.keys()); for (const r of t.riders.slice()) {
+        let best = -1, bd = 1e9; for (const i of t.free) { const p = this.placeOf(t, i), k = Math.abs(p[0] - r.u) + Math.abs(p[1] - r.l) * .3 + (r.kind && p[2] ? 50 : 0); if (k < bd) { bd = k; best = i; } }
+        if (best < 0) { t.riders.splice(t.riders.indexOf(r), 1); for (const q of t.queue) if (q.includes(r)) q.splice(q.indexOf(r), 1); r.tram = null; r.place = -1; r.state = RS.Gone; continue; }
+        t.free.delete(best); r.place = best; const p = this.placeOf(t, best), at = doorU(t.side, r.door), out = Math.abs(r.l) > 1.1;
+        if (r.state === RS.Riding) { r.u = p[0]; r.l = p[1]; }
+        else if (r.state === RS.Alighting) { if (!out) { r.u = p[0]; r.l = p[1]; } r.way = r.released ? [...out ? [] : [[at, t.side * .35] as [number, number]], [at, t.side * (HALF_W + .9)]] : [[r.u, r.l * .2], [at, t.side * .35]]; }
+        else if (r.released) r.way = out ? [[at, t.side * (HALF_W + .15)], [at, t.side * .4], [p[0], p[1] * .15], [p[0], p[1]]] : [[p[0], p[1] * .15], [p[0], p[1]]];
+      }
+    }
   }
   private placeOf(t: Tram, i: number): [number, number, number, number] {
     const p = PLACES[i]; return t.flips % 2 ? [TRAM_LEN - p[0], -p[1], p[2], -p[3]] : [...p];
