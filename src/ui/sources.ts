@@ -22,6 +22,7 @@ export const DOC = {
   oyaPlan: [`${OYA}planbeskrivelse---387-oya.pdf`, 1, 'Reguleringsplanen for Øya, planbeskrivelsen, 2026', 'Zoning plan for Øya, plan description, 2026'],
   oyaCase: [`${OYA}moteprotokoll---vedtak-av-plan---387-detaljregulering-for-oya.pdf`, 0, 'Saken om Øya i kommunestyret 7. mai 2026', 'The Øya case in the city council, 7 May 2026'],
   oyaBook: [`${OYA}illustrasjonshefte.pdf`, 0, 'Illustrasjonsheftet for Øya', 'The illustration booklet for Øya'],
+  ring: ['https://www.ringeriksregionen.no/files/sak-12-24-mulighetsstudie-togtilbud-hokksund-roa-endelig-rapport.pdf', 0, 'Togtilbud Hokksund–Roa (Norconsult, 2024)', 'Train service Hokksund–Roa (Norconsult, 2024)'],
 } as const; type Doc = keyof typeof DOC;
 /** Pages are numbered as printed; the files have a few pages in front. */
 export const quote = (l: Lang, text: string, d: Doc, page: number) => { const [href, before, nb, en] = DOC[d]; return `<blockquote><p>${l === 'nb' ? `«${text}»` : `“${text}”`}</p><footer>${out(`${href}#page=${page + before}`, l === 'nb' ? `${nb}, side ${page}` : `${en}, page ${page}`)}</footer></blockquote>`; };
@@ -47,6 +48,7 @@ export const { fig, card } = pictures('bruer', {
   'sa-modell': [1280, 720], 'sa-utsikt': [1280, 720], 'sa-plan': [1000, 600], 'sa-skisse': [1000, 563],
   'e16-modell': [1280, 720], 'e16-ve': [1280, 720], 'e16-sor': [1280, 720], 'e16-plan': [1000, 521], 'e16-sorum': [907, 434],
   'ta-modell': [1280, 720], 'ta-kart': [900, 847], 'ta-1909': [1000, 667], 'ta-bru': [1000, 750],
+  'bb-modell': [1280, 720], 'bb-tog': [1000, 667], 'bb-eppingen': [960, 723], 'bb-jevnaker': [1000, 562], 'bb-glassverk': [960, 720],
 });
 const LICENCE = { 'CC BY-SA 4.0': 'by-sa/4.0', 'CC BY-SA 3.0': 'by-sa/3.0', 'CC BY-SA 2.0': 'by-sa/2.0', CC0: 'zero/1.0', PD: '' } as const;
 /** Who took a photo, with links to its page on Wikimedia Commons and to the licence. */
