@@ -1,5 +1,5 @@
 import type { RawNetwork } from './sim/network';
-export interface Meta { tile: number; nt: number; x0: number; y0: number; fine: number[]; origin: [number, number]; traffic: { p: number[]; tram: number[] }[]; ski: number[][]; track: Record<string, { rail: [number, number][]; bridge: [number, number][]; tunnel: [number, number][] }> }
+export interface Meta { tile: number; nt: number; /** Rows of tiles, counted from the south; as many as columns if missing. */ ny?: number; /** How many of the rows pipeline/south.py has added below the first ones. */ south?: number; x0: number; y0: number; fine: number[]; origin: [number, number]; traffic: { p: number[]; tram: number[] }[]; ski: number[][]; track: Record<string, { rail: [number, number][]; bridge: [number, number][]; tunnel: [number, number][] }> }
 export interface Bridge { k: 'road' | 'rail' | 'path'; w: number; name: string; p: number[] }
 /** A road: class, width and points in decimetres, and for one-way streets the number of lanes (points run in the direction of travel). */
 export type Road = [number, number, number[], number?];

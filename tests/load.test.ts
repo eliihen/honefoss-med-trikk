@@ -16,8 +16,8 @@ test('a sim warmed up in a worker goes on exactly like one warmed up here', () =
 }, 120000);
 
 test('the ground and the roads', () => {
-  const r = all({ job: 'ground', ...land() }), nt = json('meta.json').nt, t = r.find(o => o.terrain)!.terrain!, w = r.find(o => o.roads)!.roads!; expect(r[0].bridges!.length).toBeGreaterThan(10);
-  expect(t.near.length).toBe(nt * nt); expect(t.far.length).toBe((nt / 4) ** 2); expect(t.centre).not.toBeNull(); for (const k of ['roads', 'old', 'rails', 'sidings', 'yard', 'path', 'bridges'] as const) { expect(w[k].length).toBeGreaterThan(0); for (const g of w[k]) { expect(g.s).not.toBeNull(); expect(g.a.every(([, v]) => v.every(Number.isFinite))).toBe(true); } } expect(w.decks.length % 4).toBe(0);
+  const r = all({ job: 'ground', ...land() }), { nt, ny } = json('meta.json'), t = r.find(o => o.terrain)!.terrain!, w = r.find(o => o.roads)!.roads!; expect(r[0].bridges!.length).toBeGreaterThan(10);
+  expect(t.near.length).toBe(nt * ny); expect(t.far.length).toBe(nt / 4 * ny / 4); expect(t.centre).not.toBeNull(); for (const k of ['roads', 'old', 'rails', 'sidings', 'yard', 'path', 'bridges'] as const) { expect(w[k].length).toBeGreaterThan(0); for (const g of w[k]) { expect(g.s).not.toBeNull(); expect(g.a.every(([, v]) => v.every(Number.isFinite))).toBe(true); } } expect(w.decks.length % 4).toBe(0);
 }, 60000);
 
 test('houses, trees and parked cars', () => {
