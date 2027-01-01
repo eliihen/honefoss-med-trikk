@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Bridge, Lines } from '../data'; import type { Ground } from './terrain'; import type { Levels } from './water'; import { cell, col, Mesher, RPoint } from './ribbon'; import { baked } from './still'; import { lanesOf, Markings, type MPoint } from './markings'; import { cut } from './cut'; import { pack, type Packed, unpack } from '../load/pack'; import { yardGone } from './stationplan';
-import { goneBridge } from '../sim/styggdalen'; import { C, OLD, OLD_REACH, R, replacedRoad } from '../sim/roundabout';
+import { goneBridge } from '../sim/styggdalen'; import { C, OLD, OLD_REACH, R, replacedRoad } from '../sim/roundabout'; import { walkGone } from '../sim/haug';
 const T = 512, key = (x: number, z: number) => `${Math.floor(x / T)},${Math.floor(z / T)}`;
 export const plain = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 /** Pulls a surface towards the camera in depth only, so that ground drawn with coarser triangles never cuts through it. */
@@ -52,16 +52,16 @@ export function asphalt(night: { value: number }) {
   return mat;
 }
 /** All that a worker lays out for the page. */
-export interface RoadsData { roads: Packed[]; old: Packed[]; rails: Packed[]; sidings: Packed[]; yard: Packed[]; bridges: Packed[]; spans: Packed[]; decks: Float64Array; oldLines: Roads['oldLines'] }
+export interface RoadsData { roads: Packed[]; old: Packed[]; rails: Packed[]; sidings: Packed[]; yard: Packed[]; path: Packed[]; bridges: Packed[]; spans: Packed[]; decks: Float64Array; oldLines: Roads['oldLines'] }
 export class Roads {
-  night = { value: 0 }; roads: Tiles; rails: Tiles; /** Stretches of siding that make way for the platforms of the green line in phase 4. */ sidings: Tiles; /** Sidings that make way for the new station when Ringeriksbanen is on. */ yard: Tiles; bridges: Tiles; /** Bridges that make way for the new E16 junction when Ringeriksbanen is on. */ spans: Tiles; decks = new Decks();
+  night = { value: 0 }; roads: Tiles; rails: Tiles; /** Stretches of siding that make way for the platforms of the green line in phase 4. */ sidings: Tiles; /** Sidings that make way for the new station when Ringeriksbanen is on. */ yard: Tiles; /** The path by Haugsbygd ungdomsskole, where the tram stop comes in phase 3. */ path: Tiles; bridges: Tiles; /** Bridges that make way for the new E16 junction when Ringeriksbanen is on. */ spans: Tiles; decks = new Decks();
   /** Streets that make way for the new roundabout, and their lines: east, north, and the width. */ old: Tiles; oldLines: { p: [number, number][]; w: number; kind: number }[] = [];
   constructor() {
-    const mat = cut(punch(asphalt(this.night)), true); this.roads = new Tiles(1100, mat, true); this.old = new Tiles(1100, mat, true);
+    const mat = cut(punch(asphalt(this.night)), true); this.roads = new Tiles(1100, mat, true); this.old = new Tiles(1100, mat, true); this.path = new Tiles(1100, mat, true);
     this.rails = new Tiles(1500, flat); this.sidings = new Tiles(1500, flat); this.yard = new Tiles(1500, flat); this.bridges = new Tiles(5000, plain, false, true); this.spans = new Tiles(5000, plain, false, true);
   }
-  pack(): RoadsData { return { roads: this.roads.pack(), old: this.old.pack(), rails: this.rails.pack(), sidings: this.sidings.pack(), yard: this.yard.pack(), bridges: this.bridges.pack(), spans: this.spans.pack(), decks: this.decks.pack(), oldLines: this.oldLines }; }
-  put(d: RoadsData) { for (const k of ['roads', 'old', 'rails', 'sidings', 'yard', 'bridges', 'spans'] as const) this[k].put(d[k]); this.decks.put(d.decks); this.oldLines = d.oldLines; return this; }
+  pack(): RoadsData { return { roads: this.roads.pack(), old: this.old.pack(), rails: this.rails.pack(), sidings: this.sidings.pack(), yard: this.yard.pack(), path: this.path.pack(), bridges: this.bridges.pack(), spans: this.spans.pack(), decks: this.decks.pack(), oldLines: this.oldLines }; }
+  put(d: RoadsData) { for (const k of ['roads', 'old', 'rails', 'sidings', 'yard', 'path', 'bridges', 'spans'] as const) this[k].put(d[k]); this.decks.put(d.decks); this.oldLines = d.oldLines; return this; }
   /** Works out every road, railway and bridge. Takes about half a second, so it runs in a worker. */
   lay(lines: Lines, G: Ground, water: Levels, railSkip: Box, painted: Box = () => false, own: (b: Bridge) => boolean = () => false, platform: Box = () => false, station: (way: { x: number; z: number }[]) => Box = yardGone) {
     const W = col('#fff'), marks = new Markings(lines.roads);
@@ -69,7 +69,7 @@ export class Roads {
       const gone = replacedRoad(c, q.map(o => [o.x, -o.z])), far = (o: RPoint) => Math.hypot(o.x - OLD.c[0], -o.z - OLD.c[1]) > OLD_REACH;
       const runs: MPoint[][] = [[]]; for (const o of marks.along(dense(q, 2.2), id, c, w, one)) painted(o.x, o.z) ? runs[runs.length - 1].length && runs.push([]) : runs[runs.length - 1].push(o);
       const cols = w > 45 ? [0, 1 / 3, 2 / 3, 1] : [0, .5, 1], lanes = lanesOf(c, w, one);
-      for (const run of runs) if (run.length > 1) for (const [part, tiles] of gone ? split(run, far) : [[run, false] as const]) { if (tiles) this.oldLines.push({ p: part.map(o => [o.x, -o.z]), w: w / 10, kind: c }); pieces(part as MPoint[], s => this.surface((tiles ? this.old : this.roads).at(s[0].x, s[0].z), s, cols, w / 20, .08 + (5 - c) * .012, c * 100 + w / 10, lanes, W, G)); } }); this.roads.finish(); this.old.finish();
+      for (const run of runs) if (run.length > 1) for (const [part, tiles] of gone ? split(run, far) : [[run, false] as const]) for (const [bit, moved] of c === 4 && !tiles ? split(part as MPoint[], o => !walkGone(o.x, o.z)) : [[part as MPoint[], false] as const]) { if (tiles) this.oldLines.push({ p: part.map(o => [o.x, -o.z]), w: w / 10, kind: c }); pieces(bit, s => this.surface((moved ? this.path : tiles ? this.old : this.roads).at(s[0].x, s[0].z), s, cols, w / 20, .08 + (5 - c) * .012, c * 100 + w / 10, lanes, W, G)); } }); this.roads.finish(); this.old.finish(); this.path.finish();
     // existing railway: ballast, sleepers as a darker band, two rails
     const sets = [this.rails, this.sidings, this.yard]; const bal = col('#8b8178'), sl = col('#5c524a'), st = col('#a7a29c');
     for (const [k, p] of lines.rails) { if (k) continue; const q: RPoint[] = []; for (let i = 0; i < p.length; i += 2) q.push({ x: p[i] / 10, y: 0, z: -p[i + 1] / 10 }); const taken = station(q);

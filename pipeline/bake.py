@@ -13,6 +13,7 @@ from shapely.ops import polygonize, split, unary_union
 from graph import *
 from height import Height
 from styggdalen import lift
+import haug
 t0 = time.time(); log = lambda *a: print(f"[{time.time()-t0:5.0f}s]", *a, flush=True)
 LX, LY = X0 - E0, Y0 - N0; SPAN = NT * TILE                     # local lower-left corner
 R = json.load(open(f"{CACHE}/routes.json")); DTM, DOM = Height("dtm"), Height("dom")
@@ -372,7 +373,7 @@ for P in RT:
     z = G(P[:, 0], P[:, 1]) + .12; d, i = BTt.query(P); on = d < 5; z = np.where(on & (Bpts[i, 2] > z - .5), Bpts[i, 2] + .02, z); z = np.maximum(ndi.gaussian_filter1d(z, 1, mode="nearest"), np.where(on, z, G(P[:, 0], P[:, 1]) + .08)); d, _ = Ttree.query(P); par = d < 5
     routes.append({"p": np.round(np.c_[P, z], 2).ravel().tolist(), "tram": par.astype(int).tolist()})
 # ------------------------------------------------------------------ footpaths from building doors to platforms
-log("footpaths"); FG = Graph(load("roads_*") + load("paths"), lambda t: 1.0); AP = {}
+log("footpaths"); FG = Graph([{**w, "geometry": [dict(zip(("lat", "lon"), ll(x + E0, y + N0))) for x, y in haug.walks(way_xy(w))]} if any(math.dist(q, haug.WALK_OLD[1]) < 1.5 for q in way_xy(w)) else w for w in load("roads_*") + load("paths")], lambda t: 1.0); AP = {}
 for pid, v in R["pfs"].items():
     X = np.array(R["paths"][v["path"]]["X"]); i = int(v["s"] / 2); c = np.array(v["c"]); start = [k for k in FG.keys if math.dist(k, c) < 45] or [FG.near(c)]; start = min(start, key=lambda k: math.dist(k, c)); D = {start: 0}; prev = {}; hq = [(0, start)]
     while hq:
