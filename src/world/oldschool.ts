@@ -69,7 +69,7 @@ const along = (u: P2, v: P2, eave: number, top: number, front = 0, back = 0): Wi
 const cowl = (K: Kit, u: number, v: number, h0: number, h1: number) => { K.bx(F, u - .7, u + .7, v - .7, v + .7, h0, h1 - .35, 'plain', '#b9bfc1'); K.bx(F, u - 1, u + 1, v - 1, v + 1, h1 - .35, h1, 'plain', '#d3d7d8'); };
 
 export function buildOldSchool(K: Kit, G: Ground) {
-  const h: H = (x, n) => G.h(x, -n), S = SCHOOL_PLAN, house = (k: keyof typeof S) => new House(K, k, h, S[k]);
+  const h: H = (x, n) => G.h(x, -n), S = SCHOOL_PLAN, house = (k: keyof typeof S) => new House(K, S[k], h);
   house('middle').raise({ eave: 86.9, scale: 20, wings: [{ kind: 'hip', u: [0, 15.2], v: [0, 10.4], eave: 86.9, top: 90.2, sides: [1, 0, 1, 1], c: ROOF, over: .45, trim: WHITE }, along([3.6, 13.9], [5.2, 33.3], 86.9, 90), { kind: 'hip', u: [-2, 15.2], v: [26.2, 40.4], eave: 86.9, top: 92, c: ROOF, over: .45, trim: WHITE }, along([-2, 13.9], [33.3, 60.5], 86.9, 90.1, 0, 1), along([4.8, 9], [55, 63.5], 85.2, 87.2)], look: look(BRICK, heritage) });
   house('north').raise({ eave: 86.9, scale: 20, wings: [{ kind: 'gable', u: [0, 53.4], v: [0, 10.4], eave: 86.9, top: 90.2, c: ROOF, over: .45, trim: '#4a4543' }, { kind: 'flat', u: [42.9, 53.4], v: [10.4, 12], eave: 86.6, top: 86.6, c: '#55595b' }], look: look(NEWER, postwar) });
   house('south').raise({ eave: 86.8, scale: 15, wings: [{ kind: 'hip', eave: 86.8, top: 91.5, c: ROOF, over: .5, trim: '#4a4543' }], look: look('#8e5e50', seventies) });
