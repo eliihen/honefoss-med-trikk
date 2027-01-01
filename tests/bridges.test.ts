@@ -5,7 +5,7 @@ const text = (id: typeof PLAN_ASKS[number]['id']) => (['nb', 'en'] as const).map
 test('every bridge in the plan has one question mark, and Petersøya only over the long one', () => {
   const over = PLAN_ASKS.map(a => a.over as string); expect(over.filter(o => o.startsWith('Petersøya'))).toEqual(['Petersøya bru øst']);
   for (const b of SPANS) expect(over.some(o => b.name[0].startsWith(o)), b.id).toBe(b.id !== 'petersoya-vest');
-  for (const o of over) if (!['Hønefoss bru', 'Eiklibrua', 'Nye Eikli', 'Søndre torv', 'Sagdammen', 'Styggedalskrysset'].includes(o)) expect(BYPLAN_LABELS.find(l => l[2].startsWith(o))?.[2], o).not.toMatch(/tunnel/);
+  for (const o of over) if (!['Hønefoss bru', 'Eiklibrua', 'Nye Eikli', 'Søndre torv', 'Elvelangs opp fossen', 'Styggedalskrysset'].includes(o)) expect(BYPLAN_LABELS.find(l => l[2].startsWith(o))?.[2], o).not.toMatch(/tunnel/);
 });
 const late = (id: string) => id === 'eikli' || id === 'eiklisida';
 test('no question mark today, Eiklibrua and the houses by it from phase 2 only, the pavilion on Søndre torv and the path on Sagdammen from phase 1 with or without the plan, and the others follow the checkbox', () => {

@@ -3,7 +3,7 @@
 export const PLAN_ASKS = [
   { id: 'honefoss', over: 'Hønefoss bru' }, { id: 'petersoya', over: 'Petersøya bru øst' }, { id: 'kvernbergsund', over: 'Kvernbergsund sykkelbru' },
   { id: 'eikli', over: 'Eiklibrua' }, { id: 'krakstad', over: 'Krakstadbrua' }, { id: 'tangent', over: 'Nordre tangent' }, { id: 'rundkjoring', over: 'Nederlandsk rundkjøring' },
-  { id: 'sykkelrute', over: 'Sykkelveien i Kongens gate' }, { id: 'stasjon', over: 'Stasjonstorget' }, { id: 'eiklisida', over: 'Nye Eikli' }, { id: 'elvelangs', over: 'Elvelangs' }, { id: 'gatetun', over: 'Norderhovsgata gatetun' }, { id: 'nordretorg', over: 'Torget på Nordre torg' }, { id: 'sondretorv', over: 'Søndre torv' }, { id: 'sagdammen', over: 'Sagdammen' }, { id: 'e16', over: 'Styggedalskrysset' },
+  { id: 'sykkelrute', over: 'Sykkelveien i Kongens gate' }, { id: 'stasjon', over: 'Stasjonstorget' }, { id: 'eiklisida', over: 'Nye Eikli' }, { id: 'elvelangs', over: 'Elvelangs' }, { id: 'gatetun', over: 'Norderhovsgata gatetun' }, { id: 'nordretorg', over: 'Torget på Nordre torg' }, { id: 'sondretorv', over: 'Søndre torv' }, { id: 'sagdammen', over: 'Elvelangs opp fossen' }, { id: 'e16', over: 'Styggedalskrysset' },
 ] as const;
 export type AskId = typeof PLAN_ASKS[number]['id'];
 /** Eiklibrua carries trams from phase 2, with or without the rest of the plan, and the houses by it come with it. The pavilion on Søndre torv is a gift to the town and not part of the plan, so it shows from phase 1 whatever the checkbox says, and so does Øya with the path on Sagdammen, which has a plan of its own. The junction on E16 comes with Ringeriksbanen (`rail`: is it shown?). The others follow the plan. Nothing shows today, in phase 0. */
