@@ -19,10 +19,10 @@ def level():
     new, lakes, eased = h.copy(), [], np.zeros(n, bool); P = shapely.points(xy)
     for r in pq.read_table(f"{CACHE}/south_water.parquet", columns=["names", "geometry"]).to_pylist():
         if (r["names"] or {}).get("primary") not in BIG: continue
-        g = shapely.make_valid(shapely.transform(shapely.from_wkb(r["geometry"]), lambda p: np.c_[_f.transform(p[:, 0], p[:, 1])] - [E0, N0])); d = shapely.distance(P, g); own = d < .5; eased |= d < EASE
+        g = shapely.make_valid(shapely.transform(shapely.from_wkb(r["geometry"]), lambda p: np.c_[_f.transform(p[:, 0], p[:, 1])] - [E0, N0])); d = shapely.distance(P, g); own = d < .5; joined = np.isin(of, of[own]); eased |= joined & (d < EASE)      # only what hangs together with the lake comes down to it, not a pond nearby
         if np.ptp(h[own]) < .05: continue
         z = round(float(np.median(h[own & (h > 1)])), 1)
-        k = np.clip(d / EASE, 0, 1); k = k * k * (3 - 2 * k); near = (d < EASE) & (h < z + 4); new[near] = z + np.maximum(h[near] - z, 0) * k[near]; new[own] = z; lakes.append((own, z)); print(r["names"]["primary"], z, int(own.sum()), "points, were", np.percentile(h[own], [0, 5, 95, 100]).round(1))
+        k = np.clip(d / EASE, 0, 1); k = k * k * (3 - 2 * k); near = joined & (d < EASE) & (h < z + 4); new[near] = z + np.maximum(h[near] - z, 0) * k[near]; new[own] = z; lakes.append((own, z)); print(r["names"]["primary"], z, int(own.sum()), "points, were", np.percentile(h[own], [0, 5, 95, 100]).round(1))
     main = np.bincount(of).argmax()
     for c in np.unique(of):
         own = of == c; a, b = np.percentile(h[own], [10, 90])

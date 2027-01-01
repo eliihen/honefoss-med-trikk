@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { expect, test } from 'vitest'; import { net, raw } from './load'; import { RS, Sim } from '../src/sim/sim'; import { FRONT, Rail, TRAIN_LEN } from '../src/sim/rail'; import { WalkNet } from '../src/sim/walk'; import { itinerary, planTrip, Spot } from '../src/sim/commute';
+import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { expect, test } from 'vitest'; import { net, raw } from './load'; import { RS, Sim } from '../src/sim/sim'; import { FRONT, Rail, TRAIN_LEN } from '../src/sim/rail'; import { WalkNet } from '../src/sim/walk'; import { itinerary, planTrip, Spot } from '../src/sim/commute'; import { choices } from '../src/sim/timetable';
 const file = (n: string) => gunzipSync(readFileSync(new URL('../public/data/' + n, import.meta.url))), rail = new Rail(JSON.parse(file('rail.json').toString())), b = file('walk.bin'), walk = new WalkNet(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer);
 test('trains run smoothly, keep apart and never touch a tram', () => {
   const n = net(), pts: [number, number, number][] = []; for (const p of Object.values(n.paths)) for (let i = 0; i < p.n; i++) pts.push([p.xyz[i * 3], p.xyz[i * 3 + 1], p.xyz[i * 3 + 2]]); let last = new Map<number, number>(), near = 99;
@@ -25,3 +25,21 @@ test('the planned commute is what the simulated traveller experiences', { timeou
     const planned = z === 'oslo' ? t.train!.dep : t.end; console.log(name, `${((t.end - t.start) / 60).toFixed(0)} min, ${t.rides.map(q => q.svc.id).join('+')}${t.train ? '+train' : ''}, off by ${((s.time - planned) / 60).toFixed(1)} min`); expect(Math.abs(s.time - planned), name).toBeLessThan(z === 'oslo' ? 700 : 420); if (z === 'oslo') expect(r.tid).toBe(t.train!.k); }
 });
 void raw;
+test('a camera can follow a train that is outside the map: it waits near the edge, and moves on smoothly with the train', () => {
+  const O = () => ({ x: 0, y: 0, z: 0 }), k = rail.nextArr(15 * 3600), come = rail.arr(k) - rail.runTimeIn, gone = rail.dep(k) + rail.runTime, edge = rail.atIn(rail.inLen, 0, O()), rest = rail.focus(k, come - 600, O())!;
+  expect(rail.train(k, come - 600)).toBeNull(); expect(rail.train(k, gone + 600)).toBeNull();
+  // near the edge, but inside it, and still there just after the train has come in
+  const d = Math.hypot(rest.x - edge.x, rest.z - edge.z); expect(d).toBeLessThan(1500); expect(d).toBeGreaterThan(300); expect(rail.focus(k, come + 5, O())).toEqual(rest);
+  // never a jump, from half an hour before the train arrives to half an hour after it has left
+  let p = rail.focus(k, rail.arr(k) - 1800, O())!; expect(p).toEqual(rest); for (let t = rail.arr(k) - 1800; t <= rail.dep(k) + 1800; t += .5) { const q = rail.focus(k, t, O())!; expect(q).not.toBeNull(); expect(Math.hypot(q.x - p.x, q.z - p.z)).toBeLessThan(36); p = q; }
+  const out = rail.at(rail.tunnel, 0, O()); expect(Math.hypot(p.x - out.x, p.z - out.z)).toBeLessThan(1500);
+  expect(rail.focus(k, rail.arr(k) - 1801, O())).toBeNull(); expect(rail.focus(k, rail.dep(k) + 1801, O())).toBeNull();
+  // the map shows exactly the trains that can be followed, however often they run
+  const r = new Rail(rail.raw); for (const every of [600, 900, 1800, 3600]) { r.every = every; for (let t = 14 * 3600; t < 16 * 3600; t += 50) { const on = new Set(r.onMap(t).map(x => x.id)); for (let i = 0; i < 160; i++) expect(on.has(i)).toBe(r.underway(i, t)); } }
+  // the time on the card: the front of the train is at the edge then
+  expect(Math.abs(rail.train(k, rail.appears(k))!.s + rail.inLen)).toBeLessThan(36); expect(rail.appears(k)).toBeGreaterThan(rail.arr(k) - 600);
+  // by the edge the camera knows that it waits, also while the train is on its way from the edge to it
+  expect(rest.waits).toBe(true); expect(rail.focus(k, come + 15, O())!.waits).toBe(true); expect(rail.focus(k, rail.arr(k), O())!.waits).toBe(false); expect(p.waits).toBe(true);
+  // at midnight the clock starts again, and the last train, still on its way, goes on in the same place
+  for (const every of choices('train').map(m => m * 60)) { r.every = every; const on = r.onMap(86400); if (every === 1800) expect(on.length).toBe(1); for (const x of on) { const id = r.nextDay(x.id); expect(id, `every ${every} s`).not.toBeNull(); expect(r.focus(id!, 0, O())).toEqual(r.focus(x.id, 86400, O())); } }
+});

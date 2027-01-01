@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { Ground, tileSheet } from '../src/world/terrain';
+import * as THREE from 'three';
+import { Ground, Terrain, terrainData, tileSheet } from '../src/world/terrain';
 
 const raw = (n: string) => gunzipSync(readFileSync(new URL(`../public/data/${n}`, import.meta.url)));
 const b = raw('terrain.bin'), G = new Ground(JSON.parse(raw('meta.json').toString()), b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer);
@@ -17,4 +18,14 @@ test('the light does not jump between two squares of ground', () => {
     same(side(t, 0, m.x0 + (i + 1) * m.tile), side(t + 1, 0, m.x0 + (i + 1) * m.tile)); same(side(t, 2, -(m.y0 + (j + 1) * m.tile)), side(t + m.nt, 2, -(m.y0 + (j + 1) * m.tile)));
   }
   expect(mixed).toBeGreaterThan(10); expect(seen).toBeGreaterThan(1000);
+});
+
+test('the pictures of the ground lie in place, however far each goes into the other', () => {
+  const m = G.m, S = m.south!, ny = m.ny!, data = terrainData(G, true), pic = (rows: number) => new THREE.Texture({ width: m.nt * 128, height: rows * 128 } as unknown as HTMLImageElement);
+  for (const lap of [0, 1]) {
+    const a = pic(ny - S + lap), b = pic(S + lap); new Terrain(G, new THREE.Texture(), a, new THREE.Texture(), data, b);
+    /** Where in the picture a place on the map lies, in rows from its lower edge. */
+    const row = (t: THREE.Texture, r: number, rows: number) => (r / ny * t.repeat.y + t.offset.y) * rows;
+    expect(row(a, ny, ny - S + lap)).toBeCloseTo(ny - S + lap); expect(row(a, S, ny - S + lap)).toBeCloseTo(lap); expect(row(b, 0, S + lap)).toBeCloseTo(0); expect(row(b, S, S + lap)).toBeCloseTo(S);
+  }
 });
