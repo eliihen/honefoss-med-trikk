@@ -1,6 +1,6 @@
-import * as THREE from 'three'; import { CROSS, DECK, DOUBT, ENOUGH, GRIP, HALT, HOME, LOOP, OVER, PART, PARTS, PUDDLE, puddle, RAMP, READY, SERGEANT, SPLASHES, STOMP, THROUGH, WIDE } from '../sim/puddle';
+import * as THREE from 'three'; import { CROSS, DECK, DOUBT, ENOUGH, GRIP, HALT, HOME, LOOP, OVER, PART, PARTS, PUDDLE, puddle, RAMP, READY, rest, SERGEANT, SPLASHES, STOMP, THROUGH, WIDE } from '../sim/puddle';
 import { Bodies, type Pose, stand } from './figure'; import { box, rod, solid, stride, track, wear } from './gags'; import { ball, facing, Stage } from './pranks'; import { skyEnv } from '../world/kit'; import type { Ground } from '../world/terrain'; import type { EN } from '../sim/gags';
-/** The general who will not get wet boots, the engineers who build a bridge over a puddle for it, and the child who does not need one. What happens when is in sim/puddle.ts. */
+/** The general who will not get wet boots, the engineers who lay a bridge over a puddle and salute, and the child who does not need one. What happens when is in sim/puddle.ts. */
 const ss = THREE.MathUtils.smoothstep, mix = THREE.MathUtils.lerp, PI = Math.PI, OLIVE = '#66734a', DARK = '#4a5436', STEEL = '#5d6650', SKIN = ['#ecc3a5', '#a56c48', '#f3d2b8', '#8a5636', '#e7b594', '#f0caa8'], SMALL = .66, CREW = PARTS * 2, G = CREW, S = CREW + 1, WATER = .05, DROPS = 26, LIVE = 4, SPRAY = 1.1;
 const turn = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 /** Both hands at a point straight ahead: up from the feet and forward, as far as the arms go. */
@@ -15,9 +15,9 @@ const piece = (k: number) => {
   return g;
 };
 export class Puddle extends Stage {
-  private men: Bodies; private kid: Bodies; private parts: THREE.Mesh[]; private helmets: THREE.Mesh[] = []; private cap: THREE.Mesh; private coat: THREE.Mesh; private beret: THREE.Mesh; private hat: THREE.Mesh; private skirt: THREE.Mesh; private drops: THREE.InstancedMesh; private rings: THREE.Mesh[]; private M = new THREE.Matrix4();
+  private men: Bodies; private kid: Bodies; private parts: THREE.Mesh[]; private helmets: THREE.Mesh[] = []; private cap: THREE.Mesh; private coat: THREE.Mesh; private beret: THREE.Mesh; private hat: THREE.Mesh; private skirt: THREE.Mesh; private drops: THREE.InstancedMesh; private rings: THREE.Mesh[]; private M = new THREE.Matrix4(); private line: ReturnType<typeof rest>;
   constructor(Gr: Ground, spot: EN, ahead: EN) {
-    super(Gr, spot, ahead); const { mat, stage } = this; this.men = new Bodies(mat, CREW + 2); this.kid = new Bodies(mat, 1); this.kid.group.scale.setScalar(SMALL);
+    super(Gr, spot, ahead); const { mat, stage } = this; this.line = rest(z => this.gy(0, z)); this.men = new Bodies(mat, CREW + 2); this.kid = new Bodies(mat, 1); this.kid.group.scale.setScalar(SMALL);
     for (let i = 0; i < CREW; i++) { this.men.dress(i, { ...track(OLIVE, DARK, SKIN[i]), socks: '#26271f' }); this.helmets.push(solid([ball(.15, 0, .82, -.005, '#56623c', 1, .78, 1.12), rod(.155, .165, .025, 0, .8, -.005, '#47522f', 14), box(.3, .05, .2, 0, .02, 0, '#35382a')], stage, mat)); }
     this.men.dress(G, { ...track('#3f4a34', '#39432f', '#efbfa4', '#e8e4da'), socks: '#121212' }); this.men.dress(S, { ...track('#6f7a4b', '#56613a', '#e7b594', '#7a4a26'), socks: '#1d1d1b' });
     this.kid.dress(0, { ...track('#f2c12e', '#3b62a8', '#f3d2b8', '#d9a44a'), socks: '#d3322d' });
@@ -36,7 +36,7 @@ export class Puddle extends Stage {
   }
   protected draw() {
     const d = puddle(this.time), { t, general: g, child: c } = d, { men } = this, beat = this.time, at = (x: number, z: number) => this.gy(x, z);
-    this.parts.forEach((m, k) => { const p = d.parts[k]; m.position.set(p.x, at(p.x, p.z) + p.y, p.z); });
+    this.parts.forEach((m, k) => { const p = d.parts[k]; m.position.set(p.x, mix(this.line.at(p.z), at(p.x, p.z), ss(-p.x, 0, 2)) + p.y, p.z); m.rotation.x = -Math.atan(this.line.slope); });
     const watch = (x: number, z: number, face: number) => turn(turn(face, facing(c.x - x, c.z - z), d.gape), facing(g.x - x, g.z - z), d.stare);
     d.crew.forEach((m, i) => {
       const o = stand(), near = m.side > 0 ? d.flinch : 0; let face = m.side > 0 ? -PI / 2 : PI / 2; if (m.moving) stride(o, beat * 9 + i, .42, false); hold(o, DECK + .45 + .14 * m.held, GRIP - WIDE / 2, m.held); o.lean = .12 * m.held;
@@ -52,7 +52,7 @@ export class Puddle extends Stage {
       if (still && d.gape > 0 && t > OVER + .7) face = turn(face, facing(c.x - g.x, c.z - g.z), d.gape); if (d.doubt) { const q = t - DOUBT; o.lean = .42 * d.doubt * (1 - ss(q, -.1, .2)); o.arm = [.05, .05]; face = PI + .85 * Math.sin(ss(q, .1, .9) * 2 * PI) * (q > 0 ? 1 : 0); }
       if (g.leap) { o.leg = [1.5, 1.5]; o.knee = [1.5, 1.5]; o.arm = [2.6, 2.6]; o.side = [.5, .5]; o.elbow = [.1, .1]; face = PI; } else if (t > OVER + 14 && t < ENOUGH) { const k = Math.min(1, g.y * 5); o.leg = [.7 * k, .7 * k]; o.knee = [1.3 * k + .2, 1.3 * k + .2]; o.arm = [2.3 + .5 * Math.sin(beat * 9), 2.3 - .5 * Math.sin(beat * 9)]; o.side = [.6, .6]; o.lean = 0; face = turn(PI, facing(c.x - g.x, c.z - g.z), .7); }
       if (t >= ENOUGH && t < ENOUGH + 1.3) { salute(o, ss(t, ENOUGH + .1, ENOUGH + .35) * (1 - ss(t, ENOUGH + .9, ENOUGH + 1.2))); face = PI; }
-      men.place(G, g.x, at(g.x, g.z) + g.y, g.z, face, o); wear(this.cap, men, G); wear(this.coat, men, G);
+      men.place(G, g.x, mix(at(g.x, g.z), this.line.at(g.z), g.on) + g.y, g.z, face, o); wear(this.cap, men, G); wear(this.coat, men, G);
     }
     { // the sergeant directs the work, and has to hold on to the beret when it splashes
       const o = stand(), [x, z] = SERGEANT, work = ss(t, 6, 6.4) * (1 - ss(t, READY - .5, READY - .1)), back = ss(t, ENOUGH + 1.5, ENOUGH + 2) * (1 - ss(t, HOME, HOME + .6)), despair = ss(t, STOMP + 5.6, STOMP + 6) * (1 - ss(t, ENOUGH - .2, ENOUGH + .2)); let face = facing(g.x - x, g.z - z);

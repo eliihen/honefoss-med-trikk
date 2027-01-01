@@ -12,6 +12,8 @@ export const PARTS = 3, PART = 2, WIDE = 1.6, DECK = .34, RAMP = 1, LIFT = .14, 
 export const SERGEANT: XZ = [-2.9, -4.9], partZ = (k: number) => (k - (PARTS - 1) / 2) * PART;
 const TRIP = 5.4, out = (k: number) => CARRY + k * 1.5, back = (k: number) => CLEAR + (PARTS - 1 - k) * .7;
 /** Height of the way across at z, when the bridge is there. */
+/** What the whole bridge rests on: one straight line from end to end, whatever the ground does under it. h is the height of the ground along the middle. */
+export const rest = (h: (z: number) => number) => { const e = PARTS * PART / 2, a = h(-e), slope = (h(e) - a) / (2 * e); return { slope, at: (z: number) => a + slope * (z + e) }; };
 export const deck = (z: number) => DECK * clamp((PARTS * PART / 2 + RAMP - Math.abs(z)) / RAMP);
 /** One part: where it is, how high it is held, and how fast it is carried. */
 export function part(k: number, t: number) {
@@ -36,7 +38,7 @@ export function puddle(time: number) {
   const [gx, gz] = general(t), [cx, cz] = child(t), flying = clamp((t - LEAP) / (LAND - LEAP)), parts = Array.from({ length: PARTS }, (_, k) => part(k, t));
   return { t, parts,
     /** two to each part, one on either side of it and always facing it */ crew: parts.flatMap(p => [-1, 1].map(s => ({ x: p.x + s * GRIP, z: p.z, held: p.held, moving: p.moving, side: s, wet: wet(p.x + s * GRIP, p.z) }))),
-    general: { x: gx, z: gz, ...vel(general), /** above the ground */ y: (Math.abs(gx) < WIDE / 2 && t > CROSS - 1 && t < RUN + .6 ? deck(gz) : 0) + 1.1 * 4 * flying * (1 - flying) + .3 * hop(t, ...jumps), leap: flying > 0 && flying < 1 ? 1 : 0 },
+    general: { x: gx, z: gz, ...vel(general), /** above the ground */ on: Math.abs(gx) < WIDE / 2 && t > CROSS - 1 && t < RUN + .6 ? deck(gz) / DECK : 0, y: (Math.abs(gx) < WIDE / 2 && t > CROSS - 1 && t < RUN + .6 ? deck(gz) : 0) + 1.1 * 4 * flying * (1 - flying) + .3 * hop(t, ...jumps), leap: flying > 0 && flying < 1 ? 1 : 0 },
     child: { x: cx, z: cz, ...vel(child), y: .28 * Math.max(...hops.map(h => hop(t, ...h))) },
     /** the general points at the water */ point: ss(t, POINT, POINT + .4) * (1 - ss(t, CARRY - .7, CARRY - .2)), salute: ss(t, READY, READY + .4) * (1 - ss(t, OVER - .6, OVER - .1)), /** everyone follows the child */ gape: ss(t, CHILD + 1.4, CHILD + 2.2) * (1 - ss(t, DOUBT - .6, DOUBT)), /** and then looks at the general */ stare: ss(t, DOUBT - .6, DOUBT) * (1 - ss(t, CLEAR - .5, CLEAR)),
     /** a look down at the boots, then to both sides */ doubt: ss(t, DOUBT - .9, DOUBT - .4) * (1 - ss(t, RUN - .2, RUN)), /** spray on those nearest */ flinch: ss(t, LAND, LAND + .12) * (1 - ss(t, LAND + .9, LAND + 1.5)) };
