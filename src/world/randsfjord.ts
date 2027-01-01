@@ -95,7 +95,7 @@ export class Randsfjord extends Place {
   }
   private yard() {
     const K = this.K, P = frame(CHURCH_AT, [Math.cos(CHURCH_DIR), Math.sin(CHURCH_DIR)]), G = this.G, STONE = ['#54565a', '#8f8c86', '#70605c', '#a5a29b', '#3f4145', '#7c7f80'].map(c => new THREE.Color(c)), BED = new THREE.Color('#5b4a3a');
-    surface(K, G, [[15.6, -4.6], [19, -4.6], [19, 5.4], [15.6, 5.4]].map(([u, v]) => { const q = P(u, v, 0); return [q[0], q[1]] as P2; }), '#8d8b86', 'concrete', .07);
+    surface(K, G, [[15.6, -4.6], [19, -4.6], [19, 5.4], [15.6, 5.4]].map(([u, v]) => { const q = P(u, v, 0); return [q[0], q[1]] as P2; }), '#8d8b86', 'concrete', .12);
     // gravestones without names, a flower bed or a few flowers before some of them
     for (const [x, n, r] of graves()) { const z = G.h(x, -n), k = Math.floor(r * 97), w = .5 + (k % 5) * .09, h = .55 + (k % 7) * .09, c = STONE[k % 6]; K.solid.box(x, z - .1, -n, .24, .1 + h, w, CHURCH_DIR, c); if (k % 3 === 0) { const q = [x + Math.cos(CHURCH_DIR) * .5, n + Math.sin(CHURCH_DIR) * .5]; K.solid.box(q[0], G.h(q[0], -q[1]) - .05, -q[1], .6, .12, w, CHURCH_DIR, BED); if (k % 2) K.solid.box(q[0], G.h(q[0], -q[1]) + .05, -q[1], .24, .16, w * .55, CHURCH_DIR, new THREE.Color(['#d9b63c', '#c25a63', '#e8e4da'][k % 3 + (k % 5 > 2 ? 1 : 0)])); } }
     // the white fence on the edge of the bank
