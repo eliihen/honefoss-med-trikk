@@ -81,6 +81,7 @@ function pipeplassen(K: Kit, G: Ground, greenery: Foliage): Spot[] {
   const rings = [1.6, 1.85, 2.15, 2.5, 2.95, 3.5, 4.2, 5, 6, 7]; while (rings.at(-1)! < 22.9) rings.push(rings.at(-1)! + .7); while (rings.at(-1)! < 52) rings.push(rings.at(-1)! + 1.5);
   const FIELD = ['#b9b2a8', '#a8a198', '#c6beb3', '#b0aaa1', '#9f9990'].map(c => new THREE.Color(c)), KLINKER = ['#c4a284', '#b99679', '#cbad90', '#b08d73'].map(c => new THREE.Color(c)), RED = new THREE.Color('#a87560');
   const normal = ([x, n]: P2): P3 => { const e = .12, a = (top(x + e, n) - top(x - e, n)) / (2 * e), b = (top(x, n + e) - top(x, n - e)) / (2 * e), L = Math.hypot(a, b, 1); return [-a / L, -b / L, 1 / L]; };
+  const known = new Map<string, { v: P3; N: P3 }>(), corner = (q: P2) => { const k = q.join(); let c = known.get(k); if (!c) known.set(k, c = { v: [q[0], q[1], top(...q)], N: normal(q) }); return c; };      // cells share their corners
   for (let i = 0; i + 1 < rings.length; i++) {
     const r0 = rings[i], r1 = rings[i + 1], field = Math.floor((i - rings.findIndex(r => r > 22.9)) / 6);
     let strip = 0;
@@ -89,7 +90,7 @@ function pipeplassen(K: Kit, G: Ground, greenery: Foliage): Spot[] {
       const cell: P2[] = [dir(s, r0), dir(s, r1), dir(s + 1, r1), dir(s + 1, r0)], near = cell.map(p => inside(...p, SQUARE)); let p = cell;
       if (near.some(b => !b)) { p = clip(SQUARE, cell); if (p.length < 3 || area(p) < .002) continue; }
       const brick = strip > (r0 - 15.5) / 7.4, c = brick ? pick(KLINKER).clone().lerp(RED, Math.max(0, Math.min(1, (8 - r0) / 5))) : FIELD[(field * 2 + 7 + Math.floor((s + field * 11) / 22) * 3) % FIELD.length];
-      const v = p.map((q): P3 => [q[0], q[1], top(...q)]), N = p.map(normal), foot = p === cell && r1 <= 7, len = (r: number) => (r + 4.2 * (1 - Math.exp(-(r - 1.6) / 1.25))) / 2, uv: P2[] = foot ? [[s / 15, len(r0)], [s / 15, len(r1)], [(s + 1) / 15, len(r1)], [(s + 1) / 15, len(r0)]] : p.map(q => [q[0] / 2, q[1] / 2]);
+      const P = p.map(corner), v = P.map(c => c.v), N = P.map(c => c.N), foot = p === cell && r1 <= 7, len = (r: number) => (r + 4.2 * (1 - Math.exp(-(r - 1.6) / 1.25))) / 2, uv: P2[] = foot ? [[s / 15, len(r0)], [s / 15, len(r1)], [(s + 1) / 15, len(r1)], [(s + 1) / 15, len(r0)]] : p.map(q => [q[0] / 2, q[1] / 2]);
       for (const [a, b, d] of p === cell ? [[0, 1, 2], [0, 2, 3]] : THREE.ShapeUtils.triangulateShape(p.map(q => new THREE.Vector2(...q)), [])) K.tri(brick ? 'brick' : 'plain', v[a], v[b], v[d], c, [uv[a], uv[b], uv[d]], [N[a], N[b], N[d]]);
     }
   }
