@@ -1,6 +1,7 @@
 import { out, pictures } from './info'; import type { Lang } from './text';
 /** What the windows with facts from the plans share: the municipality's documents, quotes from them, pictures and photo credits. */
 export const K = 'https://www.ringerike.kommune.no/', AREAL = `${K}globalassets/bilder-blokker-og-filarkiv/bilder-og-dokumenter/samfunn/areal-og-byplan/`, PLANS = `${AREAL}byplan/`, MOBILITY = `${K}contentassets/892db26a59fc42909250684ab52e19c7/`;
+const OYA = `${AREAL}pagaende-planprosesser/vedtatte-planer/387-oya---vedtatt-reguleringsplan/`;
 export const DOC = {
   plan: [`${PLANS}planbeskrivelse---431-omraderegulering-honefoss.pdf`, 0, 'Byplanen, planbeskrivelsen', 'City plan, plan description'],
   study: [`${PLANS}konsekvensutredning---431-omraderegulering-honefoss.pdf`, 2, 'Byplanen, konsekvensutredningen', 'City plan, impact assessment'],
@@ -17,6 +18,10 @@ export const DOC = {
   e16: ['https://www.nyeveier.no/media/2ezdaaku/planbeskrivelse-med-konsekvensutredning-mars-2020-e16-ringerike.pdf', 0, 'Reguleringsplanen for Ringeriksbanen og E16, planbeskrivelsen, 2020', 'Zoning plan for the Ringerike Line and E16, plan description, 2020'],
   e16map: ['https://www.nyeveier.no/media/hlaoscih/plankart-ringerike-kommune-mars-2020-e16-ringerike.pdf', 0, 'Plankartet for Ringerike, 2020', 'Plan map for Ringerike, 2020'],
   e16hole: ['https://www.nyeveier.no/media/shvjcrk3/plankart-hole-kommune-mars-2020-e16-ringerike.pdf', 0, 'Plankartet for Hole, 2020', 'Plan map for Hole, 2020'],
+  oyaRules: [`${OYA}reguleringsbestemmelser---387-oya.pdf`, 1, 'Reguleringsplanen for Øya, bestemmelsene, 2026', 'Zoning plan for Øya, provisions, 2026'],
+  oyaPlan: [`${OYA}planbeskrivelse---387-oya.pdf`, 1, 'Reguleringsplanen for Øya, planbeskrivelsen, 2026', 'Zoning plan for Øya, plan description, 2026'],
+  oyaCase: [`${OYA}moteprotokoll---vedtak-av-plan---387-detaljregulering-for-oya.pdf`, 0, 'Saken om Øya i kommunestyret 7. mai 2026', 'The Øya case in the city council, 7 May 2026'],
+  oyaBook: [`${OYA}illustrasjonshefte.pdf`, 0, 'Illustrasjonsheftet for Øya', 'The illustration booklet for Øya'],
 } as const; type Doc = keyof typeof DOC;
 /** Pages are numbered as printed; the files have a few pages in front. */
 export const quote = (l: Lang, text: string, d: Doc, page: number) => { const [href, before, nb, en] = DOC[d]; return `<blockquote><p>${l === 'nb' ? `«${text}»` : `“${text}”`}</p><footer>${out(`${href}#page=${page + before}`, l === 'nb' ? `${nb}, side ${page}` : `${en}, page ${page}`)}</footer></blockquote>`; };
@@ -39,6 +44,7 @@ export const { fig, card } = pictures('bruer', {
   'gt-modell': [1280, 720], 'gt-plan': [1000, 667], 'gt-gate': [1000, 750], 'gt-2004': [1000, 750],
   'nt-modell': [1280, 720], 'nt-plan': [1000, 600], 'nt-torv': [1000, 750],
   'so-modell': [1280, 720], 'so-plan': [1000, 750], 'so-kveld': [1280, 720], 'so-fontene': [960, 720], 'so-1952': [960, 682],
+  'sa-modell': [1280, 720], 'sa-utsikt': [1280, 720], 'sa-plan': [1000, 600], 'sa-skisse': [1000, 563],
   'e16-modell': [1280, 720], 'e16-ve': [1280, 720], 'e16-sor': [1280, 720], 'e16-plan': [1000, 521], 'e16-sorum': [907, 434],
   'ta-modell': [1280, 720], 'ta-kart': [900, 847], 'ta-1909': [1000, 667], 'ta-bru': [1000, 750],
 });

@@ -3,6 +3,8 @@ import { frame, Kit, type P2, type P3, type Paint } from './kit';
 import { Foliage, leafMaterial } from './plants';
 import type { Ground } from './terrain';
 import { lloydsSquares } from './lloydsSquares';
+import { oya } from './oya';
+import { oyaClear } from './oyaplan';
 
 // Plan 387 (Øya), ETRS89 / UTM 32N. Coordinates are metres relative to the
 // model origin (569786, 6670830), traced from the grid on slide 9 of the proposal.
@@ -18,7 +20,7 @@ const inPolygon = (x: number, n: number, poly: P2[]) => {
   }
   return inside;
 };
-export const developmentClear = (x: number, z: number) => inPolygon(x, -z, OYA) || inPolygon(x, -z, LLOYDS);
+export const developmentClear = (x: number, z: number) => inPolygon(x, -z, OYA) || oyaClear(x, -z) || inPolygon(x, -z, LLOYDS);
 
 type SiteFrame = ReturnType<typeof frame>;
 type Style = 'housing' | 'office' | 'hall' | 'corner';
@@ -121,69 +123,16 @@ export function mass(K: Kit, G: Ground, F: SiteFrame, tiers: Storeys[], style: S
     h, h + 1.2, 'plain', '#9b9990', 'plain', '#858780');
 }
 
-function plantedCourt(K: Kit, G: Ground, foliage: Foliage, center: P2, rx: number, rn: number, tree = true) {
-  const [x, n] = center;
-  const ring = Array.from({ length: 16 }, (_, i): P2 => [x + rx * Math.cos(i * Math.PI / 8), n + rn * Math.sin(i * Math.PI / 8)]);
-  surface(K, G, ring, '#71845d', 'plain', .24);
-  const y = G.h(x, -n) + .15;
-  if (tree) foliage.tree(x, y, -n, 7.6, Math.min(3.6, rx * .88), 1000, { leaf: '#8a9b66', clusters: 18, card: .5 });
-  for (let i = 0; i < 7; i++) {
-    const a = i * Math.PI * 2 / 7, px = x + Math.cos(a) * rx * .62, pn = n + Math.sin(a) * rn * .62;
-    foliage.bush(px, G.h(px, -pn) + .16, -pn, .7, .7, i % 2 ? '#677c49' : '#9b9c66');
-  }
-}
-
 export function bench(K: Kit, G: Ground, x: number, n: number, angle = 0) {
   const F = frame([x, n], [Math.cos(angle), Math.sin(angle)]), y = G.h(x, -n) + .12;
   K.bx(F, -1, 1, -.23, .25, y + .42, y + .53, 'wood', '#a7794b');
   for (const u of [-.77, .77]) K.bx(F, u - .09, u + .09, -.17, .17, y, y + .44, 'plain', '#514c45', null);
 }
 
-/** Øyaparken's adopted site limits and the 2026 concept massing. */
-function oya(K: Kit, G: Ground, greenery: Foliage) {
-  surface(K, G, OYA, '#bcb5a7');
-  // The western commercial building is the taller, gridded volume behind A7.
-  const west = frame([-286, 21], [1, -.12]);
-  mass(K, G, west, [{ x: 0, n: 0, w: 30, d: 25, floors: 2, color: '#d2c4ad' },
-    { x: 2, n: 2, w: 26, d: 23, floors: 7, color: '#ddd4c4' }], 'office', 3.55);
-
-  // Residential blocks graduate towards the street. Each has a lower street wing,
-  // upper setbacks, balconies and a shared planted passage between the neighbours.
-  const row = frame([-239, 0], [1, -.075]);
-  const housing: { tiers: Storeys[] }[] = [
-    { tiers: [{ x: 0, n: 18, w: 19, d: 24, floors: 4, color: '#dfd5c5' }, { x: 2, n: 25, w: 16, d: 17, floors: 3, color: '#e2d9cb' }] },
-    { tiers: [{ x: 25, n: 3, w: 21, d: 22, floors: 4, color: '#cbb99e' }, { x: 29, n: 12, w: 17, d: 13, floors: 3, color: '#ded7c7' }] },
-    { tiers: [{ x: 25, n: 32, w: 21, d: 15, floors: 4, color: '#d9cebc' }, { x: 29, n: 34, w: 17, d: 13, floors: 3, color: '#e1d8c8' }] },
-    { tiers: [{ x: 53, n: -6, w: 24, d: 23, floors: 4, color: '#d4c4b3' }, { x: 56, n: 2, w: 20, d: 15, floors: 3, color: '#e4d9ca' }] },
-    { tiers: [{ x: 54, n: 24, w: 23, d: 16, floors: 5, color: '#b0775b' }, { x: 58, n: 27, w: 19, d: 13, floors: 2, color: '#dbcbbb' }] },
-    { tiers: [{ x: 85, n: -18, w: 23, d: 22, floors: 3, color: '#dfd8ca' }, { x: 87, n: -9, w: 21, d: 13, floors: 2, color: '#c9c2b2' }, { x: 92, n: -6, w: 16, d: 10, floors: 2, color: '#e3d9c9' }] },
-    { tiers: [{ x: 84, n: 11, w: 24, d: 17, floors: 4, color: '#d1bc9f' }, { x: 90, n: 14, w: 18, d: 14, floors: 3, color: '#dacdbc' }] },
-  ];
-  for (const block of housing) mass(K, G, row, block.tiers, 'housing', 3.15);
-
-  // Smaller riverside service/office volume in the F/K/T3 area of the plan.
-  const river = frame([-186, 54], [1, -.07]);
-  mass(K, G, river, [{ x: 0, n: 0, w: 22, d: 16, floors: 2, color: '#b0775b' }], 'office', 3.65);
-
-  // The conserved A7 and chimney building sit in open, pedestrian-oriented squares.
-  // Slide 17 depicts a shallow water channel, cobbles, planting and a public meeting place.
-  const court: P2[] = [[-203, -47], [-188, -51], [-151, -47], [-132, -39], [-133, -29], [-162, -28], [-191, -32]];
-  surface(K, G, court, '#a49c91', 'pavers', .21);
-  const path: P2[] = [[-197, -45], [-192, -46], [-183, -39], [-177, -32], [-178, -30], [-185, -37]];
-  surface(K, G, path, '#79979a', 'plain', .27);
-  for (const [x, n, w, d] of [[-273, 7, 4, 3], [-263, -4, 4, 3], [-247, -26, 4, 3], [-235, -34, 4, 3], [-224, -42, 4, 3],
-    [-209, -48, 4, 3], [-190, -47, 4, 3], [-150, -45, 4, 3], [-136, -37, 3, 3], [-130, -19, 3, 4],
-    [-218, 26, 2.6, 4], [-192, 8, 2.6, 4], [-190, 29, 2.6, 4], [-162, 3, 2.6, 4], [-161, 22, 2.6, 4],
-    [-211, -16, 3, 3], [-192, -23, 3, 3], [-155, -30, 3, 3]]) {
-    plantedCourt(K, G, greenery, [x, n], w, d);
-    bench(K, G, x + 1.2, n - d - .65);
-  }
-}
-
 /** Lloyds, after the render seen from Hønefoss bru: a slender terracotta-framed tower by the falls,
  *  a long glass hall with bronze fins and a copper edge running through it, a brick arcade under the hall
  *  and a brick base on columns over the rocks. Frame F: u runs north along the old gable facade, v runs west. */
-function lloyds(K: Kit, G: Ground, greenery: Foliage) {
+function* lloyds(K: Kit, G: Ground, greenery: Foliage) {
   const F = frame([-48, 16.9], [6.1, 77.6]), at = (u: number, v: number) => xy(F(u, v, 0));
   const TERRA = '#9b5139', TERRA2 = '#8a4532', BRICK = '#7f4331', COPPER = '#6f9c88', FIN = '#2f2a27';
   const T0 = 77.0, A1 = 80.6, H0 = 81.2, H1 = 89.6, TOP = 121.5;   // terrace at street level, arcade top, hall floor (just behind the gable roofs) and roof, tower top (lowered from kote 128.5 in the plan)
@@ -284,7 +233,7 @@ function lloyds(K: Kit, G: Ground, greenery: Foliage) {
 /** Øya goes into K; Lloyds into L, so it can be swapped for the buildings standing there today. */
 export function* buildDevelopments(K: Kit, G: Ground, L: Kit) {
   for (const [kit, build] of [[K, oya], [L, lloyds]] as const) {
-    const foliage = new Foliage(); build(kit, G, foliage); yield;
+    const foliage = new Foliage(); yield* build(kit, G, foliage); yield;
     const trees = new THREE.Mesh(foliage.geometry(), leafMaterial()); trees.castShadow = true; kit.group.add(trees); yield;
   }
 }
