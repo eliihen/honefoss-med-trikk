@@ -25,6 +25,10 @@ test('at Ve there is room under E16 for rv. 7 and Bergensbanen, and under both b
   const rail = (json('lines.json').rails as [number, number[]][]).map(r => Array.from({ length: r[1].length / 2 }, (_, i) => [r[1][2 * i] / 10, r[1][2 * i + 1] / 10])), cross = (p: number[]) => rail.some(q => q.some((u, i) => { const v = q[i + 1] ?? u, dx = v[0] - u[0], dn = v[1] - u[1], f = Math.max(0, Math.min(1, ((p[0] - u[0]) * dx + (p[1] - u[1]) * dn) / (dx * dx + dn * dn || 1))); return Math.hypot(u[0] + dx * f - p[0], u[1] + dn * f - p[1]) < 3; }));
   for (const p of dense(road('SG'), 2)) { const z = on(dense(road('R7'), 2), p); if (z !== null) { b++; expect(p[0] > SORUM.x0 && p[0] < SORUM.x1).toBe(true); expect(p[2] - 1.25 - z).toBeGreaterThan(5); } if (p[0] < -2100 && cross(p)) { b++; expect(p[2] - 1.25 - g(p[0], p[1])).toBeGreaterThan(6.3); } } expect(b).toBeGreaterThan(5);
 });
+test('trains run all the way to the southern edge of the map, both ways', () => {
+  const m = json('meta.json'), end: Record<string, number> = {}; for (let t = 36600; t < 36600 + 2 * R.every; t += .5) for (const x of R.all(t)) for (let u = 10; u < 211; u += 21) { const s = x.s - u; if (!R.hidden(x, s)) end[x.state] = Math.min(end[x.state] ?? 1e9, -R.pos(x, s, 0, { x: 0, y: 0, z: 0 }).z); }
+  for (const way of ['in', 'out']) expect(end[way] - m.y0, way).toBeLessThan(30);
+});
 test('E16 has no pier in the water', () => {
   const b = file('water.bin'), d = new DataView(b), n = d.getUint32(0, true), ni = d.getUint32(4, true), xy = new Int32Array(b, 8, n * 2), ix = new Uint32Array(b, 8 + n * 10 + (n % 2 ? 2 : 0), ni), tri: number[][][] = [];
   for (let t = 0; t < ni; t += 3) { const q = [0, 1, 2].map(k => [xy[ix[t + k] * 2] / 10, xy[ix[t + k] * 2 + 1] / 10]); if (q.some(p => p[1] < -4480 && p[0] > -2500 && p[0] < -1500)) tri.push(q); }
