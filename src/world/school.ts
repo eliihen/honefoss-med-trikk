@@ -58,15 +58,15 @@ function curtainWall(K:Kit,outline:P2[],low:number,high:number,upper:boolean) {
     const a=outline[i],b=outline[(i+1)%outline.length];
     paintedWall(K,a,b,low,high,(g,w)=>{
       const h=high-low,bays=Math.max(1,Math.round(w/(upper?1.9:1.5))),step=w/bays;
-      g.rect(0,0,w,h,upper?'#334b58':'#23363d');
+      g.rect(0,0,w,h,upper?'#3d4a48':'#1d2b2f');
       for(let j=0;j<bays;j++) {
         const x=j*step+.07,wide=step-.14;
         if(upper) {
-          g.win(x,.26,wide,h-.48,{frame:'#3b4b54',fw:.035,cols:1,rows:2,glass:j%4===1?'#65818e':'#3c5865',bar:'#293c46',lit:.25});
-          // Lighter openable panels sit within the lower horizontal window band.
-          if(j%5!==4 && j%5!==3)g.win(x+.10,.33,wide-.20,1.15,{frame:'#34444d',fw:.035,cols:1,rows:1,glass:'#809aa8',lit:.35});
+          // Grey-green glass panels, with clear windows in groups along the lower half.
+          g.rect(x,.12,wide,h-.24,['#5c6d69','#647571','#56665f','#60716c'][j%4]);
+          if(j%6<4)g.win(x+.05,.33,wide-.10,1.35,{frame:'#2f3a3b',fw:.05,cols:1,rows:1,glass:'#7f97a1',lit:.35});
         } else {
-          g.win(x,.16,wide,h-.31,{frame:'#20282c',fw:.045,cols:1,rows:1,glass:j%3===1?'#354e58':'#273b45',bar:'#273a42',lit:.44});
+          g.win(x,.16,wide,h-.31,{frame:'#20282c',fw:.045,cols:1,rows:1,glass:j%3===1?'#2c3f45':'#203036',bar:'#273a42',lit:.44});
         }
         g.rect(j*step,0,.055,h,'#202b30');
       }
@@ -109,37 +109,20 @@ function extension(K:Kit) {
   K.bx(F,20.8,24.7,23.1,26.6,top,top+1.25,'plain','#5b6264','plain','#4a5051');
 
   // The glazed vertical link meets the historic brick building along its mapped wall.
-  const link=rect(31.4,40.11,9.03,29.07);
-  curtainWall(K,link,ground,top,true);
-  for(const h of [81.3,85.7,90.1])K.bx(F,31.42,40.08,29.08,29.14,h-.10,h+.10,'plain','#383e40',null);
+  // The laser scan has its roof at 85.5, level with the eaves of the old wing.
+  const linkTop=85.5, link=rect(31.4,40.11,9.03,29.07);
+  // Glass from floor to roof in two storeys, unlike the panelled top floor.
+  for(let i=0;i<link.length;i++)paintedWall(K,link[i],link[(i+1)%link.length],ground,linkTop,(g,w)=>{
+    g.rect(0,0,w,linkTop-ground,'#1d2b2f');
+    const n=Math.max(1,Math.round(w/1.5)),b=w/n;
+    for(const [y,h] of [[.12,4.02],[4.36,3.94]])for(let j=0;j<n;j++)g.win(j*b+.05,y,b-.1,h,{frame:'#20282c',fw:.04,cols:1,rows:1,glass:j%3===1?'#2f453f':'#22362f',lit:.5});
+  },20);
+  K.flat('plain',points(link),linkTop,'#62686b');
+  for(const h of [81.3])K.bx(F,31.42,40.08,29.08,29.14,h-.10,h+.10,'plain','#383e40',null);
   const e=F(33.1,29.15,0),f=F(39.4,29.15,0);
   K.wall(xy(e),[f[0]-e[0],f[1]-e[1]],[[0,ground],[6.3,ground],[6.3,ground+3.3],[0,ground+3.3]],g=>{
     g.rect(0,0,6.3,3.3,'#203039');g.win(.2,.05,2.8,2.65,{frame:'#697478',cols:2,rows:1,glass:'#344d59'});g.win(3.25,.05,2.8,2.65,{frame:'#697478',cols:2,rows:1,glass:'#344d59'});g.text('A3',1.55,3.0,.34,'#e0e8e6');g.text('B2',4.7,3.0,.34,'#e0e8e6');
   },27);
-}
-
-function heritageCourtWall(K:Kit) {
-  // The existing wing faces the plaza. Its mapped wall is shared with the
-  // earlier hand-built historic model, so the detail surface stays just outside it.
-  const base=76,eave=87.9;
-  for(const [a,d] of [[[61.5,-501.9],[-8.1,29.0]],[[56,-506.8],[5.5,4.9]],[[51,-504.9],[5,-1.9]],[[46.2,-454.1],[-2.8,10.0]]] as [P2,P2][]) {
-    const W=Math.hypot(...d),H=frame(a,d),p=H(0,-.16,0),q=H(W,-.16,0);
-    K.wall(xy(p),[q[0]-p[0],q[1]-p[1]],[[0,base],[W,base],[W,eave],[0,eave]],g=>{
-      const trim='#e0d9cc';g.brick('#965f53');g.rect(0,0,W,2.0,trim);g.rect(0,6.02,W,.53,trim);g.rect(0,11.2,W,.7,trim);
-      for(let x=.9;x<W-1.6;x+=2.6)for(const y of [2.5,7.0])g.win(x,y,1.6,2.82,{arch:.18,fw:.17,frame:trim,cols:2,rows:3,glass:'#596970',sill:true});
-      for(let x=.5;x<W-.3;x+=.63)g.rect(x,10.9,.25,.42,trim);
-    },30);
-  }
-  // Give the courtyard-facing wing its characteristic pitched slate roof.
-  const u0=34.9,u1=50.7,v0=39.55,v1=59.1,R=92.15,m=(u0+u1)/2;
-  K.quad('slate',F(u0,v0,eave),F(u0,v1,eave),F(m,v1-3.0,R),F(m,v0+3.0,R),'#535358');
-  K.quad('slate',F(u1,v1,eave),F(u1,v0,eave),F(m,v0+3.0,R),F(m,v1-3.0,R),'#535358');
-  K.tri('slate',F(u0,v0,eave),F(m,v0+3.0,R),F(u1,v0,eave),new THREE.Color('#535358'));
-  K.tri('slate',F(u1,v1,eave),F(m,v1-3.0,R),F(u0,v1,eave),new THREE.Color('#535358'));
-  for(let v=45;v<=53;v+=2.2) {
-    const h=(u:number)=>eave+(R-eave)*(u-u0)/(m-u0)+.035;
-    K.quad('glass',F(u0+3,v,h(u0+3)),F(u0+5,v,h(u0+5)),F(u0+5,v+1.65,h(u0+5)),F(u0+3,v+1.65,h(u0+3)),'#5c7381');
-  }
 }
 
 function courtyard(K:Kit,G:Ground) {
@@ -179,5 +162,5 @@ function courtyard(K:Kit,G:Ground) {
 }
 
 export function buildModernSchool(K:Kit,G:Ground) {
-  extension(K);heritageCourtWall(K);courtyard(K,G);
+  extension(K);courtyard(K,G);
 }
