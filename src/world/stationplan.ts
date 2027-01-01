@@ -1,4 +1,4 @@
-import type { Rail } from '../sim/rail'; import type { P2 } from './kit';
+import type { Rail } from '../sim/rail'; import type { P2 } from './kit'; import { stablingMakesWay } from '../sim/stabling';
 /** Where the new Hønefoss station goes: outlines and levels only, no drawing. It exists only together with Ringeriksbanen.
  *  Based on the FRE16 plan (station hall and square at about +91.5, tracks at +97, footbridge, commuter car park at +105) with the 250 m platforms of track plan v7 in plan 529. */
 export const inside = (x: number, n: number, p: P2[]) => { let r = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > n) !== (p[j][1] > n) && x < (p[j][0] - p[i][0]) * (n - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) r = !r; return r; };
@@ -14,8 +14,8 @@ const box = (x0: number, x1: number, n0: number, n1: number): P2[] => [[x0, n0],
 export const BRIDGE: P2[] = [[-730, -34], [-619, 49.6]];
 const nearLine = (x: number, n: number, p: P2[], r: number) => { for (let i = 0; i + 1 < p.length; i++) { const [a, b] = [p[i], p[i + 1]], dx = b[0] - a[0], dn = b[1] - a[1], f = Math.max(0, Math.min(1, ((x - a[0]) * dx + (n - a[1]) * dn) / (dx * dx + dn * dn))); if (Math.hypot(x - a[0] - dx * f, n - a[1] - dn * f) < r) return true; } return false; };
 export const DRIVEWAY: P2[] = [[-684, 21.5], [-684, 2], [-688, -16], [-694, -24], [-700, -27]];
-/** Trees and parked cars that make way for the station (scene coordinates). */
-export const stationMakesWay = (x: number, z: number) => { const n = -z; if (x < -875 || x > -375 || n < -82 || n > 118) return false;
+/** Trees and parked cars that make way for the station and for the train parking at Tolpinrud (scene coordinates). */
+export const stationMakesWay = (x: number, z: number) => { if (stablingMakesWay(x, z)) return true; const n = -z; if (x < -875 || x > -375 || n < -82 || n > 118) return false;
   return inside(x, n, SQUARE) || inside(x, n, TERRACE) || inside(x, n, box(LOT.x0 - 3, LOT.x1 + 3, LOT.n0 - 3, -22)) || inside(x, n, box(-730, -698, -32, -22)) || nearLine(x, n, BRIDGE, 5) || nearLine(x, n, DRIVEWAY, 5); };
 /** Sidings that are taken up for the new island platform and the car park (OpenStreetMap ways 34, 35, 50 and 100 in lines.json order), each from switch to switch. The east end of way 34 stays: it joins the southern track to the main line. */
 const GONE: P2[][] = [
