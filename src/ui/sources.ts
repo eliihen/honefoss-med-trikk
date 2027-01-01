@@ -14,6 +14,8 @@ export const DOC = {
   grove: [`${AREAL}pagaende-planprosesser/planer-pa-horing/497-schjongslunden/03.-planbeskrivelse.pdf`, 0, 'Detaljplan for Schjongslunden, 2025', 'Detailed plan for Schjongslunden, 2025'],
   owned: [`${K}globalassets/bilder-blokker-og-filarkiv/bilder-og-dokumenter/presentasjoner-fra-politiske-moter/2026/2026.05.14-utviklingsplan---formannskapets-strategiseminar-002.pdf`, 0, 'Utviklingsplan for egne bygg, mai 2026', 'Development plan for municipal buildings, May 2026'],
   drawing: [`${PLANS}teknisk-illustrasjonsplan-tegning-red2.pdf`, 0, 'Teknisk illustrasjonsplan', 'Technical illustration plan'],
+  e16: ['https://www.nyeveier.no/media/2ezdaaku/planbeskrivelse-med-konsekvensutredning-mars-2020-e16-ringerike.pdf', 0, 'Reguleringsplanen for Ringeriksbanen og E16, planbeskrivelsen, 2020', 'Zoning plan for the Ringerike Line and E16, plan description, 2020'],
+  e16map: ['https://www.nyeveier.no/media/hlaoscih/plankart-ringerike-kommune-mars-2020-e16-ringerike.pdf', 0, 'Plankartet for Ringerike, 2020', 'Plan map for Ringerike, 2020'],
 } as const; type Doc = keyof typeof DOC;
 /** Pages are numbered as printed; the files have a few pages in front. */
 export const quote = (l: Lang, text: string, d: Doc, page: number) => { const [href, before, nb, en] = DOC[d]; return `<blockquote><p>${l === 'nb' ? `«${text}»` : `“${text}”`}</p><footer>${out(`${href}#page=${page + before}`, l === 'nb' ? `${nb}, side ${page}` : `${en}, page ${page}`)}</footer></blockquote>`; };
@@ -36,6 +38,7 @@ export const { fig, card } = pictures('bruer', {
   'gt-modell': [1280, 720], 'gt-plan': [1000, 667], 'gt-gate': [1000, 750], 'gt-2004': [1000, 750],
   'nt-modell': [1280, 720], 'nt-plan': [1000, 600], 'nt-torv': [1000, 750],
   'so-modell': [1280, 720], 'so-plan': [1000, 750], 'so-kveld': [1280, 720], 'so-fontene': [960, 720], 'so-1952': [960, 682],
+  'e16-modell': [1280, 720], 'e16-ve': [1280, 720], 'e16-plan': [1000, 521], 'e16-sorum': [907, 434],
   'ta-modell': [1280, 720], 'ta-kart': [900, 847], 'ta-1909': [1000, 667], 'ta-bru': [1000, 750],
 });
 const LICENCE = { 'CC BY-SA 4.0': 'by-sa/4.0', 'CC BY-SA 3.0': 'by-sa/3.0', 'CC BY-SA 2.0': 'by-sa/2.0', CC0: 'zero/1.0', PD: '' } as const;
