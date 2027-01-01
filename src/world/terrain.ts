@@ -69,13 +69,13 @@ export function noiseTexture() {
 }
 /** The ground as geometry: every tile close up, blocks of 4 x 4 tiles for the distance, and the detailed centre. Takes a while, so it runs in a worker. */
 export interface TerrainData { near: { g: Packed | null; lo: number; hi: number }[]; far: Packed[]; centre: Packed | null }
-/** beyond: the height a step outside the grid, so that the slope, and with it the light, runs on into the next sheet instead of jumping at the border. */
+/** beyond: the height of the ground anywhere. The slope along the border comes from it over the same distance (EVEN) for every resolution, so that two sheets agree there and the light does not jump. */
+const EVEN = 16;
 function sheet(m: Meta, n: number, x0: number, z0: number, res: number, H: (r: number, c: number) => number, rows = n, beyond?: (x: number, z: number) => number) {
   const pt = rows !== n || n > 300, N = n * rows + (pt ? 0 : 4 * n), p = new Float32Array(N * 3), nor = new Int8Array(N * 4), uv = new Float32Array(N * 2), S = m.nt * m.tile, SY = (m.ny ?? m.nt) * m.tile; let lo = 1e9, hi = -1e9;
-  const Y = (r: number, c: number) => beyond && (r < 0 || c < 0 || r >= rows || c >= n) ? beyond(x0 + c * res, z0 + r * res) : H(r, c);
   const put = (k: number, r: number, c: number, dy: number) => {
     const x = x0 + c * res, z = z0 + r * res, y = H(r, c); p[k * 3] = x; p[k * 3 + 1] = y - dy; p[k * 3 + 2] = z; lo = Math.min(lo, y); hi = Math.max(hi, y);
-    const o = beyond ? 1 : 0, c0 = Math.max(-o, c - 1), c1 = Math.min(n - 1 + o, c + 1), r0 = Math.max(-o, r - 1), r1 = Math.min(rows - 1 + o, r + 1), nx = -(Y(r, c1) - Y(r, c0)) / ((c1 - c0) * res), nz = -(Y(r1, c) - Y(r0, c)) / ((r1 - r0) * res), L = Math.hypot(nx, 1, nz);
+    const c0 = Math.max(0, c - 1), c1 = Math.min(n - 1, c + 1), r0 = Math.max(0, r - 1), r1 = Math.min(rows - 1, r + 1), even = beyond && (!r || !c || r === rows - 1 || c === n - 1), nx = even ? (beyond(x - EVEN, z) - beyond(x + EVEN, z)) / (2 * EVEN) : -(H(r, c1) - H(r, c0)) / ((c1 - c0) * res), nz = even ? (beyond(x, z - EVEN) - beyond(x, z + EVEN)) / (2 * EVEN) : -(H(r1, c) - H(r0, c)) / ((r1 - r0) * res), L = Math.hypot(nx, 1, nz);
     nor[k * 4] = nx / L * 127; nor[k * 4 + 1] = 127 / L; nor[k * 4 + 2] = nz / L * 127; uv[k * 2] = pt ? c / (n - 1) : (x - m.x0) / S; uv[k * 2 + 1] = pt ? 1 - r / (rows - 1) : (-z - m.y0) / SY;
   };
   for (let r = 0; r < rows; r++) for (let c = 0; c < n; c++) put(r * n + c, r, c, 0);
@@ -99,7 +99,8 @@ export class Terrain {
   private ix = new Map<string, THREE.BufferAttribute>(); private base: THREE.MeshLambertMaterial; /** The same for the rows in the south, which have a picture of their own. */ private below: THREE.MeshLambertMaterial | null = null; loading = 0;
   night = { value: 0 }; private hero: { mesh: THREE.Mesh; lod: number } | null = null;
   constructor(private g: Ground, public noise: THREE.Texture, ground: THREE.Texture, centre: THREE.Texture, data = terrainData(g, lean), southern: THREE.Texture | null = null) {
-    const m = g.m, ny = m.ny ?? m.nt, S = m.south ?? 0, over = (t: THREE.Texture, from: number, rows: number) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.repeat.set(1, ny / rows); t.offset.set(0, -from / rows); return this.mat(t); }; this.base = over(ground, S, ny - S); if (southern) this.below = over(southern, 0, S);
+    const m = g.m, ny = m.ny ?? m.nt, S = m.south ?? 0, over = (t: THREE.Texture, from: number, rows: number) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.repeat.set(1, ny / rows); t.offset.set(0, -from / rows); return this.mat(t); }; const lap = S && southern ? 1 : 0;   // each picture goes one row of tiles into the other, or the blur that distance gives would stop at the border and show it
+    this.base = over(ground, S - lap, ny - S + lap); if (southern) this.below = over(southern, 0, S + lap);
     data.near.forEach((d, t) => { const q = d.g ? unpack(d.g) : NONE; if (d.g) q.setIndex(this.index(m.tile / g.res[t] + 1, 1)); const mesh = this.show(q, this.plainOf(Math.floor(t / m.nt))); mesh.receiveShadow = true; mesh.visible = false; this.near.push({ mesh, i: t % m.nt, j: Math.floor(t / m.nt), fine: !!m.fine[t], lod: d.g ? 1 : 0, tex: 0, pic: null, min: d.lo, max: d.hi }); });
     data.far.forEach((d, k) => { const q = unpack(d); q.setIndex(this.index(33, 1)); const n = Math.ceil(m.nt / 4), mesh = this.show(q, this.plainOf(Math.floor(k / n) * 4)); mesh.userData = { I: k % n * 4, J: Math.floor(k / n) * 4 }; this.far.push(mesh); });
     const p = g.patch; if (p && data.centre) { centre.colorSpace = THREE.SRGBColorSpace; centre.anisotropy = 8; const q = unpack(data.centre); q.setIndex(this.rect(p.w, p.n, 1)); const mesh = this.show(q, this.mat(centre, true)); mesh.receiveShadow = true; this.hero = { mesh, lod: 1 }; }
