@@ -3,7 +3,7 @@ import { CAR, FRONT, PLAT_Y, Rail, SEAT_L, SEAT_U, SET, Train, TRAIN_DOORS, TRAI
 import { buildServices, Call, defaultPlan, firstFrom, isRush, Plan, runTime, ServiceDef } from './timetable';
 
 export const DOORS = [5.5, 12, 20, 26.5];          // metres behind the front, on the right-hand side
-const HALF_W = 1.325, PLAT_H = .3;
+const HALF_W = 1.325, PLAT_H = .3, LIFT = .02;   // LIFT: how far above the rails the cars are drawn (actors/trams.ts)
 /** Middle of the island platform's stairs, metres south of the train track. */
 export const ISLAND_L = 7;
 /** Seats and standing places as [u, lateral, sitting, facing] */
@@ -51,11 +51,11 @@ export interface Tram {
   held: Set<number>; queue: Rider[][]; gate: number[]; flips: number; idleAt: string; next: { svc: ServiceDef; k: number } | null; blocked: string; fade: number;
 }
 const tmpA: P3 = { x: 0, y: 0, z: 0 };
-/** Tram-local (u behind the front, l to the right) to world, using the rigid car of the chosen model that the point is in, or nearest to. Measured from the middle of the car, as the car is drawn: its ends can lie a little closer or further apart than it is long. */
-export function local(p: Path, s: number, u: number, l: number, o: { x: number; y: number; z: number; hx: number; hz: number }) {
+/** Tram-local (u behind the front, l to the right) to world, using the rigid car of the chosen model that the point is in, or nearest to. Measured from the middle of the car, as the car is drawn: its ends can lie a little closer or further apart than it is long. rise is how much the car climbs for each metre of its length. */
+export function local(p: Path, s: number, u: number, l: number, o: { x: number; y: number; z: number; hx: number; hz: number; rise?: number }) {
   const cars = FIT.cars; let k = 0; while (k + 1 < cars.length && u >= (cars[k].b + cars[k + 1].a) / 2) k++;
   const { f: a, r: b } = lie(cars, p, s)[k]; let hx = a.x - b.x, hz = a.z - b.z; const L = Math.hypot(hx, hz) || 1, D = Math.hypot(L, a.y - b.y) || 1, d = ((cars[k].a + cars[k].b) / 2 - u) / D;   // metres ahead of the middle
-  o.x = (a.x + b.x) / 2 + hx * d; o.z = (a.z + b.z) / 2 + hz * d; o.y = (a.y + b.y) / 2 + (a.y - b.y) * d; hx /= L; hz /= L; o.x -= hz * l; o.z += hx * l; o.hx = hx; o.hz = hz; return o;
+  o.x = (a.x + b.x) / 2 + hx * d; o.z = (a.z + b.z) / 2 + hz * d; o.y = (a.y + b.y) / 2 + (a.y - b.y) * d; hx /= L; hz /= L; o.x -= hz * l; o.z += hx * l; o.hx = hx; o.hz = hz; o.rise = (a.y - b.y) / D; return o;
 }
 
 // demand: how many journeys start (home) and end (work, school, shops, sport) at each stop
@@ -438,8 +438,10 @@ export class Sim {
       if (L <= m) { r.u = w[0]; r.l = w[1]; r.way.shift(); } else { r.u += du / L * m; r.l += dl / L * m; r.walk = 1; r.phase += m * 4.2; }
       const o = local(t.path, t.s, r.u, r.l, scratch); if (L > .05) this.face(r, (o.hx * -du - o.hz * dl) / L, (o.hz * -du + o.hx * dl) / L, dt * 1.6);
     }
-    const o = local(t.path, t.s, r.state === RS.Boarding ? r.u : Math.max(0, Math.min(TRAM_LEN, r.u)), r.l, scratch); r.x = o.x; r.z = o.z;
-    const inside = 1 - Math.min(1, Math.max(0, (Math.abs(r.l) - 1.1) / .4)); r.y = o.y + PLAT_H + (FIT.floor - PLAT_H) * inside;
+    const o = local(t.path, t.s, r.state === RS.Boarding ? r.u : Math.max(0, Math.min(TRAM_LEN, r.u)), r.l, scratch);
+    const inside = 1 - Math.min(1, Math.max(0, (Math.abs(r.l) - 1.1) / .4)), h = (FIT.floor + LIFT) * inside, rise = o.rise!;
+    // the floor is square to the car, so on a slope it lies a little further back than straight above the rails
+    r.x = o.x - o.hx * rise * h; r.z = o.z - o.hz * rise * h; r.y = o.y + PLAT_H * (1 - inside) + Math.sqrt(1 - rise * rise) * h;
     if (r.state === RS.Boarding && r.released && !r.way.length) r.state = RS.Riding;
     if (r.state === RS.Riding) { const p = this.placeOf(t, r.place); r.sit = p[2]; r.hx = o.hx * p[3]; r.hz = o.hz * p[3]; }
     if (r.state === RS.Alighting && r.released && !r.way.length) this.stepOff(t, r);

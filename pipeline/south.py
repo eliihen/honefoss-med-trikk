@@ -3,7 +3,7 @@
 bake.py makes 28 x 28 tiles from Geofabrik's extract. This adds 8 rows of tiles below them, so run it once after bake.py (it stops if the rows are there already):
     python south.py fetch      map data from Overture Maps (OpenStreetMap and Microsoft's footprints) and Kartverket's laser scan
     python south.py            adds to terrain, water, buildings, lines, trees, cars, walk and meta, and writes ground_south.webp and g_<i>_<negative j>.webp
-Everything north of the old edge is left as it is. The pictures of its tiles keep their names: j is counted from the old edge, so the new rows are -8 to -1."""
+Everything north of the old edge is left as it is, except along the edge: seam.py paints the fields and woods that bake.py is missing there, and plants trees where neither script has any, and lakes.py, which gives the lakes one level. The pictures of its tiles keep their names: j is counted from the old edge, so the new rows are -8 to -1."""
 import gzip, json, math, os, struct, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
@@ -16,8 +16,8 @@ THEMES = {"bld": "theme=buildings/type=building", "seg": "theme=transportation/t
 def fetch():
     import pyarrow as pa, pyarrow.compute as pc, pyarrow.fs as pf, pyarrow.parquet as pq, rasterio
     fs = pf.S3FileSystem(anonymous=True, region="us-west-2", proxy_options=os.environ.get("HTTPS_PROXY") or None, **({"tls_ca_file_path": os.environ["SSL_CERT_FILE"]} if os.environ.get("SSL_CERT_FILE") else {}))
-    c = [ll(X0 + a, N0 + b) for a in (0, SPAN) for b in (LY, TOP)]; S, N = min(p[0] for p in c), max(p[0] for p in c); W, E = min(p[1] for p in c), max(p[1] for p in c)
-    def part(p):
+    def part(p, lo, hi):
+        c = [ll(X0 + a, N0 + b) for a in (0, SPAN) for b in (lo, hi)]; S, N = min(p[0] for p in c), max(p[0] for p in c); W, E = min(p[1] for p in c), max(p[1] for p in c)
         f = pq.ParquetFile(fs.open_input_file(p)); m = f.metadata; names = [m.schema.column(i).path for i in range(m.num_columns)]; ix = {q: names.index("bbox." + q) for q in ("xmin", "xmax", "ymin", "ymax")}; hit = []
         for g in range(m.num_row_groups):
             r = m.row_group(g); s = {q: r.column(i).statistics for q, i in ix.items()}
@@ -25,10 +25,11 @@ def fetch():
         if not hit: return None
         a = f.read_row_groups(hit); b = a["bbox"].combine_chunks(); v = lambda q: pc.struct_field(b, q)
         return a.filter(pc.and_(pc.and_(pc.less(v("xmin"), E), pc.greater(v("xmax"), W)), pc.and_(pc.less(v("ymin"), N), pc.greater(v("ymax"), S))))
-    for k, t in THEMES.items():
+    # the new rows, and for the ground colour (seam.py) the land use of the rows north of them too
+    for k, t, lo, hi in [(k, t, LY, TOP) for k, t in THEMES.items()] + [(k + "_n", THEMES[k], TOP, TOP + SPAN) for k in ("lu", "land")]:
         if os.path.exists(f"{CACHE}/south_{k}.parquet"): continue
         files = [i.path for i in fs.get_file_info(pf.FileSelector(f"overturemaps-us-west-2/release/{RELEASE}/{t}")) if i.path.endswith("parquet")]
-        with ThreadPoolExecutor(24) as ex: r = [a for a in ex.map(part, files) if a is not None and a.num_rows]
+        with ThreadPoolExecutor(24) as ex: r = [a for a in ex.map(lambda p: part(p, lo, hi), files) if a is not None and a.num_rows]
         pq.write_table(pa.concat_tables(r, promote_options="permissive"), f"{CACHE}/south_{k}.parquet"); print(k, sum(a.num_rows for a in r), flush=True)
     def grab(j):
         p, kind, b, n = j
@@ -43,7 +44,7 @@ def fetch():
             time.sleep(2 + 3 * t)
         raise SystemExit(f"{p}: {err}")
     jobs = [(f"{CACHE}/{k}1_{i}_{j}.npz", k, (i * 1000, j * 1000, i * 1000 + 1000, j * 1000 + 1000), 1000) for k in ("dtm", "dom") for i in range(567, 570) for j in range(6663, 6667)]
-    jobs += [(f"{CACHE}/{k}S_{a}_{b}.npz", k, (X0 + a * 2048 - 8, N0 + LY + b * 2048 - 8, X0 + a * 2048 + 2056, N0 + LY + b * 2048 + 2056), 516) for k in ("dtm", "dom") for a in range(NT // 4) for b in range(ROWS // 4)]
+    jobs += [(f"{CACHE}/{k}S_{a}_{b}.npz", k, (X0 + a * 2048 - 8, N0 + LY + b * 2048 - 8, X0 + a * 2048 + 2056, N0 + LY + b * 2048 + 2056), 516) for k in ("dtm", "dom") for a in range(NT // 4) for b in range(ROWS // 4 + 1)]    # one row north of the old edge too, for the trees there (seam.py)
     with ThreadPoolExecutor(8) as ex: list(ex.map(grab, jobs))
 if sys.argv[1:] == ["fetch"]: fetch(); raise SystemExit
 
@@ -254,4 +255,7 @@ for g in PK:
             if rng.random() < .5 and inn.contains(Point(x, y)) and not len(BT.query(Point(x, y), predicate="dwithin", distance=2.6)): CA.append((x, y, a + math.pi / 2 + (math.pi if rng.random() < .5 else 0)))
         v += 5.2 if k % 2 == 0 else 11.5; k += 1
 q = np.zeros(len(CA), dtype=[("x", "<i4"), ("y", "<i4"), ("a", "<i2"), ("k", "<i2")]); CA = np.array(CA).reshape(-1, 3); q["x"] = np.round(CA[:, 0] * 20); q["y"] = np.round(CA[:, 1] * 20); q["a"] = np.round(((CA[:, 2] + math.pi) % (2 * math.pi) - math.pi) * 1000); gz("cars.bin", raw("cars.bin") + q.tobytes()); log(len(CA), "parked cars")
-meta.update(y0=LY, ny=NT + ROWS, south=ROWS, fine=[int((i, j) in FINE) for j in range(ROWS) for i in range(NT)] + meta["fine"]); gz("meta.json", json.dumps(meta, separators=(",", ":")).encode()); log("done")
+meta.update(y0=LY, ny=NT + ROWS, south=ROWS, fine=[int((i, j) in FINE) for j in range(ROWS) for i in range(NT)] + meta["fine"]); gz("meta.json", json.dumps(meta, separators=(",", ":")).encode())
+from seam import blend, mend, woods
+from lakes import level
+mend(); blend(); woods(); level(); log("done")
