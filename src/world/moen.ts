@@ -8,7 +8,7 @@ const wall = (g: Paint, s: Skin) => { if (s.k === 'brick') g.brick(s.c); else if
 export class Moen extends Place {
   private green = new Foliage(); /** Regimentsveien 22 stands where Ringeriksbanen is to run, and is pulled down for it. */ private inWay = new Kit();
   constructor(G: Ground) {
-    super(G, [-1560, -6290]); for (const p of PAVED) surface(this.K, G, p, '#77787a', 'plain', .1); for (const b of BLOCKS) { const K = this.K; if (b.name === 'Regimentsveien 22') this.K = this.inWay; this.raise(b); this.K = K; } this.inWay.finish(); this.group.add(this.inWay.group); this.store(); this.chapel(); this.tents(); this.guard(); this.centre(); this.west();
+    super(G, [-1560, -6290]); for (const p of PAVED) surface(this.K, G, p, '#77787a', 'plain', .1); for (const b of BLOCKS) { const K = this.K; if (b.name === 'Regimentsveien 22') this.K = this.inWay; this.raise(b); this.K = K; } this.store(); this.chapel(); this.tents(); this.guard(); this.centre(); this.west(); this.inWay.finish(); this.group.add(this.inWay.group);
     this.open(new Bushes(G, LAWN, [-1, 0]), LAWN); const m = new THREE.Mesh(this.green.geometry(), leafMaterial()); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; this.group.add(m);
   }
   override station(on: boolean) { this.inWay.group.visible = !on; }
@@ -99,8 +99,8 @@ export class Moen extends Place {
       for (const [x, n] of [[-1519, -6420], [-1455, -6338]]) { const y = this.h([x, n]); this.green.tree(x, y, -n, 12, 3.6, 900, { leaf: '#86a04e', bark: '#d9d6cd', clusters: 22, droop: .4, low: .3 }); }
     }
     { // Regimentsveien 22: a row of loading gates along the lower part
-      const { at, g } = this.block('Regimentsveien 22'); face(K, at(56, 34.8), at(9.2, 34.8), g + .9, g + 4.5, (q, L) => { q.rect(0, 0, L, q.h, '#aab0b4'); for (let x = 1; x + 3 < L; x += 3.9) { q.rect(x - .15, 0, 3.3, 3.25, '#54595d'); q.rect(x, 0, 3, 3.1, '#eef0f0'); for (let h = .55; h < 3; h += .55) q.rect(x, h, 3, .04, '#b4babd'); q.rect(x + 1.1, 1.75, .8, .3, '#39424a'); } }, 14, .05);
-      face(K, at(1, 0), at(73, 0), g + 1.3, g + 2.6, (q, L) => { q.rect(0, 0, L, q.h, '#aab0b4'); for (let x = .6; x + 2.6 < L; x += 3.1) q.win(x, .1, 2.6, 1.05, { frame: '#3c4247', fw: .06, cols: 3, rows: 1, bar: '#3c4247', lit: .5 }); }, 14, .05); }
+      const { at, g } = this.block('Regimentsveien 22'); face(this.inWay, at(56, 34.8), at(9.2, 34.8), g + .9, g + 4.5, (q, L) => { q.rect(0, 0, L, q.h, '#aab0b4'); for (let x = 1; x + 3 < L; x += 3.9) { q.rect(x - .15, 0, 3.3, 3.25, '#54595d'); q.rect(x, 0, 3, 3.1, '#eef0f0'); for (let h = .55; h < 3; h += .55) q.rect(x, h, 3, .04, '#b4babd'); q.rect(x + 1.1, 1.75, .8, .3, '#39424a'); } }, 14, .05);
+      face(this.inWay, at(1, 0), at(73, 0), g + 1.3, g + 2.6, (q, L) => { q.rect(0, 0, L, q.h, '#aab0b4'); for (let x = .6; x + 2.6 < L; x += 3.1) q.win(x, .1, 2.6, 1.05, { frame: '#3c4247', fw: .06, cols: 3, rows: 1, bar: '#3c4247', lit: .5 }); }, 14, .05); }
     { const { F, g } = this.block('Portveien 17'); K.tube(F(12, 4.1, g + 8.8), F(12, 4.1, g + 10.6), .34, '#a04a38'); K.bx(F, 11.5, 12.5, 3.6, 4.6, g + 8.4, g + 9.4, 'plain', '#a04a38'); this.canopy(F, 20.5, 8.3, 1.3, g + 2.5, 2.2, '#a04a38'); }
   }
   /** Chimneys and doors in the old camp. */
