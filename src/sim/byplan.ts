@@ -25,10 +25,14 @@ type Height = (x: number, n: number) => number;
 /** Hønefoss bru in its own axes: metres along it from the middle of the river, and metres to the east. */
 export const OLD = { o: [-30.6, 45.3], u: [.399, .917], r: [.917, -.399], from: -58, to: 158 };
 export const alongOld = (x: number, n: number) => { const e = x - OLD.o[0], f = n - OLD.o[1]; return [e * OLD.u[0] + f * OLD.u[1], e * OLD.r[0] + f * OLD.r[1]]; };
-/** Height of the deck of Hønefoss bru from a tram track across it, or null beside the bridge. */
+/** The new pavement outside the western railing of Hønefoss bru: where it starts and ends (on land), and its inner edge. Today there is only the pavement inside the railing. */
+export const FOOT = { from: -57.9, to: 157, inner: -2.45 };
+/** Its outer edge, which moves out where there is room past the houses. */
+export const footEdge = (s: number) => -4.25 - 1.6 * Math.max(0, Math.min(1, (s + 14) / 18));
+/** Height of the deck of Hønefoss bru, the new pavement included, from a tram track across it, or null beside the bridge. */
 export const oldDeck = (T: ArrayLike<number>) => {
   const over: [s: number, y: number][] = []; for (let i = 0; i < T.length; i += 3) { const [s, v] = alongOld(T[i], -T[i + 2]); if (Math.abs(v) < 12) over.push([s, T[i + 1]]); }
-  return (x: number, n: number) => { const [s, v] = alongOld(x, n); if (s < OLD.from || s > OLD.to || v < -2.6 || v > 10.3) return null; let best = 1e9, y = 0; for (const o of over) { const d = Math.abs(o[0] - s); if (d < best) { best = d; y = o[1]; } } return y; };
+  return (x: number, n: number) => { const [s, v] = alongOld(x, n); if (s < OLD.from || s > OLD.to || v < (s >= FOOT.from && s <= FOOT.to ? footEdge(s) - .02 : -2.6) || v > 10.3) return null; let best = 1e9, y = 0; for (const o of over) { const d = Math.abs(o[0] - s); if (d < best) { best = d; y = o[1]; } } return y; };
 };
 
 /** Points every `step` metres along a line of [east, north, half width]. */
