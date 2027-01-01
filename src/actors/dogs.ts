@@ -1,10 +1,10 @@
 import * as THREE from 'three'; import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { type Coat, dogAt, DOGS, HALT, personAt, restOf, walk } from '../sim/dogs'; import { Bodies, cyl, stand, tone } from './figure'; import { cloth, Scene, stride } from './gags'; import { ball } from './pranks'; import type { Ground } from '../world/terrain';
+import { type Coat, dogAt, DOGS, footing, HALT, personAt, restOf, walk } from '../sim/dogs'; import { Bodies, cyl, stand, tone } from './figure'; import { cloth, Scene, stride } from './gags'; import { ball } from './pranks'; import { LIFT } from '../world/roads'; import type { Ground } from '../world/terrain';
 const ss = THREE.MathUtils.smoothstep, PI = Math.PI, UP = new THREE.Vector3(0, 1, 0);
-/** Paths are drawn a little above the ground. */
-const LIFT = .06;
 /** The shoulder and hip joints of a dog, and the root of its neck. z is ahead, the ground at y 0. */
-const FRONT = [.36, .14], HIND = [.38, -.19], NECK = [.415, .17], UPPER = [.17, .17];
+const FRONT = [.36, .14], HIND = [.38, -.19], NECK = [.415, .17], UPPER = [.17, .17], FORE = .19;
+/** Nose to the ground: how far the trunk tips down about the hips, how far the neck stretches, and the tilt of the head. */
+const BOW = .28, REACH = .035, NOD = 1.32;
 /** Tapered tube from a to b. */
 const tube = (a: [number, number, number], b: [number, number, number], ra: number, rb: number, c: string, flat = 1) => { const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A), L = d.length(); return tone(new THREE.CylinderGeometry(rb, ra, L, 9).scale(flat, 1, 1).translate(0, L / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d.normalize())).translate(...a), c); };
 /** A German pinscher, about 48 cm at the withers: short sleek coat, deep chest, tucked belly, dropped ears and an undocked tail. Black with tan markings, or red all over. */
@@ -24,10 +24,10 @@ const BITS = 6;
 
 /** The woman with black hair, the man with red hair and their seven pinschers, out for a walk by Jevnaker sentrum. */
 export class DogWalk extends Scene {
-  private stage = new THREE.Group(); private people: Bodies[]; private packs = {} as Record<Coat, Parts>; private slot: number[] = []; private leads: THREE.InstancedMesh; private collars: THREE.InstancedMesh;
+  private stage = new THREE.Group(); private people: Bodies[]; readonly packs = {} as Record<Coat, Parts>; private slot: number[] = []; private leads: THREE.InstancedMesh; private collars: THREE.InstancedMesh;
   private M = new THREE.Matrix4(); private B = new THREE.Matrix4(); private H = new THREE.Matrix4(); private L = new THREE.Matrix4(); private T = new THREE.Matrix4(); private p = new THREE.Vector3(); private q = new THREE.Vector3(); private r = new THREE.Vector3(); private Q = new THREE.Quaternion(); private S = new THREE.Vector3(); private hands = [0, 1, 2, 3].map(() => new THREE.Vector3());
   constructor(private G: Ground, private spot: [number, number]) {
-    super((x, n, out = new THREE.Vector3()) => out.set(x - spot[0], G.h(x, -n) + LIFT, spot[1] - n), 9); this.stage.position.set(spot[0], 0, -spot[1]); this.group.add(this.stage); const mat = cloth();
+    super((x, n, out = new THREE.Vector3()) => out.set(x - spot[0], G.h(x, -n) + footing([x, n]), spot[1] - n), 9); this.stage.position.set(spot[0], 0, -spot[1]); this.group.add(this.stage); const mat = cloth(); mat.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', LIFT('.62')); }; // paths are drawn nearer the camera than they are, and would hide the feet
     const inst = (g: THREE.BufferGeometry, n: number) => { const m = new THREE.InstancedMesh(g, mat, n); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.stage.add(m); return m; };
     const her = new Bodies(mat, 1), him = new Bodies(mat, 1); this.people = [her, him]; const shape = (b: Bodies, k: string, ...g: THREE.BufferGeometry[]) => { b.parts[k].geometry.dispose(); b.parts[k].geometry = mergeGeometries(g); };
     her.dress(0, { shirt: '#8a4a58', shorts: '#27324a', socks: '#27324a', skin: '#ecc3a5', hands: '#8a4a58', hair: '#121114', track: true }); him.dress(0, { shirt: '#3d5a4a', shorts: '#6b5d48', socks: '#6b5d48', skin: '#f0cdb3', hands: '#3d5a4a', hair: '#a84e2c', track: true });
@@ -54,17 +54,19 @@ export class DogWalk extends Scene {
       for (const k of [0, 1]) { b.parts.fore.getMatrixAt(k, T); this.hands[i * 2 + k].set(0, -.32, .02).applyMatrix4(T); }
     });
     DOGS.forEach((d, i) => {
-      const P = this.packs[d.coat], k = this.slot[i], { sniff, sit } = restOf(this.time, i), a = this.way(u => dogAt(u, i)), [e, n] = dogAt(this.time, i), dx = Math.sin(a), dz = Math.cos(a), h = (f: number) => this.G.h(e + dx * f, -n + dz * f);
+      const P = this.packs[d.coat], k = this.slot[i], { sniff, sit } = restOf(this.time, i), a = this.way(u => dogAt(u, i)), [e, n] = dogAt(this.time, i), dx = Math.sin(a), ez = Math.cos(a), h = (f: number) => this.G.h(e + dx * f, -n + ez * f);
       this.place(e, n, p); const pitch = Math.atan2(h(-.18) - h(.18), .36), ph = s * 7.6 + i * 1.9, trot = .4 * v, live = this.time * 1.3 + i * 2.4;
       M.makeTranslation(p.x, p.y + Math.abs(Math.sin(ph)) * .012 * v, p.z).multiply(T.makeRotationY(a)).multiply(T.makeRotationX(pitch));
       // sitting down turns the trunk about the shoulders, so that the front legs stay as they are
-      B.copy(M).multiply(T.makeTranslation(0, FRONT[0], FRONT[1])).multiply(T.makeRotationX(-.62 * sit + .1 * sniff)).multiply(T.makeTranslation(0, -FRONT[0], -FRONT[1])); P.body.setMatrixAt(k, B);
-      H.copy(B).multiply(T.makeTranslation(0, NECK[0], NECK[1])).multiply(T.makeRotationY(.45 * Math.sin(live * .6) * (1 - .6 * sniff))).multiply(T.makeRotationX(.05 * Math.sin(ph * 2) * v + .06 * Math.sin(live) + .5 * sit + (1.42 + .07 * Math.sin(this.time * 9)) * sniff)); P.head.setMatrixAt(k, H); this.collars.setMatrixAt(i, H);
+      B.copy(M).multiply(T.makeTranslation(0, FRONT[0], FRONT[1])).multiply(T.makeRotationX(-.62 * sit)).multiply(T.makeTranslation(0, -FRONT[0], -FRONT[1]));
+      // sniffing tips it about the hips; the front legs bend at the elbow to keep the paws where they are
+      B.multiply(T.makeTranslation(0, HIND[0], HIND[1])).multiply(T.makeRotationX(BOW * sniff)).multiply(T.makeTranslation(0, -HIND[0], -HIND[1])); const dz = FRONT[1] - HIND[1], dy = FRONT[0] - HIND[0], tall = HIND[0] + dy * Math.cos(BOW * sniff) - dz * Math.sin(BOW * sniff), ahead = HIND[1] + dz * Math.cos(BOW * sniff) + dy * Math.sin(BOW * sniff), bend = (a: number, b: number) => Math.acos(Math.min(1, (a * a + tall * tall - b * b) / (2 * a * tall))), elbow = sniff > 0 ? bend(UPPER[0], FORE) : 0, wrist = sniff > 0 ? bend(FORE, UPPER[0]) : 0; P.body.setMatrixAt(k, B);
+      H.copy(B).multiply(T.makeTranslation(0, NECK[0] - REACH * sniff, NECK[1])).multiply(T.makeRotationY(.45 * Math.sin(live * .6) * (1 - .6 * sniff))).multiply(T.makeRotationX(.05 * Math.sin(ph * 2) * v + .06 * Math.sin(live) + .5 * sit + (NOD + .05 * Math.sin(this.time * 9)) * sniff)); P.head.setMatrixAt(k, H); this.collars.setMatrixAt(i, H);
       L.copy(B).multiply(T.makeTranslation(0, .435, -.245)).multiply(T.makeRotationY((.3 + .35 * sit) * Math.sin(this.time * (9 + i * .4)))).multiply(T.makeRotationX(-.5 * sit)); P.tail.setMatrixAt(k, L);
       for (const side of [0, 1]) { const x = side ? -1 : 1, f = Math.sin(ph + side * PI), g = Math.cos(ph + side * PI), j = k * 2 + side;
-        L.copy(M).multiply(T.makeTranslation(x * .052, FRONT[0], FRONT[1])).multiply(T.makeRotationX(-trot * f - .12 * sniff)); P.foreUp.setMatrixAt(j, L); L.multiply(T.makeTranslation(0, -UPPER[0], 0)).multiply(T.makeRotationX(Math.max(0, g) * 1.7 * trot)); P.foreLow.setMatrixAt(j, L);
+        L.copy(M).multiply(T.makeTranslation(x * .052, tall, ahead)).multiply(T.makeRotationX(-trot * f + elbow)); P.foreUp.setMatrixAt(j, L); L.multiply(T.makeTranslation(0, -UPPER[0], 0)).multiply(T.makeRotationX(Math.max(0, g) * 1.7 * trot - elbow - wrist)); P.foreLow.setMatrixAt(j, L);
         // diagonal pairs go together
-        L.copy(B).multiply(T.makeTranslation(x * .05, HIND[0], HIND[1])).multiply(T.makeRotationX(-.12 + trot * f - .75 * sit)); P.hindUp.setMatrixAt(j, L); L.multiply(T.makeTranslation(0, -UPPER[1], 0)).multiply(T.makeRotationX(.12 + Math.max(0, -g) * 1.3 * trot + 1.3 * sit)); P.hindLow.setMatrixAt(j, L); }
+        L.copy(B).multiply(T.makeTranslation(x * .05, HIND[0], HIND[1])).multiply(T.makeRotationX(-.12 + trot * f - .75 * sit - BOW * sniff)); P.hindUp.setMatrixAt(j, L); L.multiply(T.makeTranslation(0, -UPPER[1], 0)).multiply(T.makeRotationX(.12 + Math.max(0, -g) * 1.3 * trot + 1.3 * sit)); P.hindLow.setMatrixAt(j, L); }
       // the lead hangs in a bow, deeper the closer the dog is
       q.set(0, .085, -.03).applyMatrix4(H); const hand = this.hands[d.by * 2 + (d.side < [.42, -.42][d.by] ? 1 : 0)], sag = Math.min(.34, Math.max(.05, .5 * (2.75 - hand.distanceTo(q)))), dot = (f: number, out: THREE.Vector3) => { out.lerpVectors(hand, q, f); out.y -= sag * 4 * f * (1 - f); return out; };
       for (let b = 0; b < BITS; b++) { dot(b / BITS, p); dot((b + 1) / BITS, r).sub(p); const l = r.length(); this.Q.setFromUnitVectors(UP, r.normalize()); p.addScaledVector(r, l / 2); this.leads.setMatrixAt(i * BITS + b, T.compose(p, this.Q, this.S.set(1, l, 1))); }

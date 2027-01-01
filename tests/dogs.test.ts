@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { describe, expect, it } from 'vitest';
-import type { RawBuilding } from '../src/data'; import { BOUT, dogAt, DOGS, LAP, personAt, restOf, TREES, walk } from '../src/sim/dogs'; import { net } from './load';
+import type { Lines, RawBuilding } from '../src/data'; import { BOUT, dogAt, DOGS, footing, LAP, PATHS, PAVED, personAt, restOf, TREES, walk } from '../src/sim/dogs'; import { net } from './load'; import * as THREE from 'three'; import { DogWalk } from '../src/actors/dogs'; import type { Ground } from '../src/world/terrain';
 
 const houses: RawBuilding[] = JSON.parse(gunzipSync(readFileSync(new URL('../public/data/buildings.json', import.meta.url))).toString());
 const near = houses.flatMap(b => b[10]).map(r => Array.from({ length: r.length / 2 }, (_, i) => [r[i * 2] / 10, r[i * 2 + 1] / 10])).filter(r => r.some(([x, y]) => x > 6930 && x < 7080 && y > 8090 && y < 8210));
@@ -16,4 +16,13 @@ describe('the couple with the seven pinschers', () => {
   it('gives every dog room of its own', () => { for (const t of times) { const p = all(t); for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) if (Math.hypot(p[i][0] - p[j][0], p[i][1] - p[j][1]) < .42) throw new Error(`t ${t.toFixed(1)}: ${i} and ${j}`); } });
   it('moves without jumps, also when the lap starts again', () => { let a = all(0); for (const t of [...times, LONG]) { const b = all(t); b.forEach((p, i) => expect(Math.hypot(p[0] - a[i][0], p[1] - a[i][1])).toBeLessThan(.3)); a = b; } });
   it('lets every dog sniff and sit in turn, and only while they stand still', () => { const did = DOGS.map(() => [0, 0]); for (let t = 0; t < BOUT * 7; t += .1) DOGS.forEach((_, i) => { const r = restOf(t, i); did[i][0] = Math.max(did[i][0], r.sniff); did[i][1] = Math.max(did[i][1], r.sit); if (r.sniff + r.sit > 0) expect(walk(t + .05).s - walk(t).s).toBeLessThan(1e-6); }); for (const [a, b] of did) { expect(a).toBe(1); expect(b).toBe(1); } });
+  it('gets its nose down to the grass with all paws on the ground', () => {
+    const show = new DogWalk({ h: () => 0 } as unknown as Ground, [7003, 8148]), M = new THREE.Matrix4(), low = (m: THREE.InstancedMesh, i: number, up: number) => { m.getMatrixAt(i, M); const p = m.geometry.getAttribute('position'), v = new THREE.Vector3(); let y = 9; for (let k = 0; k < p.count; k++) y = Math.min(y, v.fromBufferAttribute(p, k).applyMatrix4(M).y); return y - up; };
+    for (let n = 0; n < 7; n++) for (const t of [26, 26.4, 29, 31, 33]) { show.at(n * BOUT + t); DOGS.forEach((d, i) => { const k = DOGS.slice(0, i).filter(o => o.coat === d.coat).length, P = show.packs[d.coat], { sniff } = restOf(n * BOUT + t, i), up = footing(dogAt(n * BOUT + t, i)); if (sniff === 1) { const y = low(P.head, k, up); expect(y).toBeGreaterThan(-.03); expect(y).toBeLessThan(.04); for (const s of [0, 1]) expect(Math.abs(low(P.hindLow, k * 2 + s, up))).toBeLessThan(.035); } for (const s of [0, 1]) expect(Math.abs(low(P.foreLow, k * 2 + s, up))).toBeLessThan(.035); }); }
+  });
+  it('stands on the paths where the map has them, and in the grass beside them', () => {
+    const { roads } = JSON.parse(gunzipSync(readFileSync(new URL('../public/data/lines.json', import.meta.url))).toString()) as Lines;
+    for (const [hw, l] of PATHS) { const key = l.map(p => p.join()).join(' '); expect(roads.some(([, w, p]) => w / 20 === hw && Array.from({ length: p.length / 2 }, (_, i) => `${p[i * 2] / 10},${p[i * 2 + 1] / 10}`).join(' ').includes(key))).toBe(true); for (const p of l) expect(footing(p)).toBe(PAVED); }
+    expect(footing([7027, 8150])).toBe(0); expect(footing([6994.1, 8150.1])).toBe(0); let a = footing(personAt(0, 0)); for (const t of times) { const b = footing(personAt(t, 0)); expect(Math.abs(b - a)).toBeLessThan(.06); a = b; }
+  });
 });

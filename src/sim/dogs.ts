@@ -34,3 +34,8 @@ export const personAt = (time: number, i: number) => route(walk(time).s, COUPLE[
 export function dogAt(time: number, i: number): EN { const { s } = walk(time), d = DOGS[i]; return route(s + d.ahead + .16 * Math.sin(s * .33 + i * 2.1), d.side + .1 * Math.sin(s * .47 + i * 1.7)); }
 /** What a dog does in the break, 0 to 1: two have their noses in the grass and two sit down; they take turns. */
 export function restOf(time: number, i: number) { const { n, t } = walk(time), k = (i + n) % DOGS.length, on = (late: number) => ease(t, HALT + late, HALT + late + .7) * (1 - ease(t, GO - 1.3, GO - .5)); return { sniff: k === 0 ? on(.1) : k === 3 ? on(.8) : 0, sit: k === 2 ? on(.5) : k === 5 ? on(1.3) : 0 }; }
+/** The wide paths they use, from the map data (the narrow ones in the park are only painted on the ground): half the width, and the middle line. */
+export const PATHS: [number, EN[]][] = [[1.5, [[6989.5, 8179.2], [6972.3, 8162.4], [6962.2, 8151.7]]], [1.5, [[6997.3, 8113.2], [7007.2, 8116.4], [7020.6, 8119.8], [7031.7, 8121.6], [7038.7, 8122.3], [7051.1, 8122.4]]]];
+/** These are drawn 9 cm above the ground. How far above it the soles are at a place: up on a path, down in the grass beside it. */
+export const PAVED = .092;
+export function footing([e, n]: EN) { let off = 9; for (const [hw, l] of PATHS) for (let i = 0; i + 1 < l.length; i++) { const [a, b] = l[i], u = l[i + 1][0] - a, v = l[i + 1][1] - b, t = Math.max(0, Math.min(1, ((e - a) * u + (n - b) * v) / (u * u + v * v))); off = Math.min(off, Math.hypot(e - a - u * t, n - b - v * t) - hw); } return PAVED * (1 - ease(off, -.1, .25)); }
