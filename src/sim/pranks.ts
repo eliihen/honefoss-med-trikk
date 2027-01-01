@@ -1,5 +1,5 @@
 import { keyed, type Keys } from './gags';
-/** What goes wrong at Riddergården, the schools, USN, Klækken, Follum and Eggemoen. Timing only, no rendering here.
+/** What goes wrong at Riddergården, the schools, USN, Follum and Eggemoen. Timing only, no rendering here.
  *  Every scene is a loop on a stage of its own: metres, x to the left and z ahead as seen by someone facing the way the stage points, y up. */
 const clamp = (x: number) => Math.min(1, Math.max(0, x)), ss = (t: number, a: number, b: number) => { const x = clamp((t - a) / (b - a)); return x * x * (3 - 2 * x); }, wrap = (t: number, T: number) => t - Math.floor(t / T) * T, mix = (a: number, b: number, k: number) => a + (b - a) * k, G = 9.81;
 /** 0 to 1 at an even pace, with a soft start and stop. */
@@ -57,24 +57,6 @@ export function hose(time: number) {
   return { t, x, z, y: t < BLAST ? 0 : t < TAP ? lift : lift0() * (1 - fall * fall), ride, flat: ss(t, SPLAT - .15, SPLAT) * (1 - ss(t, DRIP - 1, DRIP)), home,
     /** water from the nozzle, 0 to 1 */ jet: t < STEP ? 1 : t < BLAST ? 0 : t < TAP ? 2.2 : t > HOSE - .6 ? ss(t, HOSE - .6, HOSE - .1) : 0, bulge: t < STEP ? 0 : t < FREE ? ss(t, STEP, FREE) : t < BLAST ? 1 : 0, at: mix(FOOT_X - .45, -.3, clamp((t - FREE) / (BLAST - FREE))), foot: ss(t, STEP - .3, STEP) * (1 - ss(t, FREE - .15, FREE)), peer: ss(t, PEER, PEER + .7) * (1 - ss(t, BLAST, BLAST + .1)), tap: ss(t, 12, 17.5) - ss(t, TAP + 3, HOSE - .8) };
   function lift0() { const q = TAP - BLAST; return Math.max(.2, 2 + .9 * Math.sin(q * 1.9) + .35 * Math.sin(q * 4.7)); }
-}
-
-// ---------------------------------------------------------------- Klækken: one porter, nine pieces of luggage
-export const LUGGAGE = 30, SET_OFF = 1.4, TRIP = 12.4, FACE_DOWN = 13, RAIN = 13.9, PLING = 17.2, TIP = 19.2, CARRY = 21.4, STEPS = 11.5;
-/** Width, height and depth of each piece, from the bottom of the pile. The last one is the hatbox. */
-export const BAGS: [number, number, number][] = [[1, .34, .56], [.92, .3, .52], [.8, .36, .5], [.86, .24, .46], [.66, .3, .42], [.72, .22, .4], [.52, .28, .34], [.42, .2, .3], [.34, .22, .34]];
-const FOOTING = BAGS.map((_, i) => BAGS.slice(0, i).reduce((s, b) => s + b[1], 0)), landing = (i: number) => RAIN + i * .28;
-export function porter(time: number) {
-  const t = wrap(time, LUGGAGE), go = cruise((t - SET_OFF) / (TRIP - SET_OFF)), home = cruise((t - CARRY) / (LUGGAGE - 1.2 - CARRY)), z = STEPS * go * (1 - home), wild = ss(t, 4, TRIP);
-  return { t, z, x: Math.sin(z * .9) * .75 * Math.sin(clamp(z / STEPS) * Math.PI), wild, home, walking: (t > SET_OFF && t < TRIP) || (t > CARRY && t < LUGGAGE - 1.2), down: ss(t, TRIP, FACE_DOWN) * (1 - ss(t, TIP + .8, CARRY)), hold: t < TRIP ? 1 : ss(t, LUGGAGE - 1, LUGGAGE - .1) };
-}
-/** Middle of the underside of piece i, and how far it tips. */
-export function bag(time: number, i: number) {
-  const o = porter(time), { t, x, z } = o, h = FOOTING[i], k = (h + .1) / 2.4, T0 = Math.min(t, TRIP), on = t < landing(i) ? 1 : 0, sway = (Math.sin(T0 * 2.6) * .55 + Math.sin(T0 * 4.3) * .2) * o.wild * k * k * on, arms = { x: x + sway * 1.3, y: .86 + h, z: z + .5 + .5 * k * k * o.wild * Math.sin(T0 * 1.9) * on }, head = { x, y: mix(.42, 1.76, 1 - o.down) + h, z: z + mix(.75, 0, 1 - o.down) }, land = landing(i);
-  if (t < TRIP) return { ...arms, tip: -sway * .5, air: false };
-  if (t >= land) { const k = o.hold; return { x: mix(head.x, arms.x, k), y: mix(head.y, arms.y, k), z: mix(head.z, arms.z, k), tip: 0, air: false }; }
-  // up out of his arms, all over the sky, and down on top of him in the same order
-  const f = (t - TRIP) / (land - TRIP), T = land - TRIP, y0 = arms.y, vy = (head.y - y0) / T + G * .45 * T / 2, s = f * T, out = Math.sin(f * Math.PI) * (.7 + .25 * (i % 4)), a = i * 2.4; return { x: mix(arms.x, head.x, f) + Math.cos(a) * out, y: y0 + vy * s - G * .45 / 2 * s * s, z: mix(arms.z, head.z, f) + Math.sin(a) * out * .8, tip: f * Math.PI * 2 * (i % 2 ? 1 : -1), air: true };
 }
 
 // ---------------------------------------------------------------- Follum: a roll of paper gets away
