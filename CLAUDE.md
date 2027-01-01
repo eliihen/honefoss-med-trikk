@@ -30,6 +30,7 @@ npm run data                         # rebuild public/data from open map data (n
 - **Slow tests:** each `rushN.test.ts` simulates two hours of rush for one phase (shared body in `tests/rush.ts`). Run test files in parallel, one vitest process per file, rather than one long serial run.
 - **No linter** is configured.
 - **Deployment:** pushing `main` deploys to GitHub Pages (`.github/workflows`, Node 22, `npm ci && npm run build`).
+- **Required check:** `test.yml` runs the type check and all tests on each pull request and on `main`, with a 60-second limit per test. The check is called `Tests`; a pull request cannot be merged into `main` until it passes. Keep that name, because the ruleset on GitHub refers to it.
 - **PR previews:** `preview.yml` builds each pull request, and `deploy-pages.yml` publishes `main` at the root plus every open PR from this repository in `pr-<number>/`, with the address in a comment on the PR. Forks are left out. Asset addresses must stay relative or use `import.meta.env.BASE_URL`, or they break in the subfolder.
 
 ## Data pipeline (Python, `pipeline/`)
