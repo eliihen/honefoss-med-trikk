@@ -46,7 +46,7 @@ export class Rail {
   }
   /** Where a point s metres along train t's way is, lat metres to its side: on the arrival path while it is coming in, otherwise on its track of the line. */
   pos(t: { state: Train['state']; lane: number }, s: number, lat: number, o: P3 & { hx?: number; hz?: number }) {
-    if (s < 0 && this.inN > 1 && t.state === 'in') return this.atIn(Math.min(-s, this.inLen), lat, o);
+    if (s < 0 && this.inN > 1 && t.state === 'in') return this.atIn(Math.min(-s, this.inLen + 30), lat, o);   // a little past the tunnel mouth, so that the two bogies of a carriage on its way out are never in one place
     return this.at(Math.max(0, s), this.lane(s, t.lane) + lat, o);
   }
   /** Is a point s metres along train t's way out of sight in the tunnel? */

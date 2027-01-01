@@ -31,17 +31,17 @@ export const STAND = 8 + TRAIN_LEN;
 export class Stabling {
   /** Today's railway beside the yard: [u, v, height], from the south. */
   private old: P3[] = []; private lead: [P2[], P2[]]; readonly join: number;
-  /** For each track a point every 2 m from the buffer stop to the points on today's railway and on past them to TURN: x, height, z in the scene. n is how many of them are new track. */
-  readonly ways: { p: Float32Array; n: number }[];
+  /** For each track a point every 2 m from the buffer stop to the points on today's railway and on past them to TURN: x, height, z in the scene. n is how many of them are new track, and end how far along the way TURN is, in metres. */
+  readonly ways: { p: Float32Array; n: number; end: number }[];
   constructor(public rail: Rail) {
     const o = { x: 0, y: 0, z: 0 }, A = (p: number, l = 0): P3 => { rail.atIn(p, 0, o); const q = o as typeof o & { hx: number; hz: number }; /* left of the way in, seen towards town, is the field side */ const x = q.x + q.hz * l, n = -q.z + q.hx * l; return [...local(x, n), q.y]; };
     for (let p = 2500; p >= JOIN - 20; p -= 5) this.old.push(A(p));
     const cosine = (p: number, a: number, b: number) => p >= a ? 1 : p <= b ? 0 : .5 - .5 * Math.cos(Math.PI * (p - b) / (a - b)), off = (d: number, a: number, b: number) => { const q: P2[] = []; for (let p = 1960; p >= JOIN; p -= 2) { const [u, v] = A(p, d * cosine(p, a, b)); q.push([u, v]); } return q; };
     this.lead = [off(17, 1690, JOIN), off(9.5, 1700, 1590)]; this.join = A(JOIN)[0];
     this.ways = TRACKS.map((_, i) => {
-      const q: P3[] = []; for (let u = 0; u < this.join; u += 2) q.push([...at(u, this.v(i, u)), this.level(u)] as P3); const n = q.length; for (let p = JOIN; p >= TURN - 8; p -= 2) { rail.atIn(p, 0, o); q.push([o.x, -o.z, o.y]); }
-      const out: number[] = []; let next = 0, s = 0, cut = 0; for (let k = 0; k + 1 < q.length; k++) { const [a, b] = [q[k], q[k + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]); while (next <= s + L) { const f = (next - s) / (L || 1); out.push(a[0] + (b[0] - a[0]) * f, a[2] + (b[2] - a[2]) * f, -(a[1] + (b[1] - a[1]) * f)); next += 2; } s += L; if (k < n) cut = out.length / 3; }
-      return { p: Float32Array.from(out), n: cut };
+      const q: P3[] = []; for (let u = 0; u < this.join; u += 2) q.push([...at(u, this.v(i, u)), this.level(u)] as P3); const n = q.length, turn = n + (JOIN - TURN) / 2; for (let p = JOIN; p >= TURN - 8; p -= 2) { rail.atIn(p, 0, o); q.push([o.x, -o.z, o.y]); }
+      const out: number[] = []; let next = 0, s = 0, cut = 0, end = 0; for (let k = 0; k + 1 < q.length; k++) { const [a, b] = [q[k], q[k + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]); while (next <= s + L) { const f = (next - s) / (L || 1); out.push(a[0] + (b[0] - a[0]) * f, a[2] + (b[2] - a[2]) * f, -(a[1] + (b[1] - a[1]) * f)); next += 2; } if (k === Math.floor(turn)) end = s + L * (turn - k); s += L; if (k < n) cut = out.length / 3; }
+      return { p: Float32Array.from(out), n: cut, end };
     });
   }
   /** Today's railway at u: sideways position and height. */
@@ -59,8 +59,10 @@ export class Stabling {
     if (u < -80 || u > 700) return null; const [r, l] = this.edges(u), [ov, oz] = this.railway(u), h = this.level(u) - .22, end = Math.max(0, -42 - u, u - 684) / 2; if (v < ov + 2.2) return null;
     return (v > l ? h - (v - l) / 2 : v < r ? h + (oz - .45 - h) * Math.min(1, (r - v) / Math.max(.5, r - ov - 2.2)) : h) - end;
   }
-  /** Ends of a train's way: a train is at s, its northern end s metres from the buffer stop. */
-  get turn() { return this.ways.map(w => (w.p.length / 3 - 1) * 2 - 4); }
+  /** Height of the bank at a point in the scene, for the camera; far below everything outside it. */
+  over(x: number, z: number) { const [u, v] = local(x, -z); return this.bank(u, v) ?? -Infinity; }
+  /** Where a train on each way stands when it changes direction: its northern end this many metres from the buffer stop, the same place as TURN on the railway. */
+  get turn() { return this.ways.map(w => w.end); }
   /** The trains at a time of day, as Rail describes its own: `in` is on the railway (s = minus the metres out from the station), `stand` is on a yard track (id). */
   trains(time: number) {
     const t = ((time % 86400) + 86400) % 86400, o: { id: number; s: number; lane: number; state: 'in' | 'stand'; dep: number; arr: number; doors: number; v: number }[] = [], put = (id: number, s: number, state: 'in' | 'stand', v = 0) => o.push({ id, s, lane: 0, state, dep: 0, arr: 0, doors: 0, v });
@@ -72,7 +74,8 @@ export class Stabling {
   }
   /** Where a point s metres along a train's way is. */
   pos(t: { id: number; state: string }, s: number, lat: number, o: { x: number; y: number; z: number }) {
-    if (t.state === 'in') return this.rail.atIn(Math.max(0, Math.min(this.rail.inLen, -s)), lat, o); const a = this.ways[t.id].p, f = Math.max(0, s) / 2, i = Math.min(a.length / 3 - 2, Math.floor(f)), k = i * 3, w = f - i, hx = a[k + 3] - a[k], hz = a[k + 5] - a[k + 2], L = Math.hypot(hx, hz) || 1;
+    if (t.state === 'in') return this.rail.atIn(-s, lat, o);   /* past the tunnel mouth it goes straight on, so that both bogies of a carriage never end up in one place */
+    const a = this.ways[t.id].p, f = Math.max(0, s) / 2, i = Math.min(a.length / 3 - 2, Math.floor(f)), k = i * 3, w = f - i, hx = a[k + 3] - a[k], hz = a[k + 5] - a[k + 2], L = Math.hypot(hx, hz) || 1;
     o.x = a[k] + hx * w - hz / L * lat; o.y = a[k + 1] + (a[k + 4] - a[k + 1]) * w; o.z = a[k + 2] + hz * w + hx / L * lat; return o;
   }
   hidden(t: { state: string }, s: number) { return t.state === 'in' && s < -this.rail.inLen; }

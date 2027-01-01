@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { expect, test } from 'vitest';
-import { CAR, CARS_N, Rail, TRAIN_LEN } from '../src/sim/rail'; import { APRON, at, DAY, HALL, local, NIGHT, PLAT, PLATFORMS, ROAD, ROAD_HALF, SCREEN, Stabling, stablingMakesWay, STAND, TRACKS, YARD } from '../src/sim/stabling'; import { groundOf } from '../src/load/jobs'; import type { RawBuilding } from '../src/data'; import { net } from './load';
+import { CAR, CARS_N, Rail, TRAIN_LEN } from '../src/sim/rail'; import { APRON, at, DAY, HALL, local, NIGHT, PLAT, PLATFORMS, ROAD, ROAD_HALF, SCREEN, Stabling, stablingMakesWay, STAND, TRACKS, TURN, YARD } from '../src/sim/stabling'; import { groundOf } from '../src/load/jobs'; import type { RawBuilding } from '../src/data'; import { net } from './load';
 const gz = (n: string) => gunzipSync(readFileSync(new URL(`../public/data/${n}`, import.meta.url))), meta = JSON.parse(gz('meta.json').toString()), buf = (n: string) => { const b = gz(n); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; }, G = groundOf(meta, buf('terrain.bin'), buf('centre.bin')), R = new Rail(JSON.parse(gz('rail.json').toString())), S = new Stabling(R);
 const h = (u: number, v: number) => { const [x, n] = at(u, v); return G.h(x, -n); }, O = () => ({ x: 0, y: 0, z: 0 });
 test('every track runs smoothly from its buffer stop to today\'s railway', () => {
@@ -27,4 +27,11 @@ test('two double trains by day and five at night, moving without jumps and only 
   const was = new Map<number, { x: number; z: number }>(); let moves = 0; for (let time = 0; time < 86400; time += time < 6 * 3600 ? 1 : 60) { const now = S.trains(time), moving = now.filter(o => !(o.state === 'stand' && o.s === STAND)); expect(moving.length).toBeLessThan(2); if (moving.length) { moves++; for (const every of [900, 1800, 3600]) { R.every = every; expect(R.all(time).length, `${time}`).toBe(0); } R.every = 1800; }
     const here = new Set<number>(); for (const o of now) { here.add(o.id); for (const k of [0, CARS_N]) { const s = o.s - k * CAR; if (S.hidden(o, s)) continue; const q = S.pos(o, s, 0, O()), key = o.id * 100 + k, p = was.get(key); if (p && time < 6 * 3600) expect(Math.hypot(q.x - p.x, q.z - p.z), `${o.id} at ${time}`).toBeLessThan(23); was.set(key, { x: q.x, z: q.z }); } } for (const key of was.keys()) if (!here.has(Math.floor(key / 100))) was.delete(key); }
   expect(moves).toBeGreaterThan(1500);
+});
+test('no carriage jumps where a train changes direction, or loses its shape at the tunnel mouth', () => {
+  for (const id of NIGHT) for (let i = 0; i < CARS_N; i++) { const a = S.pos({ id, state: 'in' }, -TURN - (i + .5) * CAR, 0, O()), b = S.pos({ id, state: 'stand' }, S.turn[id] - (i + .5) * CAR, 0, O()); expect(Math.hypot(a.x - b.x, a.z - b.z), `carriage ${i} to ${id}`).toBeLessThan(.15); }
+  for (let d = 0; d < 14; d++) { const s = -R.inLen - d, a = S.pos({ id: 1, state: 'in' }, s + 8, 0, O()), b = S.pos({ id: 1, state: 'in' }, s - 8, 0, O()); expect(Math.hypot(a.x - b.x, a.z - b.z), `${d} m in`).toBeGreaterThan(15.5); const e = R.pos({ state: 'in', lane: 0 }, s + 8, 0, O()), f = R.pos({ state: 'in', lane: 0 }, s - 8, 0, O()); expect(Math.hypot(e.x - f.x, e.z - f.z), `main line, ${d} m in`).toBeGreaterThan(15.5); }
+});
+test('the camera meets the bank, and today\'s ground beyond it', () => {
+  const [x, n] = at(150, 0); expect(S.over(x, -n)).toBeCloseTo(S.level(150) - .22); expect(S.over(x, -n)).toBeGreaterThan(G.h(x, -n) + 1); expect(S.over(0, 0)).toBe(-Infinity); const [a, b] = at(150, 300); expect(S.over(a, -b)).toBeLessThan(G.h(a, -b));
 });
