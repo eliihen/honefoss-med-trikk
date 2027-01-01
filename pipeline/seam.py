@@ -65,6 +65,7 @@ def woods():
     old = gzip.decompress(open(f"{OUT}/trees.bin", "rb").read()); q = np.frombuffer(old, dtype=kind); row = (q["y"] / 4 // TILE).astype(int) + np.where(q["c"] & 128, 0, S); have = set(zip((q["x"] / 4 // TILE).astype(int).tolist(), row.tolist()))
     read = lambda n: json.loads(gzip.decompress(open(f"{OUT}/{n}.json", "rb").read())); L = read("lines"); line = lambda p: LineString(np.array(p).reshape(-1, 2) / 10)
     BT = STRtree([make_valid(Polygon(np.array(r).reshape(-1, 2) / 10)) for b in read("buildings") for r in b[10][:1]]); RT = STRtree([line(r[2]) for r in L["roads"]] + [line(r[1]) for r in L["rails"]])
+    o = gzip.decompress(open(f"{OUT}/water.bin", "rb").read()); n, m = np.frombuffer(o, "<u4", 2); w = np.frombuffer(o, "<i4", n * 2, 8).reshape(-1, 2) / 10; WT = STRtree(shapely.polygons(w[np.frombuffer(o, "<u4", m, 8 + n * 10 + (n % 2) * 2).reshape(-1, 3)]))
     rng = np.random.default_rng(29); T = []
     for a in range(NT // 4):
         for b in range(S // 4 + 1):
@@ -76,7 +77,7 @@ def woods():
                 r0, c0 = (3 - j % 4) * 128, i % 4 * 128; h = H[r0:r0 + 128, c0:c0 + 128]; hs = ndi.gaussian_filter(h, .1); r, c = np.where((hs == ndi.maximum_filter(hs, 5)) & (hs > 3.2) & (hs < 38)); hh = hs[r, c]; dens = ndi.uniform_filter((h > 4).astype(np.float32), 11)[r, c]
                 x = LX + i * TILE + (c + rng.random(len(c))) * 4; y = B0 + (j + 1) * TILE - (r + rng.random(len(c))) * 4; ok = rng.random(len(x)) < np.where(dens > .75, .6, np.where(dens > .4, .7, 1)) * np.clip(1 + (y - LY) / (S * TILE) / 2, .5, 1); x, y, hh, dens = x[ok], y[ok], hh[ok], dens[ok]
                 if not len(x): continue
-                P = points(x, y); bad = np.zeros(len(x), bool); bad[BT.query(P, predicate="dwithin", distance=1.8)[0]] = True; bad[RT.query(P, predicate="dwithin", distance=4.5)[0]] = True
+                P = points(x, y); bad = np.zeros(len(x), bool); bad[BT.query(P, predicate="dwithin", distance=1.8)[0]] = True; bad[RT.query(P, predicate="dwithin", distance=4.5)[0]] = True; bad[WT.query(P, predicate="intersects")[0]] = True
                 T.append(np.c_[x - LX, y - B0, hh, rng.random(len(x)) < np.where(hh > 9, .3 + .5 * dens, .2)][~bad])
     if not T: return
     T = np.vstack(T); q = np.zeros(len(T), dtype=kind); q["x"] = np.round(T[:, 0] * 4); q["y"] = np.round(T[:, 1] * 4); q["h"] = np.clip(T[:, 2] * 6, 0, 255); q["c"] = T[:, 3].astype(int) + 128      # 128: north is counted from the new edge
