@@ -27,7 +27,7 @@ export const rect = ([a, b, c, d]: Part['r']): P2[] => [uv(a, c), uv(b, c), uv(b
 export function roofAt(u: number, v: number) {
   let h = -1; const within = (r: Part['r']) => u >= r[0] && u <= r[1] && v >= r[2] && v <= r[3];
   for (const { r, side, eave, top } of Object.values(PARTS) as Part[]) if (within(r)) { const k = side === 'w' ? (u - r[0]) / (r[1] - r[0]) : side === 'e' ? (r[1] - u) / (r[1] - r[0]) : side === 's' ? (v - r[2]) / (r[3] - r[2]) : (r[3] - v) / (r[3] - r[2]); h = Math.max(h, eave + (top - eave) * k); }
-  const y = YELLOW; if (within([0, 10.2, 0, 28.6])) h = Math.max(h, Math.min(y.eave + Math.min(u, v, 28.6 - v) * y.steep, y.ridge - (u - (y.ridge - y.eave) / y.steep) * y.flat)); if (within(LINK.r)) h = Math.max(h, LINK.top); if (within([ARENA.u0, ARENA.u1, ARENA.mid, ARENA.north])) h = Math.max(h, ARENA.top); if (within([ARENA.h0, ARENA.h1, ARENA.south, ARENA.mid])) h = Math.max(h, ARENA.hall);
+  const y = YELLOW; if (within([0, 10.2, 0, 28.6])) h = Math.max(h, Math.min(y.eave + Math.min(u, v, 28.6 - v) * y.steep, y.ridge - (u - (y.ridge - y.eave) / y.steep) * y.flat)); if (within([-.6, 5.5, 9.1, 19.5])) h = Math.max(h, y.eave + Math.min((u + .6) * y.steep, Math.min(v - 9.1, 19.5 - v) * y.steep * 1.058)); /* the hip over the middle */ if (within(LINK.r)) h = Math.max(h, LINK.top); if (within([ARENA.u0, ARENA.u1, ARENA.mid, ARENA.north])) h = Math.max(h, ARENA.top); if (within([ARENA.h0, ARENA.h1, ARENA.south, ARENA.mid])) h = Math.max(h, ARENA.hall);
   return h < 0 ? null : h;
 }
 const FREE = ([[-20, 28, -42, 4], [-3, 16, -2, 72], [10, 71, 42, 62], [66, 107, 14, 91], [-34, 0, -20, 0]] as Part['r'][]).map(rect);
