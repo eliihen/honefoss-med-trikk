@@ -20,9 +20,9 @@ export abstract class Stage extends Scene {
   protected prop(...g: THREE.BufferGeometry[]) { return solid(g, this.stage, this.mat); }
 }
 const recolour = (b: Bodies) => { for (const m of Object.values(b.parts)) if (m.instanceColor) m.instanceColor.needsUpdate = true; };
-const puffs = (n: number, c: string, o = .7) => { const m = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshLambertMaterial({ color: c, transparent: true, opacity: o, depthWrite: false }), n); m.frustumCulled = false; return m; };
+export const puffs = (n: number, c: string, o = .7) => { const m = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshLambertMaterial({ color: c, transparent: true, opacity: o, depthWrite: false }), n); m.frustumCulled = false; return m; };
 const Q = new THREE.Quaternion(), M = new THREE.Matrix4(), S = new THREE.Vector3(), P = new THREE.Vector3(), E = new THREE.Euler(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
-const dot = (m: THREE.InstancedMesh, i: number, x: number, y: number, z: number, r: number) => m.setMatrixAt(i, M.makeScale(Math.max(1e-4, r), Math.max(1e-4, r), Math.max(1e-4, r)).setPosition(x, y, z));
+export const dot = (m: THREE.InstancedMesh, i: number, x: number, y: number, z: number, r: number) => m.setMatrixAt(i, M.makeScale(Math.max(1e-4, r), Math.max(1e-4, r), Math.max(1e-4, r)).setPosition(x, y, z));
 export const facing = (dx: number, dz: number) => Math.atan2(dx, dz);
 
 /** Riddergården: the headless armour after the guide who got its helmet. */
