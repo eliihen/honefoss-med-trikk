@@ -73,14 +73,19 @@ export class Rail {
     return { ...base, s: FRONT, lane: 1, state: 'stand', doors: Math.max(0, Math.min(1, (t - arr - 5) / 2, (dep - 14 - t) / 2)) };
   }
   all(t: number) { const k = Math.floor((t - DEP0) / this.every), o: Train[] = []; for (let i = k - 1; i <= k + 2; i++) { const x = this.train(i, t); if (x) o.push(x); } return o; }
+  /** When the front of arriving train k comes in over the end of the drawn line. */
+  appears(k: number) { let i = 0; if (this.inN > 1) { while (i < this.runIn.length - 1 && FRONT - this.runIn[i] > -this.inLen) i++; } else { while (i < this.run.length - 1 && this.run[i] < this.tunnel) i++; } return this.arr(k) - i / 2; }
   /** Is train k on its way between Hønefoss and Oslo, or at the platform? Most of the trip is outside the map. */
   underway(k: number, t: number) { return this.runs(k) && t >= this.arr(k) - RIDE && t <= this.dep(k) + RIDE; }
+  /** The number train k has when the clock starts again at midnight, or null if the trains do not run the same every day. */
+  nextDay(k: number) { const n = 86400 / this.every; return Number.isInteger(n) ? k - n : null; }
   /** Fraction of the way to Oslo of every train on the line, also outside the map, for the network map. */
   onMap(t: number) { const k = Math.floor((t - DEP0) / this.every), o: { id: number; f: number }[] = []; for (let i = k - Math.ceil(RIDE / this.every); i <= k + 1 + Math.ceil((RIDE + this.lay) / this.every); i++) if (this.underway(i, t)) { const d = this.dep(i), a = this.arr(i); o.push({ id: i, f: t < a ? (a - t) / RIDE : t > d ? (t - d) / RIDE : 0 }); } return o; }
   /** Where a camera that follows train k looks: at the middle of the train, but never nearer the end of the line than REST.
    *  There it waits for a train that has not reached the map yet, and there it stays when one has left it. Null when the train is not under way. */
   focus(k: number, t: number, o: P3 & { hx?: number; hz?: number }) {
     if (!this.underway(k, t)) return null; const x = this.train(k, t), state = x?.state ?? (t < this.arr(k) ? 'in' : 'out'), old = state === 'in' && this.inN > 1, way = { state, lane: x?.lane ?? (state === 'in' ? -1 : 1) };
-    return this.pos(way, old ? Math.max(x ? x.s - TRAIN_LEN / 2 : -Infinity, REST - this.inLen) : Math.min(x ? x.s - TRAIN_LEN / 2 : Infinity, this.tunnel - REST), 0, o);
+    const end = old ? REST - this.inLen : this.tunnel - REST, s = x ? x.s - TRAIN_LEN / 2 : old ? -Infinity : Infinity, waits = old ? s < end : s > end;
+    return { ...this.pos(way, waits ? end : s, 0, o), /** the camera stands still by the edge */ waits, /** which way along the heading the edge is */ out: state === 'in' ? -1 : 1 };
   }
 }
