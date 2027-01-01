@@ -6,7 +6,7 @@ type Bird = { kind: 0 | 1 | 2; x: number; z: number; a: number; v: number; tx: n
 const part = (g: THREE.BufferGeometry, c: string, m: THREE.Matrix4) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); g.applyMatrix4(m); const C = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([C.r, C.g, C.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
 const M = (x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, rz = 0, ry = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, rz)), new THREE.Vector3(sx, sy, sz));
 const ball = () => new THREE.SphereGeometry(1, 10, 7);
-function duck(drake: boolean) {
+export function duck(drake: boolean) {
   const body = drake ? '#a39d92' : '#8b6b4a', head = drake ? '#1d5a35' : '#7d5d3f';
   return mergeGeometries([
     part(ball(), body, M(0, .05, 0, .27, .12, .14)), part(ball(), drake ? '#6a3a28' : '#7f6043', M(.16, .07, 0, .1, .09, .1)),
