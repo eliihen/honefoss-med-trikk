@@ -151,7 +151,7 @@ function* lloyds(K: Kit, G: Ground, greenery: Foliage) {
   }
   for (let v = 1.5; v < 49; v += 4.6) { const [x, n] = at(78.6, v), g0 = G.h(x, -n); if (g0 < 68.4) K.bx(F, 77.6, 78.4, v - .4, v + .4, g0 - .6, 68.8, 'plain', '#8f8c86', null); }
   for (let u = 64; u < 78; u += 4.6) { const [x, n] = at(u, -.6), g0 = G.h(x, -n); if (g0 < 68.4) K.bx(F, u - .4, u + .4, -.8, 0, g0 - .6, 68.8, 'plain', '#8f8c86', null); }
-  K.flat('plain', [at(61.2, 0), at(78, 0), at(78, 50), at(61.2, 50)], T0, '#a8a197');
+  K.flat('plain', [at(61.2, 0), at(78, 0), at(78, 50), at(61.2, 50), at(61.2, 35.6), at(64.4, 35.6), at(68.2, 24.5), at(74.6, 8.5), at(61.2, 8.5)], T0, '#a8a197');   // open where the passage slopes down (lloydsWay.ts)
   K.rail([F(77.75, .25, T0), F(77.75, 3.8, T0)], 1.1, 1.6, '#34383a');   // the courtyard side is open: a low step down to the boardwalk instead
   K.bx(F, 61.4, 77.75, -.7, .05, T0 - .7, T0 - .3, 'plain', '#cfc9bd');
   // black figure sculpture on the terrace
@@ -161,9 +161,9 @@ function* lloyds(K: Kit, G: Ground, greenery: Foliage) {
     K.tube(p(.05, 0, 1.6), p(-.45, sw, 1.95 + sw), .05 * s, c); K.tube(p(.05, 0, 1.6), p(.5, -sw, 1.3 - sw * .5), .05 * s, c); K.tube(p(.12, 0, 1.82), p(.12, 0, 2.05), .12 * s, c);
   }
 
-  // ---- under the north end of the hall: a colonnade of white round columns in front of a glazed ground floor, as in the courtyard render
+  // ---- under the north end of the hall: a colonnade of white round columns in front of a glazed ground floor, as in the courtyard render. The glass ends where the passage to Pipeplassen opens (passage.ts)
   face(62.6, 0, 62.6, 8.5, T0 - .6, H0 - .5, (g, L) => { g.brick(BRICK); g.path(g.g, L * .25, .6, L * .5, 3.2, L * .25); g.g.fillStyle = '#26221f'; g.g.fill(); }, 16);
-  face(62.6, 8.5, 78, 8.5, T0 - .6, H0 - .5, (g, L) => { const H = H0 - .5 - (T0 - .6); g.rect(0, 0, L, H, '#3a4246'); g.rect(0, 0, L, .6, '#2b2f31'); for (let k = 0; k < 10; k++) g.rect(0, .6 + (H - .6) * k / 10, L, (H - .6) / 10 + .02, `rgba(170,190,205,${k * .025})`);
+  face(74.6, 8.5, 78, 8.5, T0 - .6, H0 - .5, (g, L) => { const H = H0 - .5 - (T0 - .6); g.rect(0, 0, L, H, '#3a4246'); g.rect(0, 0, L, .6, '#2b2f31'); for (let k = 0; k < 10; k++) g.rect(0, .6 + (H - .6) * k / 10, L, (H - .6) / 10 + .02, `rgba(170,190,205,${k * .025})`);
     for (let x = .6; x < L; x += 1.25) { g.rect(x, .6, .07, H, '#22272a'); if (Math.sin(x * 7.7) > -.3) { g.e.fillStyle = '#f0d4a0'; g.e.fillRect(x + .1, .7, 1.05, H - 1.2); } } g.rect(0, 3.4, L, .08, '#22272a'); }, 16);
   face(78, 4, 78, 8.5, T0 - .6, H0 - .5, (g, L) => { g.brick(BRICK); g.path(g.g, .6, .6, L - 1.2, 3.2, (L - 1.2) / 2); g.g.fillStyle = '#26221f'; g.g.fill(); }, 16);
   for (const u of [64.6, 69.8, 75.0]) { const [x, n] = at(u, 4.6), g0 = G.h(x, -n) + .1; K.tube([x, n, g0], [x, n, H0 - .5], .27, '#f1f0eb'); K.tube([x, n, g0 - .05], [x, n, g0 + .12], .34, '#e2e0d8'); }
@@ -200,7 +200,7 @@ function* lloyds(K: Kit, G: Ground, greenery: Foliage) {
   // ---- the tower: a terracotta grid, four wide bays to the east and six to the falls, tall glass on top
   const tu0 = 61.2, tu1 = 78, tv0 = 8, tv1 = 35.6, FL = 3.5, NF = Math.round((TOP - 4.8 - H0) / FL), TG = H0 + NF * FL;   // office floors up to a double-height top
   box(tu0, tu1, tv0, tv1).forEach(([u0, v0, u1, v1], side) => {
-    const narrow = side % 2 === 0, base = side === 0 ? H1 - .3 : T0 - .05;   // only the east face starts inside the hall; the west face goes down to the terrace
+    const narrow = side % 2 === 0, base = side === 0 ? H1 - .3 : side === 3 ? H0 - .58 : T0 - .05;   // the east face starts inside the hall and the south face over the passage; the west face goes down to the terrace
     const { W, L } = face(u0, v0, u1, v1, base, TOP, (g, L) => { const y = (h: number) => h - base, n = narrow ? 4 : 6, w = L / n; g.rect(0, 0, L, TOP - base, TERRA);
       if (base < H0) { g.brick(BRICK, 0, 0, L, H0 - base); for (let x = .8; x < L - .6; x += 1.7) g.win(x, y(T0 + .5), .9, 3, { frame: '#5b3326', cols: 1, rows: 1, glass: '#2b2f33', lit: .6 }); }
       for (let f = 0; f < NF; f++) { const h = H0 + f * FL; if (h + FL < base) continue;
@@ -226,13 +226,11 @@ function* lloyds(K: Kit, G: Ground, greenery: Foliage) {
   // Sliperiet/Hjørnebygget with dark brick and industrial arch-headed windows.
   mass(K, G, F, [{ x: 2, n: 26, w: 25, d: 19, floors: 3, color: '#51453f' }], 'corner', 3.6, 76.5);
   // Tømmertorget in front of the gables and Pipeplassen behind the hall
-  lloydsSquares(K, G, greenery);
+  return lloydsSquares(K, G, greenery);
 }
 
-/** Øya goes into K; Lloyds into L, so it can be swapped for the buildings standing there today. */
+/** Øya goes into K; Lloyds into L, so it can be swapped for the buildings standing there today. Returns where lamps shine in L. */
 export function* buildDevelopments(K: Kit, G: Ground, L: Kit) {
-  for (const [kit, build] of [[K, oya], [L, lloyds]] as const) {
-    const foliage = new Foliage(); yield* build(kit, G, foliage); yield;
-    const trees = new THREE.Mesh(foliage.geometry(), leafMaterial()); trees.castShadow = true; kit.group.add(trees); yield;
-  }
+  const grown = (kit: Kit, foliage: Foliage) => { const trees = new THREE.Mesh(foliage.geometry(), leafMaterial()); trees.castShadow = true; kit.group.add(trees); };
+  const a = new Foliage(); yield* oya(K, G, a); yield; grown(K, a); yield; const b = new Foliage(), shine = yield* lloyds(L, G, b); yield; grown(L, b); yield; return shine;
 }

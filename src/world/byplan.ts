@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GATE } from './lloydsWay';
 import { alongOld as along, AREAS, FOOT, footEdge, nearest, OLD, oldDeck, SPANS, survey, type Bridge, type EN, type Plan, type Stop, type Track } from '../sim/byplan';
 import { byplanClear, tunnel } from '../sim/tangent';
 import { surface } from './developments';
@@ -24,7 +25,7 @@ export const southEnd = (K: Kit, plan: boolean) => K.rail(plan ? [[-59.4, -13.6,
 
 export class Byplan {
   group = new THREE.Group(); readonly plan: Plan; readonly clear: (x: number, z: number) => boolean;
-  private K = new Kit(); /** The plan's station square, which makes way for the new station of Ringeriksbanen. */ private square = new Kit(); /** What stands only while the plan is not shown. */ readonly today = new Kit(); private paint = new Mesher(); private leaf = new Foliage(); private on = true; private phase = 3; roundabout!: Roundabout;
+  private K = new Kit(); /** The plan's station square, which makes way for the new station of Ringeriksbanen. */ private square = new Kit(); /** What stands only while the plan is not shown. */ readonly today = new Kit(); /** The railing that closes the opening for Elvelangs while the new Lloyds is not shown. */ private gate = new Kit(); private paint = new Mesher(); private leaf = new Foliage(); private on = true; private phase = 3; roundabout!: Roundabout;
   /** tram: a track over Hønefoss bru, which gives the height of its deck. */
   constructor(private G: Ground, private water: Water, private tram: Float32Array) {
     this.plan = survey((x, n) => G.h(x, -n), (x, n) => water.level(x, -n) ?? null, oldDeck(this.tram));
@@ -38,7 +39,7 @@ export class Byplan {
     for (const b of this.plan.bridges) { this.bridge(b); yield; }
     drawTunnel(this.K, t, (x, n) => G.h(x, -n), (...a) => this.band(...a), (q, v, len, step) => this.dashes(q, v, len, step, .15), this.leaf);
     yield; for (const part of [this.footway, this.squares, this.busStreet, this.stationSquare, this.rainBeds, this.zone]) { part.call(this); yield; }
-    southEnd(this.today, false); this.K.finish(); this.square.finish(); this.today.finish(); this.today.group.traverse(o => { o.matrixAutoUpdate = false; }); this.group.add(this.K.group, this.square.group); yield;
+    southEnd(this.today, false); this.K.finish(); this.square.finish(); this.gate.finish(); this.today.finish(); this.today.group.traverse(o => { o.matrixAutoUpdate = false; }); this.group.add(this.K.group, this.square.group, this.gate.group); yield;
     const ground = new THREE.Mesh(this.paint.geometry(), flat); ground.receiveShadow = true; this.group.add(ground);
     const leaves = new THREE.Mesh(this.leaf.geometry(), leafMaterial()); leaves.castShadow = leaves.receiveShadow = true; this.group.add(leaves); yield;
     this.roundabout = new Roundabout(G, paths, this.plan.cycle, this.water.uniforms, oldRoads); this.group.add(this.roundabout.group);
@@ -49,6 +50,7 @@ export class Byplan {
   set(on: boolean) { this.on = on; this.show(); }
   /** on: the new station stands, and its models replace the square of the plan. */
   station(on: boolean) { this.square.group.visible = !on; }
+  lloyds(on: boolean) { this.gate.group.visible = !on; }
   get shown() { return this.on && this.phase > 0; }
   update(night: number, amb: number) { if (this.shown) { for (const k of [this.K, this.square]) k.light(night, amb); this.roundabout.update(night, amb); } else this.today.light(night, amb); }
 
@@ -140,7 +142,7 @@ export class Byplan {
   }
   /** Hønefoss bru: the western pavement becomes the cycle track, so people on foot get a new, wider one outside the railing, towards the falls. */
   private footway() {
-    const K = this.K, v0 = FOOT.inner, deck = oldDeck(this.tram), at = (s: number, v: number, dy: number): P3 => { const x = OLD.o[0] + OLD.u[0] * s + OLD.r[0] * v, n = OLD.o[1] + OLD.u[1] * s + OLD.r[1] * v, m = deck(OLD.o[0] + OLD.u[0] * s, OLD.o[1] + OLD.u[1] * s)!; return [x, n, s < 36 ? Math.max(m + dy, this.h(x, n) + .05) : m + dy]; };   // by the houses in the south the ground is a little higher than the bridge
+    const K = this.K, v0 = FOOT.inner, deck = oldDeck(this.tram), at = (s: number, v: number, dy: number): P3 => { const x = OLD.o[0] + OLD.u[0] * s + OLD.r[0] * v, n = OLD.o[1] + OLD.u[1] * s + OLD.r[1] * v, m = deck(OLD.o[0] + OLD.u[0] * s, OLD.o[1] + OLD.u[1] * s)!; return [x, n, s < 39 ? Math.max(m + dy, this.h(x, n) + .05) : m + dy]; };   // by the houses in the south the ground is a little higher than the bridge
     const up = (s: number) => .1 - .12 * Math.max(0, (s - 151) / (FOOT.to - 151)), q: P3[] = [], inner: P3[] = [], S: number[] = [];   // the last metres go down to the pavement on land
     for (let s = FOOT.from; s < FOOT.to; s += 3) S.push(s); S.push(FOOT.to); for (const s of S) { inner.push(at(s, v0, up(s))); q.push(at(s, footEdge(s), up(s))); }
     for (let i = 0; i + 1 < q.length; i++) { K.quad('pavers', inner[i], inner[i + 1], q[i + 1], q[i], '#bdb6aa'); const d = (p: P3): P3 => [p[0], p[1], p[2] - .3]; K.quad('plain', d(q[i]), d(q[i + 1]), q[i + 1], q[i], '#8f8a81'); K.quad('plain', d(inner[i]), d(q[i]), d(q[i + 1]), d(inner[i + 1]), '#8f8a81'); if (i % 2 === 0) { const a = d(inner[i]), b = d(q[i]); K.tube([a[0], a[1], a[2] - .9], b, .08, STEEL); } }
@@ -149,9 +151,9 @@ export class Byplan {
       for (let s = FOOT.to; s < 171; s += 2) for (const [a, b] of [[0, .5], [.5, 1]]) { const p = (t: number, k: number) => e(t, r(t) + (l(t) - r(t)) * k); K.quad('pavers', p(s, a), p(s + 2, a), p(s + 2, b), p(s, b), '#bdb6aa'); }
     }
     // open where a river path comes in
-    const gates = this.plan.walks.flatMap(t => [t.q[0], t.q[t.q.length - 1]].map(o => [...along(o.x, o.n), o.w]).filter(([s, v]) => s > FOOT.from && s < FOOT.to && Math.abs(v - footEdge(s)) < .3).map(([s, , w]) => [s, w])).sort((a, b) => a[0] - b[0]), fence = (a: number, b: number) => K.rail([a, ...S.filter(s => s > a + .5 && s < b - .5), b].map(s => at(s, footEdge(s), up(s))), 1.15, 2.2, STEEL);
+    const gates = this.plan.walks.flatMap(t => [t.q[0], t.q[t.q.length - 1]].map(o => [...along(o.x, o.n), o.w]).filter(([s, v]) => s > FOOT.from && s < FOOT.to && Math.abs(v - footEdge(s)) < .3).map(([s, , w]) => [s, w])).concat([[(GATE[0] + GATE[1]) / 2, (GATE[1] - GATE[0]) / 2]]).sort((a, b) => a[0] - b[0]), fence = (a: number, b: number, to = K) => to.rail([a, ...S.filter(s => s > a + .5 && s < b - .5), b].map(s => at(s, footEdge(s), up(s))), 1.15, 2.2, STEEL);
     southEnd(K, true); K.rail([[-58.3, -7.4, 75.4], at(FOOT.from, footEdge(FOOT.from), .1)], 1.15, 2.2, STEEL);
-    let from = FOOT.from; for (const [s, w] of gates) { fence(from, s - w); from = s + w; } fence(from, FOOT.to);
+    let from = FOOT.from; for (const [s, w] of gates) { fence(from, s - w); from = s + w; } fence(from, FOOT.to); fence(...GATE as [number, number], this.gate);
   }
 
   // ---------------------------------------------------------------- squares, buses, rain beds

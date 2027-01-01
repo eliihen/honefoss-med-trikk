@@ -29,6 +29,7 @@ Vil du modellere et landemerke eller en stor framtidig utbygging, eller rette en
 - `src/sim/roundabout.ts`, `src/world/roundabout.ts` – rundkjøringen ved Kvernbergsund bru etter nederlandsk mønster: sykkelvei rundt, trikken gjennom midtøya og et basseng med en elg etter Skule Waksviks «Elgen» på Søndre torv (`src/world/elk.ts`). Følger valget for byplanen.
 - `src/sim/eikliSite.ts`, `src/world/eikliSite.ts` – boligene, gårdsrommet og trærne på Eikli etter illustrasjonsplanen i Byplan 431 (fra fase 2).
 - `src/world/lloydsSquares.ts` – Tømmertorget og Pipeplassen ved Lloyds. Følger valget for den nye Lloyds-utbyggingen.
+- `src/world/lloydsWay.ts`, `src/world/passage.ts` – Elvelangs fra Hønefoss bru, gjennom passasjen under Lloyds og over Pipeplassen. `src/world/loft.ts` er mursteinshuset ved plassen og `src/world/plaza.ts` bordene, kiosken og lysene der. Følger også valget for Lloyds.
 - `src/ui/mixer.ts` – lydknappen og menyen under den, med volum for bylyd og musikk, og musikkspilleren.
 - `src/actors/music.ts` – bakgrunnsmusikken, som er av til den slås på i menyen under lydknappen. Filene i `public/music` lages av `pipeline/music.sh`.
 - `src/ui/trip.ts` – «Din reise». `src/ui/freq.ts` – undersiden `#frekvens`.

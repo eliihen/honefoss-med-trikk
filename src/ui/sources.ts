@@ -2,6 +2,7 @@ import { out, pictures } from './info'; import type { Lang } from './text';
 /** What the windows with facts from the plans share: the municipality's documents, quotes from them, pictures and photo credits. */
 export const K = 'https://www.ringerike.kommune.no/', AREAL = `${K}globalassets/bilder-blokker-og-filarkiv/bilder-og-dokumenter/samfunn/areal-og-byplan/`, PLANS = `${AREAL}byplan/`, MOBILITY = `${K}contentassets/892db26a59fc42909250684ab52e19c7/`;
 const OYA = `${AREAL}pagaende-planprosesser/vedtatte-planer/387-oya---vedtatt-reguleringsplan/`;
+const LLOYDS = `${AREAL}pagaende-planprosesser/vedtatte-planer/`;
 export const DOC = {
   plan: [`${PLANS}planbeskrivelse---431-omraderegulering-honefoss.pdf`, 0, 'Byplanen, planbeskrivelsen', 'City plan, plan description'],
   study: [`${PLANS}konsekvensutredning---431-omraderegulering-honefoss.pdf`, 2, 'Byplanen, konsekvensutredningen', 'City plan, impact assessment'],
@@ -22,6 +23,8 @@ export const DOC = {
   oyaPlan: [`${OYA}planbeskrivelse---387-oya.pdf`, 1, 'Reguleringsplanen for Øya, planbeskrivelsen, 2026', 'Zoning plan for Øya, plan description, 2026'],
   oyaCase: [`${OYA}moteprotokoll---vedtak-av-plan---387-detaljregulering-for-oya.pdf`, 0, 'Saken om Øya i kommunestyret 7. mai 2026', 'The Øya case in the city council, 7 May 2026'],
   oyaBook: [`${OYA}illustrasjonshefte.pdf`, 0, 'Illustrasjonsheftet for Øya', 'The illustration booklet for Øya'],
+  lloyds: [`${LLOYDS}421-lloyds-marked/reguleringsbestemmelser.pdf`, 1, 'Reguleringsplanen for Lloyds, bestemmelsene', 'Zoning plan for Lloyds, provisions'],
+  lloydsNew: [`${LLOYDS}421-lloyds-marked-endring/vedlegg-4---beskrivelse-av-planendring-18.11.2024---421-lloyds-marked.pdf`, 0, 'Endringen av Lloyds-planen, 2024', 'The change to the Lloyds plan, 2024'],
   ring: ['https://www.ringeriksregionen.no/files/sak-12-24-mulighetsstudie-togtilbud-hokksund-roa-endelig-rapport.pdf', 0, 'Togtilbud Hokksund–Roa (Norconsult, 2024)', 'Train service Hokksund–Roa (Norconsult, 2024)'],
 } as const; type Doc = keyof typeof DOC;
 /** Pages are numbered as printed; the files have a few pages in front. */
@@ -45,7 +48,7 @@ export const { fig, card } = pictures('bruer', {
   'gt-modell': [1280, 720], 'gt-plan': [1000, 667], 'gt-gate': [1000, 750], 'gt-2004': [1000, 750],
   'nt-modell': [1280, 720], 'nt-plan': [1000, 600], 'nt-torv': [1000, 750],
   'so-modell': [1280, 720], 'so-plan': [1000, 750], 'so-kveld': [1280, 720], 'so-fontene': [960, 720], 'so-1952': [960, 682],
-  'sa-modell': [1280, 720], 'sa-utsikt': [1280, 720], 'sa-plan': [1000, 600], 'sa-skisse': [1000, 563],
+  'sa-modell': [1280, 720], 'sa-utsikt': [1280, 720], 'sa-plan': [1000, 600], 'sa-skisse': [1000, 563], 'sa-passasje': [1280, 720], 'sa-plassen': [1280, 720],
   'e16-modell': [1280, 720], 'e16-ve': [1280, 720], 'e16-sor': [1280, 720], 'e16-plan': [1000, 521], 'e16-sorum': [907, 434],
   'ta-modell': [1280, 720], 'ta-kart': [900, 847], 'ta-1909': [1000, 667], 'ta-bru': [1000, 750],
   'bb-modell': [1280, 720], 'bb-tog': [1000, 667], 'bb-eppingen': [960, 723], 'bb-jevnaker': [1000, 562], 'bb-glassverk': [960, 720],

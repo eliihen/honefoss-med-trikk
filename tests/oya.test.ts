@@ -15,8 +15,9 @@ describe('the houses', () => {
     const W = O.walls(); for (const b of ['F1', 'B1', 'B2', 'B3', 'K3']) { let x = 0, n = 0; const ends = new Map<string, number>(); for (const w of W.filter(w => w.p.block === b && !w.below)) { x += w.b[0] - w.a[0]; n += w.b[1] - w.a[1]; for (const [q, s] of [[w.a, 1], [w.b, -1]] as const) { const k = q.map(v => v.toFixed(1)).join(); ends.set(k, (ends.get(k) ?? 0) + s); } } expect(Math.abs(x) + Math.abs(n), b).toBeLessThan(.01); for (const [k, v] of ends) expect(v, `${b} ${k}`).toBe(0); }
     for (const w of W) if (w.below) { const n = (w.a[1] + w.b[1]) / 2; expect(O.roofAt(w.p, n)).toBeGreaterThan(O.roofAt(w.below, n)); }
   });
-  test('heights: within what the booklet shows, highest in the north-west and lowest by the small houses', () => {
-    for (const p of O.PLATES) { expect(p.h, p.name).toBeLessThan(115.5); for (const r of p.rects) expect(O.roofAt(p, r[3]), p.name).toBeGreaterThan(p.block === 'K3' ? 87 : 87.9); }
+  test('heights: within what the council adopted, highest in the north-west and lowest by the small houses', () => {
+    for (const p of O.PLATES) { expect(p.h, p.name).toBeLessThanOrEqual({ F1: 115.7, B1: 113, B2: 113, B3: 109.5, K3: 93.2 }[p.block]); for (const r of p.rects) expect(O.roofAt(p, r[3]), p.name).toBeGreaterThan(p.block === 'K3' ? 87 : 87.9); }
+    for (const [b, cap] of [['B1', 99.9], ['B2', 96.6], ['B3', 96.6]] as const) expect(Math.min(...O.PLATES.filter(p => p.block === b).flatMap(p => p.rects.map(r => O.roofAt(p, r[3])))), b).toBeLessThanOrEqual(cap);
     for (const p of O.PLATES.filter(p => p.block === 'K3')) expect(p.h).toBeLessThanOrEqual(93.2); const near = O.plateAt(-168, -25)!; expect(near.h).toBeLessThan(98);
   });
   test('clear of the houses that stay, the trams and the cycle track', () => {

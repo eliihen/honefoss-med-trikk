@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import { Bodies, type Look, stand } from '../actors/figure';
 import { surface } from './developments';
 import { frame, type Kit, type P2, type P3 } from './kit';
+import { at, climb, F, HALF, PASSAGE, passageFloor, toUV, wayAt } from './lloydsWay';
+import { loft } from './loft';
+import { passage } from './passage';
+import { plaza } from './plaza';
 import type { Foliage } from './plants';
 import type { Ground } from './terrain';
 
@@ -10,19 +14,17 @@ import type { Ground } from './terrain';
 // gable wall is laid on ours. The hall and the tower round the square are the newer ones in developments.ts, so the
 // stair, the green wall and the café are moved a few metres to meet them.
 
-/** u runs north along the old gable wall, v west, away from the street. */
-export const F = frame([-48, 16.9], [6.1, 77.6]);
-export const at = (u: number, v: number): P2 => { const p = F(u, v, 0); return [p[0], p[1]]; };
+export { at, F };
 /** The square lies at kote 76 in the plan; the hall floor, one storey up, is where the outdoor stair ends. */
 export const LEVEL = 76.05, FLOOR = 81.2, TERRACE = 77;
 export const CHIMNEY: P2 = [-102.7, 61.3];
 /** Outline: the houses in the south, the hall, the river terrace, the river, Kulturhuset (standing today) and the penstock. */
-export const SQUARE: P2[] = [at(3.9, 51.2), at(3.9, 44.9), at(26.9, 44.9), at(26.9, 23.9), at(61.2, 23.9), at(61.2, 50), [-106, 85.4], [-112, 84.6], [-124, 80.5], [-127, 64], [-127, 49], [-120.6, 33], [-117.4, 30], [-107, 27.4]];
-/** Low brick mounds in rings round the chimney: radius, first and last angle in degrees from east, half width, height. */
-export const MOUNDS: [number, number, number, number, number][] = [[11.1, 48, 86, 1.7, .75], [19.8, 3, 41, 1.6, .85], [11.6, 166, 236, 1.8, .95], [11.4, 238, 316, 1.7, .8], [11.4, 334, 373, 1.6, .7], [20, 197, 247, 1.6, .8], [18.6, 322, 347, 1.4, .7]];
+export const SQUARE: P2[] = [at(3.9, 51.2), at(3.9, 44.9), at(26.9, 44.9), at(26.9, 23.9), at(61.2, 23.9), at(61.2, 50), [-106, 85.4], [-112, 84.6], [-124, 80.5], [-127, 64], [-127, 35.6], [-120.6, 33], [-117.4, 30], [-107, 27.4]];
+/** Low brick mounds in rings round the chimney: radius, first and last angle in degrees from east, half width, height. The study has one more, in the west, where the tables in front of the brick building stand (loftplan.ts). */
+export const MOUNDS: [number, number, number, number, number][] = [[11.1, 48, 86, 1.7, .75], [19.8, 3, 41, 1.6, .85], [11.6, 166, 236, 1.8, .95], [11.4, 238, 316, 1.7, .8], [11.4, 334, 373, 1.6, .7], [18.6, 322, 347, 1.4, .7]];
 /** The outdoor stair: along the hall from the square to the landing by the tower. */
 export const STAIR = { u0: 46, u1: 58, u2: 61.2, v0: 24, v1: 32.5, steps: 30 };
-/** Trees, with height and width. */
+/** Trees, with height and width. The five by the river blossom, like those in DARK's sketch (figure 17 in the change of 2024). */
 export const TREES: [number, number, number, number][] = [[-82.5, 71.5, 9.5, 3.6], [-86.5, 77, 8.2, 3], [-91.5, 73.5, 8.8, 3.2], [-97, 79, 7.6, 2.7], [-101.5, 82, 6.8, 2.4], [-84, 52.5, 9.6, 3.8], [-118.8, 58.5, 7.4, 2.7], [-119, 45, 8.6, 3.2], [-108.5, 34, 8.2, 3.1], [-100, 33.5, 7.2, 2.6]];
 
 export const mound = (x: number, n: number) => {
@@ -33,17 +35,17 @@ export const mound = (x: number, n: number) => {
     const along = d / half, across = Math.abs(r - R) / (w * Math.sqrt(Math.max(.02, 1 - along * along)));
     if (along < 1 && across < 1) h += t * Math.sqrt(1 - along * along) * Math.cos(across * Math.PI / 2) ** 2;
   }
-  return h;
+  return n > 58 && h > 0 ? h * Math.max(0, Math.min(1, (wayAt(x, n).d - HALF - .2) / 1.4)) : h;      // the way past Lloyds stays level
 };
 /** Paving without mounds: level where the factory stood, and up with the ground towards Øya. */
 export type Height = (x: number, n: number) => number;
 const over = (g: number, level: number) => Math.max(g, level) + Math.max(0, .4 - Math.abs(g - level)) ** 2 / 1.6;
-export const paving = (h: Height, x: number, n: number) => over(h(x, n) + .18, LEVEL);
+export const paving = (h: Height, x: number, n: number) => Math.max(over(h(x, n) + .18, LEVEL), climb(x, n));
 
 /** Tømmertorget in (u, v): along the gables, the river wall in the north and the street. */
 export const TORG: P2[] = [[12.5, -.25], [12.5, -1.7], [40.9, -11.9], [70.4, -22.4], [71.2, -21.6], [74.6, -11.6], [77.9, -.25]];
 /** Beds of meadow grass in the timber deck, in (u, v). */
-export const BEDS: P2[][] = [[[20, -2.9], [31.5, -3.4], [34, -8], [26, -5.4]], [[36, -3.6], [45.5, -3.2], [49.5, -8.6], [44.5, -11], [38.5, -9.4]], [[53, -4.4], [59.5, -4], [60.5, -8.8], [55.2, -10.4]], [[47.5, -13], [53, -12], [61, -11.6], [67, -14.2], [67.5, -19.6], [58, -16.4]]];
+export const BEDS: P2[][] = [[[20, -2.9], [31.5, -3.4], [34, -8], [26, -5.4]], [[36, -3.6], [45.5, -3.2], [49.5, -8.6], [44.5, -11], [38.5, -9.4]], [[53, -4.4], [59.5, -4], [60.5, -8.8], [55.2, -10.4]], [[47.5, -13], [53, -12], [60.4, -11.8], [62.3, -13.8], [62.3, -17.6], [58, -16.4]]];
 /** The deck lies at kote 76 in the plan. By the colonnade it rises a metre, to the terrace under the hall. */
 export const decking = (h: Height, u: number, v: number) => { const t = Math.max(0, Math.min(1, (u - 48) / 13)), f = Math.max(0, Math.min(1, (16 + v) / 9)); return over(h(...at(u, v)) + .14, 76.15 + .85 * t * t * (3 - 2 * t) * f); };
 
@@ -117,11 +119,12 @@ function pipeplassen(K: Kit, G: Ground, greenery: Foliage): Spot[] {
   { const a = at(u0, v0 + .1), b = at(GU, v0 + .1), L = u0 - GU, H = FLOOR - LEVEL; K.wall(a, [b[0] - a[0], b[1] - a[1]], [[0, LEVEL], [L, LEVEL], [L, FLOOR], [0, FLOOR]], g => { g.rect(0, 0, L, H, '#39474e'); for (let k = 0; k < 8; k++) g.rect(0, H * k / 8, L, H / 8 + .02, `rgba(178,200,214,${k * .03})`); g.e.fillStyle = '#efcf98'; g.e.fillRect(0, .2, L, H - .4); g.e.fillStyle = '#000';
       for (let x = 0; x <= L; x += 1.9) { g.rect(x - .05, 0, .1, H, '#22272a'); g.e.fillRect(x - .05, 0, .1, H); } g.rect(0, 2.5, L, .08, '#22272a'); g.rect(0, 0, L, .12, '#22272a'); for (const x of [5.7, 13.3]) { g.rect(x + .1, .1, 1.7, 2.35, '#54666f'); g.rect(x + .92, .1, .06, 2.35, '#22272a'); } }, 16); }
   for (const [u, v] of [[29.6, 31], [32.8, 33.6], [35.6, 30.6], [38.8, 33.2], [41.6, 30.2], [43.6, 34.4]]) { const [x, n] = at(u, v); cafe(K, x, n, flat(x, n), true); }
+  const eating = ([[29.6, 31], [32.8, 33.6], [35.6, 30.6], [38.8, 33.2], [41.6, 30.2], [43.6, 34.4]] as P2[]).flatMap(([u, v], i) => guests(...at(u, v), flat(...at(u, v)), i));
 
   // ---- the outdoor stair up to the first floor, with a landing between the hall and the tower and doors to both
   const rise = (FLOOR - LEVEL) / steps, mid = 1.2, tread = (u1 - u0 - mid) / steps, STONE = '#cfc0a8';
   for (let i = 0; i < steps; i++) { const u = u0 + i * tread + (i >= steps / 2 ? mid : 0); K.bx(F, u, u + tread + (i === steps / 2 - 1 ? mid : 0) + .01, v0, v1, LEVEL - .1, LEVEL + rise * (i + 1), 'plain', '#b9ab94', 'plain', STONE); }
-  K.bx(F, u1, u2, v0, v1 + .4, LEVEL - .1, FLOOR, 'plain', '#c2bdb3', 'plain', STONE);
+  K.bx(F, u1, u2, v0, v1 + .4, FLOOR - .45, FLOOR, 'plain', '#c2bdb3', 'plain', STONE); K.flat('plain', [at(u1, v0), at(u2, v0), at(u2, v1 + .4), at(u1, v1 + .4)], FLOOR - .46, '#e9e8e2'); K.bx(F, u1 - .2, u1, v1, v1 + .41, LEVEL - .1, FLOOR - .05, 'plain', CON);   // the passage goes under the landing
   const half = u0 + steps / 2 * tread, slope = (v: number): P3[] => [F(u0, v, LEVEL + rise), F(half, v, (LEVEL + FLOOR) / 2), F(half + mid, v, (LEVEL + FLOOR) / 2), F(u1, v, FLOOR)], pair = slope(v1 + .2);
   for (const q of [pair.slice(0, 2), pair.slice(1, 3), pair.slice(2)]) K.beam(q, -.2, .2, -1.2, .35, CON);
   for (const [i, j] of [[0, half], [1, u1]]) K.bx(F, i ? half : u0, j, v1, v1 + .4, LEVEL - .1, i ? (LEVEL + FLOOR) / 2 - .9 : LEVEL + .2, 'plain', CON);
@@ -130,16 +133,19 @@ function pipeplassen(K: Kit, G: Ground, greenery: Foliage): Spot[] {
   const portal = (a: P2, b: P2) => { const p = at(...a), q = at(...b), L = Math.hypot(q[0] - p[0], q[1] - p[1]); K.wall(p, [q[0] - p[0], q[1] - p[1]], [[0, FLOOR], [L, FLOOR], [L, FLOOR + 2.9], [0, FLOOR + 2.9]], g => { g.rect(0, 0, L, 2.9, '#2a2522'); for (const k of [0, 1]) g.win(.14 + k * (L - .14) / 2, .06, (L - .14) / 2 - .14, 2.6, { frame: 'none', cols: 1, rows: 1, glass: '#4b5a62', lit: 1 }); }, 24, .5, '#2a2522'); };
   portal([60.9, 24.6], [58.5, 24.6]); portal([60.7, 30.2], [60.7, 27]);
 
-  // ---- trees in round openings and long benches
-  TREES.forEach(([x, n, t, r], i) => { const y = top(x, n); const pit = (k: number): P3 => { const a = x + .85 * Math.cos(k * Math.PI / 6), b = n + .85 * Math.sin(k * Math.PI / 6); return [a, b, top(a, b) + .04]; }; for (let k = 0; k < 12; k++) K.tri('plain', [x, n, y + .05], pit(k), pit(k + 1), new THREE.Color('#4a4038')); greenery.tree(x, y, -n, t, r, 900, { leaf: ['#7f9a52', '#8aa65a', '#728d4a'][i % 3], low: .3, clusters: 22, card: .42 }); });
-  for (const [x, n, a] of [[-88.5, 57, 1.35], [-94, 42, .2], [-111, 40.5, 2.6], [-121, 56, 1.5], [-96, 74.6, .4]]) { const B = frame([x, n], [Math.cos(a), Math.sin(a)]), y = flat(x, n) - .05; K.bx(B, -1.5, 1.5, -.32, .32, y, y + .42, 'plain', '#d9d2c2', 'wood', '#c9b48f'); }
-  return ([[-90, 53, 4], [-81, 60, 3], [-86, 67, 4], [-94, 66, 2], [-98.5, 49, 3], [-107, 45, 2], [-112, 64, 2], [-77.5, 56, 3], [-100, 75, 2], [-116, 36, 2], [-89.5, 79.5, 2]] as const).flatMap(([x, n, k]) => talk(x, n, k, top));
+  // ---- trees in round openings
+  TREES.forEach(([x, n, t, r], i) => { const y = top(x, n); const pit = (k: number): P3 => { const a = x + .85 * Math.cos(k * Math.PI / 6), b = n + .85 * Math.sin(k * Math.PI / 6); return [a, b, top(a, b) + .04]; }; for (let k = 0; k < 12; k++) K.tri('plain', [x, n, y + .05], pit(k), pit(k + 1), new THREE.Color('#4a4038')); greenery.tree(x, y, -n, t, r, 900, { leaf: i < 5 ? ['#e7a9bb', '#f0c3cf', '#dd94ab'][i % 3] : ['#7f9a52', '#8aa65a', '#728d4a'][i % 3], low: .3, clusters: 22, card: .42 }); });
+  return eating.concat(([[-90, 55, 4], [-81, 60, 3], [-86, 67, 4], [-94, 66, 2], [-98.5, 46.5, 3], [-77.5, 56, 3], [-113, 53, 2], [-89.5, 79.8, 2]] as const).flatMap(([x, n, k]) => talk(x, n, k, top)));
 }
 
-type Spot = [x: number, y: number, n: number, face: number];
+type Spot = [x: number, y: number, n: number, face: number, how?: 'sit' | 'walk'];
+/** Somebody at every other chair of a table with four. */
+const guests = (x: number, n: number, y: number, k: number): Spot[] => [[.72, 0], [-.72, 0], [0, .72], [0, -.72]].filter((_, i) => (i + k) % 4 < 2 + k % 2).map(([a, b]) => [x + a, y, n + b, Math.atan2(-a, b), 'sit']);
 /** k people standing in a ring, facing each other. */
 const talk = (x: number, n: number, k: number, top: Height): Spot[] => Array.from({ length: k }, (_, i) => { const a = i / k * 6.283 + x, p: P2 = [x + Math.cos(a) * .75, n + Math.sin(a) * .75]; return [p[0], top(...p), p[1], Math.atan2(-Math.cos(a), Math.sin(a))]; });
 
+/** The pavement where the way starts, by the end of Hønefoss bru. */
+const STREET = 75.87;
 /** Tømmertorget: a level timber deck from the gables to the street, with beds of meadow grass, birches, benches and a café by the colonnade. */
 function tommertorget(K: Kit, G: Ground, greenery: Foliage): Spot[] {
   const h = (x: number, n: number) => G.h(x, -n), y = (u: number, v: number) => decking(h, u, v), P = (u: number, v: number, dy = 0): P3 => F(u, v, y(u, v) + dy);
@@ -163,27 +169,47 @@ function tommertorget(K: Kit, G: Ground, greenery: Foliage): Spot[] {
     if (street) for (const [o, d] of [[.38, .2], [.76, .4]]) K.beam(q.map(p => P(...p, -d)), o - .38, o, -.5, 0, '#a5967c');
     else if (i > 2) { K.beam(q.map(p => P(...p)), -.18, .18, -.3, .1, '#b9b5ac'); K.rail(q.map(p => P(...p, .1)), 1.05, 1.8, '#34383a'); }
   }
+  // where the way past Lloyds comes up from the street there is a ramp instead of the steps
+  { const a: P2 = [62.9, -19.73], b: P2 = [67.3, -21.3], out: P2 = [-.335, -.942], go = 3.3, p = (i: number, j: number): P3 => { const q: P2 = [a[0] + (b[0] - a[0]) * i + out[0] * j * go, a[1] + (b[1] - a[1]) * i + out[1] * j * go], e: P2 = [a[0] + (b[0] - a[0]) * i, a[1] + (b[1] - a[1]) * i], hi = y(...e) + .035; return F(q[0], q[1], hi + (STREET - hi) * j); };
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) K.quad('cobbles', p((i + 1) / 4, j / 4), p(i / 4, j / 4), p(i / 4, (j + 1) / 4), p((i + 1) / 4, (j + 1) / 4), '#e3dccd'); for (const i of [0, 1]) for (let j = 0; j < 4; j++) { const q = p(i, j / 4), r = p(i, (j + 1) / 4); K.quad('plain', q, r, [r[0], r[1], STREET - .5], [q[0], q[1], STREET - .5], '#a19d95'); } }
+  // level ground in the gap between the deck and the new pavement on the bridge
+  { const p = (s: number, v: number): P2 => [-30.6 + .399 * s + .917 * v, 45.3 + .917 * s - .399 * v]; K.block([p(30, -6.8), p(30, -5.4), p(41.4, -5.4), p(41.4, -6.5)], 74.6, STREET - .07, 'plain', '#a19d95', 'pavers', '#aaa398'); K.block([p(37.5, -6.7), p(37.5, -5.5), p(41.4, -5.5), p(41.4, -6.5)], 74.6, STREET + .16, 'plain', '#a19d95', 'pavers', '#aaa398'); }
   // paving between the deck and the bridge pavement, on the ground as it is
-  surface(K, G, [at(12.5, -2.4), at(40.9, -12.6), at(66, -21.6), [-18.6, 79], [-40.4, 28.8]], '#aaa398', 'pavers', .08);
+  surface(K, G, [at(12.5, -2.4), at(40.9, -12.6), at(69.5, -22.4), [-17.4, 82.1], [-40.4, 28.8]], '#aaa398', 'pavers', .08);
   for (const b of BEDS) {
     const bed = area(b) > 0 ? b : [...b].reverse(); lay(bed, 'plain', '#6f8148', .05); const us = b.map(p => p[0]), vs = b.map(p => p[1]), u0 = Math.min(...us), u1 = Math.max(...us), v0 = Math.min(...vs), v1 = Math.max(...vs);
     bed.forEach((p, i) => { const q = bed[(i + 1) % bed.length]; K.beam([P(...p), P(...q)], -.05, .05, -.1, .09, '#6b6558'); });
     for (let i = 0; i < (u1 - u0) * (v1 - v0) * 3; i++) { const u = u0 + rnd() * (u1 - u0), v = v0 + rnd() * (v1 - v0); if (!inside(u, v, bed)) continue; const [x, n, z] = P(u, v); greenery.bush(x, z, -n, .16 + rnd() * .16, .35 + rnd() * .4, ['#a7ad6a', '#8ea05a', '#bcb07a', '#7f9450', '#9a8f7e'][i % 5], .4); }
   }
   for (const [u, v, t] of [[28, -5, 7.5], [40.5, -7.4, 8.8], [46, -5.8, 7.8], [56.5, -7.4, 8.4], [52.5, -13.6, 8], [60, -14.2, 9]]) { const [x, n, z] = P(u, v); greenery.tree(x, z, -n, t, 2.1, 600, { leaf: '#9bb36a', bark: '#e6e2d8', clusters: 12, card: .45 }); }
-  for (const [u, v, a, l] of [[25, -2.4, 0, 2.6], [41, -2.8, 0, 2.6], [51.4, -7.4, 1.05, 2.4], [56, -3.6, 0, 2.8], [57, -11, 0, 2.8], [35.4, -6.6, 1.1, 2.2], [68.6, -16.5, 1.5, 2.6]]) { const [x, n, z] = P(u, v), D = frame([x, n], [.0784 * Math.cos(a) + .9969 * Math.sin(a), .9969 * Math.cos(a) - .0784 * Math.sin(a)]); K.bx(D, -l / 2, l / 2, -.35, .35, z - .05, z + .46, 'plain', '#d9d2c2', 'wood', '#c9b48f'); }
-  ([[64.5, -3], [68.2, -6.6], [71.6, -2.8], [74.6, -6], [65, -8.6]] as P2[]).forEach(([u, v], i) => { const [x, n, z] = P(u, v); cafe(K, x, n, z, i !== 3); });
+  for (const [u, v, a, l] of [[25, -2.4, 0, 2.6], [41, -2.8, 0, 2.6], [51.4, -7.4, 1.05, 2.4], [56, -3.6, 0, 2.8], [57, -11, 0, 2.8], [35.4, -6.6, 1.1, 2.2], [71.7, -15.6, 1.45, 2.6]]) { const [x, n, z] = P(u, v), D = frame([x, n], [.0784 * Math.cos(a) + .9969 * Math.sin(a), .9969 * Math.cos(a) - .0784 * Math.sin(a)]); K.bx(D, -l / 2, l / 2, -.35, .35, z - .05, z + .46, 'plain', '#d9d2c2', 'wood', '#c9b48f'); }
+  const seats: P2[] = [[63.4, -3.2], [67.3, -3], [66.5, -6.7], [75.8, -3.4], [63, -7]]; seats.forEach(([u, v], i) => { const [x, n, z] = P(u, v); cafe(K, x, n, z, i !== 3); });
   const near = at(0, 0), top = (x: number, n: number) => { const a = x - near[0], b = n - near[1]; return y(.0784 * a + .9969 * b, -.9969 * a + .0784 * b); };
-  return ([[20, -1.6, 2], [30.5, -1.8, 2], [35.2, -9, 2], [48.4, -4, 3], [51, -10.2, 2], [62.4, -6, 3], [64.5, -11.5, 2], [70, -9.8, 3], [69.6, -19, 2]] as const).flatMap(([u, v, k]) => talk(...at(u, v), k, top));
+  return seats.flatMap(([u, v], i) => guests(...at(u, v), y(u, v), i + 1)).concat(([[20, -1.6, 2], [30.5, -1.8, 2], [35.2, -9, 2], [48.4, -4, 3], [51, -10.2, 2], [60.4, -2.4, 2], [64.5, -11.5, 2], [73.6, -9.4, 2], [70.9, -19.4, 2]] as const).flatMap(([u, v, k]) => talk(...at(u, v), k, top)));
 }
 
-/** Both squares, and the people on them. */
+/** Warm light on the ground under the lamps, one soft round spot each (place and radius). Shown at night only: the caller sets the opacity. */
+function pool(top: Height, spots: [number, number, number][]) {
+  const pos: number[] = [], uv: number[] = [], N = 4; for (const [x, n, r] of spots) for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { const s = (i + a) / N, t = (j + b) / N, X = x + (s * 2 - 1) * r, M = n + (t * 2 - 1) * r; pos.push(X, top(X, M) + .09, -M); uv.push(s, t); }
+  const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d')!, g = q.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,196,120,.5)'); g.addColorStop(.5, 'rgba(255,180,100,.2)'); g.addColorStop(1, 'rgba(255,170,90,0)'); q.fillStyle = g; q.fillRect(0, 0, 64, 64);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: '#ffb070', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); m.renderOrder = 5; m.visible = false; return m;
+}
+/** Level of what one walks on along the way, from the deck through the passage to Pipeplassen. */
+export const walk = (h: Height) => (x: number, n: number) => { const [u, v] = toUV(x, n); return v < 0 ? decking(h, u, v) : v < 8.5 ? TERRACE : u > 57.8 && v < 35.6 && inside(u, v, PASSAGE) ? passageFloor(v) : u > 61.2 && v < 50 ? TERRACE : paving(h, x, n) + mound(x, n); };
+/** Level of the squares, the terrace and the passage, or null outside them: where the camera stands while the new Lloyds is shown. */
+export const onLloyds = (G: Pick<Ground, 'h'>, x: number, n: number) => { if (x < -128 || x > -15 || n < 20 || n > 102) return null; const [u, v] = toUV(x, n); return inside(x, n, SQUARE) || inside(u, v, TORG) || (u > 61.2 && u < 78 && v >= 0 && v < 50) || inside(u, v, PASSAGE) ? walk((a, b) => G.h(a, -b))(x, n) : null; };
+/** Both squares, the passage between them, the brick building, and the people there. Returns where lamps and small bulbs shine. */
 export function lloydsSquares(K: Kit, G: Ground, greenery: Foliage) {
-  const spots = [...pipeplassen(K, G, greenery), ...tommertorget(K, G, greenery)], crowd = new Bodies(new THREE.MeshLambertMaterial({ vertexColors: true }), spots.length);
+  const h: Height = (x, n) => G.h(x, -n), top = walk(h), way = passage(K, clip, top), house = loft(K, (x, n) => inside(x, n, SQUARE) ? paving(h, x, n) : h(x, n), greenery), life = plaza(K, top, greenery, house.hooks);
+  const spots: Spot[] = [...pipeplassen(K, G, greenery), ...tommertorget(K, G, greenery), ...[...house.sit, ...life.people].map((p): Spot => [p.x, p.y, p.n, Math.atan2(p.dx, -p.dn), p.sit ? 'sit' : 'walk' in p && p.walk ? 'walk' : undefined])], crowd = new Bodies(new THREE.MeshLambertMaterial({ vertexColors: true }), spots.length);
   let seed = 17; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = (a: string[]) => a[Math.floor(rnd() * a.length)];
-  spots.forEach(([x, y, n, face], i) => {
+  spots.forEach(([x, y, n, face, how], i) => {
     const l: Look = { shirt: pick(['#b5483f', '#3d6a94', '#e0d7c4', '#4d7a57', '#d9a23c', '#34383f', '#8b6aa0', '#d8dfe3']), shorts: pick(['#2d3442', '#51565c', '#7a6a55', '#22262c']), socks: '', skin: pick(['#ecc3a5', '#e2b08c', '#b98058', '#8a5a3c']), hair: pick(['#6b4a2e', '#d3b06c', '#2a211c', '#8d8a85']), track: true };
-    l.socks = l.shorts; l.hands = l.skin; crowd.dress(i, l); const o = stand(); if (rnd() < .4) { o.arm = [1, .3]; o.elbow = [1.6, .5]; } crowd.place(i, x, y, -n, face, o);
+    l.socks = l.shorts; l.hands = l.skin; crowd.dress(i, l); const o = stand(); if (how === 'sit') { o.y = -.38; o.leg = [1.5, 1.45]; o.knee = [1.45, 1.4]; o.arm = rnd() < .5 ? [.7, .5] : [1, .2]; o.elbow = [1.1, .9]; } else if (how === 'walk') { o.leg = [.38, -.32]; o.knee = [.1, .35]; o.arm = [-.3, .35]; o.y = -.03; } else if (rnd() < .4) { o.arm = [1, .3]; o.elbow = [1.6, .5]; } crowd.place(i, x, y, -n, face, o);
   });
   crowd.touch(); K.group.add(crowd.group);
+  const shops = [2.2, 6.7, 11.1, 15.6].map((u): P2 => { const a = house.front(u, -1.6, 0); return [a[0], a[1]]; }), pools: [number, number, number][] = [...way.lamps.map((p): [number, number, number] => [p[0], p[1], 3]), ...life.pools, ...shops.map(([x, n]): [number, number, number] => [x, n, 3.2])];
+  const light = pool(top, pools); K.group.add(light);
+  return { lamps: [...house.lamps, ...life.lamps], bulbs: [...house.bulbs, ...life.bulbs], pools: light };
 }

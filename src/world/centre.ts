@@ -1,5 +1,5 @@
 import * as THREE from 'three'; import type { Ground, Patch } from './terrain'; import { frame, Kit, P2, P3, type Paint } from './kit'; import { Foliage, leafMaterial } from './plants'; import { carGeometry } from './nature';
-import { alongOld } from '../sim/byplan'; import { buildDevelopments, developmentClear } from './developments'; import { tippenSite } from '../sim/tippen'; import { inRegion } from './oyaplan'; import { uOya } from './cut';
+import { alongOld } from '../sim/byplan'; import { buildDevelopments, developmentClear } from './developments'; import { tippenSite } from '../sim/tippen'; import { GATE } from './lloydsWay'; import { inRegion } from './oyaplan'; import { uOya } from './cut';
 import { handlingensMenn } from './banner';
 import { buildKuben } from './kuben';
 import type { AdScreen } from './adscreen'; import { Alles, ALLES_BUILDINGS, allesClear } from './alles';
@@ -36,6 +36,8 @@ export class Centre {
   private planned = new Kit(); private existing = new Kit(); private lloydsNew = new Kit(); private lloydsNow = new Kit(); private phase = 3; private tippen = false; private lloyds = true;
   /** Today's ground gives way for Øya only while the new ground is drawn, which it is not from far away. */
   private cut() { uOya.value = this.phase > 0 && this.group.visible ? 1 : 0; }
+  /** Whether the new Lloyds and what comes with it is shown. */
+  get newLloyds() { return this.lloydsNew.group.visible; }
   setPhase(phase: number) { this.phase = phase; this.planned.group.visible = phase > 0; this.cut(); this.existing.group.visible = phase === 0; this.lloydsNew.group.visible = phase > 0 && this.lloyds; this.lloydsNow.group.visible = !this.lloydsNew.group.visible; this.lot.group.visible = !this.tippen; }
   /** Today's Tippen makes way while the proposal for it is shown (world/tippen.ts). */
   setTippen(on: boolean) { this.tippen = on; this.setPhase(this.phase); }
@@ -44,7 +46,7 @@ export class Centre {
   kit = new Kit(); group = this.kit.group;
   /** What stands on Tippen today. A kit of its own, hidden while the proposal for Tippen is shown. */
   private lot = new Kit(); private lotLamps: P3[] = [];
-  lamps: P3[] = []; private leaf: THREE.MeshLambertMaterial; falls: THREE.ShaderMaterial; private glows: THREE.Points[] = []; private memorial!: Memorial;
+  lamps: P3[] = []; private leaf: THREE.MeshLambertMaterial; falls: THREE.ShaderMaterial; private glows: (THREE.Points | THREE.Mesh)[] = []; private memorial!: Memorial;
   constructor(private G: Ground, private tram: Float32Array, time: { value: number }, amb: { value: number }, noise: THREE.Texture) {
     this.leaf = leafMaterial(); this.falls = new THREE.ShaderMaterial({ uniforms: { uTime: time, uAmb: amb, uN: { value: noise }, uCol: { value: new THREE.Color('#ffffff') } }, transparent: true, side: THREE.DoubleSide, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
       fragmentShader: `varying vec2 u; uniform float uTime,uAmb; uniform sampler2D uN; uniform vec3 uCol; void main(){ float a=texture2D(uN,vec2(u.x/2.6,u.y/26.+uTime*.16)).r, b=texture2D(uN,vec2(u.x/.9+.3,u.y/17.+uTime*.23)).r; float f=smoothstep(.36,.66,a*.55+b*.5); vec3 c=mix(vec3(.20,.19,.165),uCol*1.15,f)*uAmb; gl_FragColor=vec4(c,mix(.55,.97,f));
@@ -57,7 +59,7 @@ export class Centre {
     const K = this.kit, G = this.G; buildStation(K, this.existing, (x, n) => this.h(x, n)); yield;
     for (const part of [this.gable, this.south, this.factory, this.small, this.gledeshuset, this.shops, this.church, this.townHall, this.bridge, this.river, this.viaduct, this.far]) { part.call(this); yield; }
     this.street(carMat); yield; this.plants(); yield; const alles = new Alles(K, this.existing, this.planned); alles.ground = (x, n) => this.h(x, n); yield* alles.build(); this.ads = alles.ads; buildBrutorget(K, G); yield; buildKuben(K, (x, n) => this.h(x, n)); yield; buildSentrum(K, G); yield; buildK13(K, G); yield; const torv = buildTorv(K, this.planned, G, time); this.lamps.push(...torv.lamps); yield; buildKvartalet(K, G); yield; buildNordretorv(K, G); yield; const h = (x: number, n: number) => this.h(x, n); yield* torvBlocks(K, h); yield; yield* stabellsBlocks(K, h); yield; yield* stangBlocks(K, h); yield; yield* vestBlocks(K, h); yield; this.memorial = new Memorial(G); this.group.add(this.memorial.group); yield; K.finish(); yield; this.lot.finish(); this.group.add(this.lot.group); yield; this.lampGlow(this.group, this.lamps); this.lampGlow(this.lot.group, this.lotLamps); this.lampGlow(this.planned.group, torv.newLamps); this.lampGlow(this.planned.group, torv.bulbs, .55);
-    yield* buildDevelopments(this.planned, G, this.lloydsNew); for (const k of [this.planned, this.existing, this.lloydsNew, this.lloydsNow]) { k.finish(); this.group.add(k.group); yield; } this.setPhase(this.phase);
+    const shine = yield* buildDevelopments(this.planned, G, this.lloydsNew); this.lampGlow(this.lloydsNew.group, shine.lamps, 3.4); this.lampGlow(this.lloydsNew.group, shine.bulbs, .6); this.glows.push(shine.pools); for (const k of [this.planned, this.existing, this.lloydsNew, this.lloydsNow]) { k.finish(); this.group.add(k.group); yield; } this.setPhase(this.phase);
   }
   private h(x: number, n: number) { return this.G.h(x, -n); }
   /** The kit for something that stands here today. */
@@ -337,7 +339,8 @@ export class Centre {
     const at = (s: number) => { let i = 0; while (i < hs.length - 2 && hs[i + 1][0] < s) i++; const [a, b] = [hs[i], hs[i + 1]], t = Math.max(0, Math.min(1, (s - a[0]) / ((b[0] - a[0]) || 1))); return a[1] + (b[1] - a[1]) * t; }, P = (s: number, v: number, dy = 0): P3 => [o[0] + u[0] * s + r[0] * v, o[1] + u[1] * s + r[1] * v, at(s) + dy], q: P3[] = []; for (let s = -58; s <= 158; s += 4) q.push(P(s, 3.95));
     // deck: a = left (west) edge, b = right edge, both seen along the bridge
     K.beam(q, -6.2, 6.25, -1.25, -.02, '#a29c92'); K.beam(q, -6.4, 6.45, -.42, -.02, '#8f8a81'); { const w0 = P(-46, 5.9), w1 = P(47, 5.9); K.quad('plain', [w0[0], w0[1], 68], [w1[0], w1[1], 67], [w1[0], w1[1], w1[2] - .4], [w0[0], w0[1], w0[2] - .4], '#5d5851'); }; K.beam(q, -6.2, -4.2, -.03, .13, '#a6a39d'); K.beam(q, 4.1, 6.25, -.03, .13, '#a6a39d'); K.beam(q, -4.2, 4.1, -.05, 0, '#69686a'); for (const v of [-4.0, 3.9]) K.beam(q, v - .06, v + .06, -.01, .012, '#cfcfca'); for (const [a, b] of [[-6.35, -6.1], [6.15, 6.4]]) K.beam(q, a, b, -.02, .24, '#9b968d');
-    const line = (v: number) => q.map((_, i) => P(-58 + i * 4, v, .2)); K.rail(line(-2.3), 1.05, 2.3); K.rail(line(10.2), 1.05, 2.3);
+    const line = (v: number) => q.map((_, i) => P(-58 + i * 4, v, .2)); { const [a, b] = GATE, part = (s0: number, s1: number) => [s0, ...q.map((_, i) => -58 + i * 4).filter(s => s > s0 + .5 && s < s1 - .5), s1].map(s => P(s, -2.3, .2)); K.rail(part(-58, a), 1.05, 2.3); this.lloydsNow.rail(part(a, b), 1.05, 2.3); K.rail(part(b, 158), 1.05, 2.3); }   // open where Elvelangs goes past the new Lloyds
+    K.rail(line(10.2), 1.05, 2.3);
     for (const [s, w] of [[41, 1.5], [76, 2], [111, 2], [140, 1.6]]) for (const v of [-.2, 8]) { const a = P(s, v), y = Math.min(this.h(a[0], a[1]), 67) - 2, an = Math.atan2(u[1], u[0]); K.solid.box(a[0], y, -a[1], w, a[2] - 1.2 - y, 3, an, new THREE.Color('#a39d92')); K.solid.box(a[0], y, -a[1], w + 1.6, 4.6, 4.4, an, new THREE.Color('#8d877d')); } for (const s of [41, 76, 111, 140]) { const a = P(s, 3.95), an = Math.atan2(u[1], u[0]); K.solid.box(a[0], a[2] - 2.1, -a[1], 1.7, .95, 12.6, an, new THREE.Color('#a39d92')); }
     // approach walls and railings by the southern bridgehead
     const E: P3[] = [[-44.6, -13], [-47.6, -19], [-48.8, -24], [-49, -31], [-47.4, -37], [-43, -44], [-36, -50]].map(([a, b]) => [a, b, this.h(a - 1, b) + .1]); K.rail(E, 1.1, 2.2, '#4c5a50'); K.beam(E, -.3, .2, -6, .1, '#99948b'); K.quad('plain', [-44.4, -12.8, 69], [-39.2, .8, 69], [-39.2, .8, 75.3], [-44.4, -12.8, 75.1], '#171615'); K.beam([[-44.6, -13, 75.4], [-38.6, 1, 75.6]], -.4, .3, -1.1, .1, '#a29c92'); K.rail([[-44.6, -13, 75.5], [-38.6, 1, 75.7]], 1.05); { const a = P(22, -2), b = P(47, -2); K.quad('plain', [a[0], a[1], 69], [b[0], b[1], 67], [b[0], b[1], 75.6], [a[0], a[1], 75.6], '#2a2826'); } K.rail([[-79, -44, 76.2], [-71, -29, 75.8], [-64, -17.6, 75.4], [-61.4, -12.4, 75.4]], 1.05); 
@@ -421,9 +424,10 @@ export class Centre {
     const now = new Foliage(), court = (x: number, n: number) => { const dx = x + 48, dn = n - 16.9, u = .0784 * dx + .9969 * dn, v = -.9969 * dx + .0784 * dn; return u > 12 && u < 80 && v > -21 && v < .5; };
     const bt = (x: number, n: number, r: number, h: number, c: string) => court(x, n) ? now.bush(x, y(x, n), -n, r, h, c) : b(x, n, r, h, c);
     now.hedge([[-38, 76.4, -70], [-36.6, 76.4, -77]], 2, 3.1, '#36452b', 1.6); for (const [x, n, r, h, c] of [[-38.5, 82, 1.6, 1.6, L2], [-36.4, 86, 1.6, 1.4, L1], [-35, 88.5, 1.7, 1.6, DK], [-37, 91, 1.8, 2, L1], [-31, 74, 1.3, 1.1, L1], [-33, 71, 1.4, 1.2, L2], [-30, 68, 1.2, 1, L1], [-34, 66, 1.3, 1, L2], [-42.6, 42, 1.4, 1.6, DK], [-43.4, 45, 1.2, 1.1, L2], [-32, 91, 1.6, 1.5, L1], [-29, 87, 1.4, 1.3, BR], [-46.8, 22.5, 1.1, .9, L2], [-46, 27, 1.1, 1, L2]] as [number, number, number, number, string][]) bt(x, n, r, h, c);
+    for (const [x, n, h, r, c] of [[-150, 62, 12, 4, L1], [-143, 66, 10, 3.6, BR], [-137, 60, 8, 3.4, L1], [-120, 38, 6, 2.6, DK], [-128, 40, 6, 2.4, L1]] as [number, number, number, number, string][]) now.tree(x, y(x, n), -n, h, r, 900, { leaf: c, low: .12, clusters: 18, card: .62 });   // where the brick building and the square come
     { const m = new THREE.Mesh(now.geometry(), this.leaf); m.castShadow = true; this.lloydsNow.group.add(m); }
     // birches and thickets by the pipe, dark rocks' edge, north bank
-    for (const [x, n, h, r, c] of [[-150, 62, 12, 4, L1], [-143, 66, 10, 3.6, BR], [-137, 60, 8, 3.4, L1], [-186, 62, 9, 3.4, L1], [-120, 38, 6, 2.6, DK], [-128, 40, 6, 2.4, L1]] as [number, number, number, number, string][]) f.tree(x, y(x, n), -n, h, r, 900, { leaf: c, low: .12, clusters: 18, card: .62 });
+    for (const [x, n, h, r, c] of [[-186, 62, 9, 3.4, L1]] as [number, number, number, number, string][]) f.tree(x, y(x, n), -n, h, r, 900, { leaf: c, low: .12, clusters: 18, card: .62 });
     for (const [x, n, r, h] of [[-90, 150, 4, 5], [-98, 153, 4, 5.4], [-84, 153, 3.6, 5], [-66, 150, 3.6, 4.6], [-60, 154, 4, 5], [-106, 158, 4, 5], [-54, 150, 3, 3.4], [20, 128, 2.8, 4], [26, 127, 3, 4.4], [32, 127, 2.6, 3.6], [38, 129, 3, 4], [14, 129, 2.4, 3], [46, 131, 3, 4]] as number[][]) b(x, n, r, h, L1, .8);
     // where the Øya project stands from phase 1
     const gone = new Foliage(); for (const [x, n, h, r, c] of [[-168, 28, 11, 2.2, L1], [-164, 33, 10, 2, L2], [-176, 20, 7, 3, DK], [-158, 14, 8, 3, L1], [-138, -8, 13, 5, L2], [-133, -14, 12, 5, L1], [-146, -12, 9, 4, L2], [-198, 66, 7, 3, BR]] as [number, number, number, number, string][]) gone.tree(x, y(x, n), -n, h, r, 900, { leaf: c, low: .12, clusters: 18, card: .62 }); const w = new THREE.Mesh(gone.geometry(), this.leaf); w.castShadow = true; this.existing.group.add(w);
