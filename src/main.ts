@@ -152,7 +152,7 @@ async function start() {
   const raiseStation = () => { if (railShown() && !newStation) { newStation = new NewStation(rail, G, carMat); slim(newStation.group); scene.add(newStation.group); const S = new Stabling(rail), y = yard = new StablingYard(S, G); over = (x, z) => y.group.visible ? S.over(x, z) : -Infinity; slim(yard.group); scene.add(yard.group); } };
   const stationFrame = (md: number) => {
     const on = railShown(), now = [on, trees, parked]; if (now.some((v, i) => v !== stationSeen[i])) { now.forEach((v, i) => stationSeen[i] = v);
-      raiseStation(); if (newStation) newStation.group.visible = on; if (yard) yard.group.visible = on; uCut.value = on ? 1 : 0; roads.yard.group.visible = !on; for (const o of [trees, treesToday, treesEikli, treesTippen]) o?.station(on); byplan.station(on); if (parked) parked.station = on;
+      raiseStation(); if (newStation) newStation.group.visible = on; if (yard) yard.group.visible = on; uCut.value = on ? 1 : 0; roads.yard.group.visible = !on; for (const o of [trees, treesToday, treesEikli, treesTippen]) o?.station(on); byplan.station(on); places.station(on); if (parked) parked.station = on;
       for (const l of stationLabels) { const i = labels.indexOf(l); if (on && i < 0) { labels.push(l); l.el.firstElementChild!.textContent = l.text[getLang() === 'en' ? 1 : 0]; } else if (!on && i >= 0) { labels.splice(i, 1); l.el.style.display = 'none'; } } }
     if (!on) roads.yard.update(cam.position, detail); else yard!.update(sky.night, sky.amb, sim.time, cam.position), newStation!.update(md, sky.night, sky.amb, cam.position, phone ? 200 : 380, Math.min(1, .15 + traffic.active(hour, 0)));
   };
