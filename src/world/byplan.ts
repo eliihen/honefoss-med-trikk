@@ -24,7 +24,7 @@ export const southEnd = (K: Kit, plan: boolean) => K.rail(plan ? [[-59.4, -13.6,
 
 export class Byplan {
   group = new THREE.Group(); readonly plan: Plan; readonly clear: (x: number, z: number) => boolean;
-  private K = new Kit(); /** The plan's station square, which makes way for the new station of Ringeriksbanen. */ private square = new Kit(); /** What stands only while the plan is not shown. */ readonly today = new Kit(); private paint = new Mesher(); private leaf = new Foliage(); private on = true; private phase = 3; roundabout!: Roundabout;
+  private K = new Kit(); /** The plan's station square, which makes way for the new station of Ringeriksbanen. */ private square = new Kit(); /** What stands only while the plan is not shown. */ readonly today = new Kit(); private paint = new Mesher(); private leaf = new Foliage(); private on = true; private phase = 3; private rails: Record<string, { xyz: ArrayLike<number> }> = {}; roundabout!: Roundabout;
   /** tram: a track over Hønefoss bru, which gives the height of its deck. */
   constructor(private G: Ground, private water: Water, private tram: Float32Array) {
     this.plan = survey((x, n) => G.h(x, -n), (x, n) => water.level(x, -n) ?? null, oldDeck(this.tram));
@@ -32,7 +32,7 @@ export class Byplan {
   }
   /** Draws it all, one thing at a time. */
   *build(paths: Record<string, { xyz: ArrayLike<number> }>, oldRoads: ConstructorParameters<typeof Roundabout>[4]) {
-    const G = this.G, t = tunnel(this.plan, (x, n) => G.h(x, -n)); yield;
+    this.rails = paths; const G = this.G, t = tunnel(this.plan, (x, n) => G.h(x, -n)); yield;
     for (const t of this.plan.cycle) if (!t.id.startsWith('rund')) { this.cycle(t); yield; }
     for (const t of this.plan.walks) { this.walk(t); yield; }
     for (const b of this.plan.bridges) { this.bridge(b); yield; }
@@ -79,8 +79,14 @@ export class Byplan {
   private dash(p: ReturnType<Byplan['spot']>, v: number, len: number, half: number, c = EDGE, dy = .12) {
     const M = this.paint, k = M.n; for (const [u, w] of [[-len / 2, v - half], [-len / 2, v + half], [len / 2, v - half], [len / 2, v + half]]) M.v(p.x + p.d[0] * u + p.d[1] * w, p.h + dy, -(p.n + p.d[1] * u - p.d[0] * w), c); M.ix.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
   }
-  /** White squares along both sides, with the red surface in blocks between them. */
-  private crossing(r: Stop[]) { const a = r[0].s, b = r[r.length - 1].s; for (let s = a + .5; s < b; s += 1) { const p = this.spot(r, s); for (const v of [-1.3, 1.3]) this.dash(p, v, .5, .22, EDGE, .1); this.dash(p, 0, .5, .95, RED, .09); } }
+  /** White squares along both sides, with the red surface in blocks between them. Each block is laid in small pieces over the ground and the paving of the trams, which is a little higher; only the rails show through. */
+  private crossing(r: Stop[]) {
+    const M = this.paint, a = r[0].s, b = r[r.length - 1].s, m = r[r.length >> 1], R = (b - a) / 2 + 4, rails: number[][] = [];
+    if (r[0].kind === 'x') for (const { xyz: p } of Object.values(this.rails)) for (let i = 3; i < p.length; i += 3) if (Math.hypot(p[i] - m.x, p[i + 2] + m.n) < R) rails.push([p[i - 3], p[i - 1], p[i - 2], p[i], p[i + 2], p[i + 1]]);
+    const y = (x: number, n: number, h: number, deck: boolean, dy: number) => { let o = (deck ? h : Math.max(h - .05, this.h(x, n))) + dy; for (const [x0, z0, y0, x1, z1, y1] of rails) { const dx = x1 - x0, dz = z1 - z0, t = Math.max(0, Math.min(1, ((x - x0) * dx + (-n - z0) * dz) / (dx * dx + dz * dz || 1))), q = y0 + (y1 - y0) * t - .007; if (Math.abs(q - o) < .6 && Math.hypot(x0 + dx * t - x, z0 + dz * t + n) < 1.5) o = Math.max(o, q); } return o; };
+    const block = (s: number, v0: number, v1: number, c: THREE.Color, dy: number) => { const p = this.spot(r, s), k = M.n, w = Math.ceil((v1 - v0) / .24); for (let i = 0; i <= 2; i++) for (let j = 0; j <= w; j++) { const u = (i - 1) * .25, v = v0 + (v1 - v0) * j / w, x = p.x + p.d[0] * u + p.d[1] * v, n = p.n + p.d[1] * u - p.d[0] * v; M.v(x, y(x, n, p.h, p.at.deck, dy), -n, c); if (i && j) { const e = k + i * (w + 1) + j, f = e - w - 1; M.ix.push(f - 1, f, e - 1, f, e, e - 1); } } };
+    for (let s = a + .5; s < b; s += 1) { for (const v of [-1.3, 1.3]) block(s, v - .22, v + .22, EDGE, .1); block(s, -.95, .95, RED, .09); }
+  }
   /** A bicycle, 1.7 m long, painted for one direction. */
   private symbol(p: ReturnType<Byplan['spot']>, dir: 1 | -1) {
     const M = this.paint, at = (u: number, v: number) => M.v(p.x + p.d[0] * u * dir + p.d[1] * (v + .55) * dir, p.h + .125, -(p.n + p.d[1] * u * dir - p.d[0] * (v + .55) * dir), EDGE);
