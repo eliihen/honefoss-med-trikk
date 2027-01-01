@@ -105,8 +105,10 @@ export class Terrain {
   private grids = new Map<number, THREE.BufferAttribute>();
   /** Triangles of the centre at a level of detail, kept once made. */
   private rect(w: number, n: number, st: number) { const old = this.grids.get(st); if (old) return old; const ix = new Uint32Array(Math.floor((w - 1) / st) * Math.floor((n - 1) / st) * 6); let k = 0; for (let r = 0; r + st < n; r += st) for (let c = 0; c + st < w; c += st) { const a = r * w + c, b = a + st, d = a + st * w, e = d + st; ix[k++] = a; ix[k++] = d; ix[k++] = b; ix[k++] = b; ix[k++] = d; ix[k++] = e; } const o = new THREE.BufferAttribute(ix, 1); this.grids.set(st, o); return o; }
-  private mat(map: THREE.Texture, hero = false) {
-    const mt = new THREE.MeshLambertMaterial({ map }), noise = { value: this.noise };
+  /** The same ground for earth that is moved. aD: how far it is from a wall it ends at, nothing is drawn below 0; and how much of the corner's own colour shows instead of the picture, 0 to 1. */
+  earth() { return this.mat(this.base.map!, false, true); }
+  private mat(map: THREE.Texture, hero = false, own = false) {
+    const mt = new THREE.MeshLambertMaterial({ map, vertexColors: own }), noise = { value: this.noise };
     mt.onBeforeCompile = s => {
       s.uniforms.uNoise = noise; s.uniforms.uNight = this.night; s.uniforms.uCut = { value: this.g.patch && !hero ? this.g.patch.box() : new THREE.Vector4(1e9, 1e9, 1e9, 1e9) }; s.uniforms.uHaze = this.haze; s.uniforms.uBox = { value: new THREE.Vector4(this.g.m.x0, -(this.g.m.y0 + this.g.m.nt * this.g.m.tile), this.g.m.x0 + this.g.m.nt * this.g.m.tile, -this.g.m.y0) }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform sampler2D uNoise; uniform vec3 uHaze; uniform vec4 uBox,uCut; uniform float uNight;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif(vW.x>uCut.x&&vW.x<uCut.z&&vW.z>uCut.y&&vW.z<uCut.w) discard;').replace('#include <emissivemap_fragment>', hero ? 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.74,.45)*uNight*.34*smoothstep(.05,.02,abs(diffuseColor.r-diffuseColor.b));' : '#include <emissivemap_fragment>').replace('#include <tonemapping_fragment>', `{ vec2 e=min(vW.xz-uBox.xy,uBox.zw-vW.xz); gl_FragColor.rgb=mix(uHaze,gl_FragColor.rgb,smoothstep(20.,1500.,min(e.x,e.y))); }\n#include <tonemapping_fragment>`).replace('#include <map_fragment>', `#include <map_fragment>
@@ -132,8 +134,10 @@ export class Terrain {
           float k=smoothstep(-.02,.06,g)*(1.-smoothstep(.45,.65,min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b))));
           float n1=texture2D(uNoise,vW.xz/2.3).r-.5, n2=texture2D(uNoise,vW.xz/19.).r-.5, n3=texture2D(uNoise,vW.xz/170.).r-.5;
           diffuseColor.rgb*=1.+(n1*(.25+.75*k)*smoothstep(160.,20.,d)*.9+n2*(${hero ? '.05' : '.12'}+.5*k)*smoothstep(1500.,150.,d)+n3*.22*k); ${hero ? '' : 'diffuseColor.rgb*=mix(vec3(1.),vec3(.37,.44,.33),k);'} }`);
+      if (own) { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aD; varying vec2 vD;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvD=aD;');
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vD;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif(vD.x<0.) discard;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vColor.rgb,vD.y);').replace('#include <color_fragment>', ''); }
     };
-    mt.customProgramCacheKey = () => 'terrain' + hero; return cut(mt);
+    mt.customProgramCacheKey = () => `terrain${hero}${own}`; return own ? mt : cut(mt);
   }
   private first = true;
   /** Makes a tile with this much detail, in place of the one that is there. */
