@@ -41,7 +41,7 @@ const RINGVEIEN: P2[] = [[-1594.6, -307.1], [-1592.1, -295.4], [-1585.7, -282.1]
 /** Bridges: rv. 35 over the railway and the cycle path, by east; E16 over Korsdalen, by north. */
 export const SPAN35 = { x0: -2268, x1: -2193, piers: [-2246, -2219] }, KORSDALEN = { n0: -3645, n1: -3540 };
 /** Further south, in the same way: over Mælingen (the meadow, with a fill of 600 m between two bridges), Storelva, Gomnesveien and Jørgen Moes vei. The railway has its own at the same places (`bridges` in rail.json). */
-export const SPANS: { n0: number; n1: number; /** No piers here. */ river?: P2 }[] = [KORSDALEN, { n0: -5318, n1: -4492 }, { n0: -6190, n1: -5905, river: [-6072, -5966] as P2 }, { n0: -6822, n1: -6758 }, { n0: -7859, n1: -7741 }];
+export const SPANS: { n0: number; n1: number; /** No piers here: water (the backwater at Mælingen, and Storelva). */ river?: P2 }[] = [KORSDALEN, { n0: -5318, n1: -4492, river: [-4602, -4572] as P2 }, { n0: -6190, n1: -5905, river: [-6090, -5966] as P2 }, { n0: -6822, n1: -6758 }, { n0: -7859, n1: -7741 }];
 /** Is E16 on a bridge at this latitude? m: metres more at both ends. */
 export const onSpan = (n: number, m = 0) => SPANS.some(b => n > b.n0 - m && n < b.n1 + m);
 /** Is this under one of the long bridges in the south, or close beside it? Trees there are taller than the bridge is high. */
