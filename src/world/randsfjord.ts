@@ -1,0 +1,104 @@
+import * as THREE from 'three'; import type { Ground } from './terrain'; import { frame, type P2, type P3, type Paint } from './kit'; import { boards, face, house } from './gable'; import { Foliage, leafMaterial } from './plants'; import { Place } from './place'; import { surface } from './developments';
+import { APSE, AXIS, CHANCEL, CHAPEL, CHAPEL_AT, CHAPEL_DIR, CHURCH_AT, CHURCH_DIR, FENCE, graves, NAVE, type Part, PORCH, SIDE, TOWER, TURRET, VESTRY } from './randsfjordplan';
+/** Randsfjord kirke at Jevnaker, a white timber church from 1916, and the chapel beside it. After two photos from 2009 and one from the first half of the 1900s on Wikimedia Commons; outlines and levels are in randsfjordplan.ts.
+ *  Not in any photo, so guessed: the rear of the church and its south-west end, the far side of the chapel, the way the gravestones stand. */
+const WHITE = '#f3f1e9', LINE = '#d3d0c5', TRIM = '#fbfaf5', FOOT = '#a9a498', RED = '#74524c', SLATE = '#4a4d52', TILE = '#b87458', COPPER = '#8d7568', DARK = '#3a3f43';
+type F = ReturnType<typeof frame>; type Y = (h: number) => number;
+/** Lying boards above a band of standing ones, on a stone foot: soil and band are heights in the drawing. */
+const cladding = (g: Paint, L: number, soil: number, band: number) => { boards(g, WHITE, LINE, true, .19); g.rect(0, 0, L, band, WHITE); for (let x = .1; x < L; x += .17) g.rect(x, 0, .025, band, LINE); g.rect(0, band, L, .1, TRIM); g.rect(0, band - .035, L, .035, '#bdb9ad'); g.rect(0, 0, L, soil + .28, FOOT); for (const x of [0, L - .2]) { g.rect(x, soil + .28, .2, g.h, TRIM); g.rect(x ? x : .2, soil + .28, .025, g.h, LINE); } };
+/** Tall window with a pointed head under a small hood; h is up to where the point begins. */
+const lancet = (g: Paint, x: number, y: number, w: number, h: number, cols: number, rows: number) => {
+  const p = w * .55, f = .16, m = x + w / 2, head: P2[] = [[x, y + h - .01], [x + w, y + h - .01], [m, y + h + p]];
+  g.poly([[x - f, y - .1], [x + w + f, y - .1], [x + w + f, y + h], [m, y + h + p + .24], [x - f, y + h]], TRIM); g.stroke([[x - f - .08, y + h - .06], [m, y + h + p + .27], [x + w + f + .08, y + h - .06]], .09, '#dedbd0'); g.rect(x - f - .06, y - .16, w + 2 * f + .12, .08, '#c9c5b9');
+  g.win(x, y, w, h, { frame: 'none', cols, rows, bar: TRIM, glass: '#46525a', lit: 1 }); g.poly(head, '#59666e'); g.stroke([[x + w / 4, y + h + p / 2], [m, y + h], [x + w * .75, y + h + p / 2]], .05, TRIM); g.stroke([[m, y + h], [m, y + h + p]], .05, TRIM); g.e.fillStyle = '#ffd089'; g.e.beginPath(); head.forEach((q, i) => i ? g.e.lineTo(...q) : g.e.moveTo(...q)); g.e.fill();
+};
+const plain = (g: Paint, x: number, y: number, w: number, h: number, cols: number, rows: number, lit = .5, arch = 0) => { g.rect(x - .15, y - .12, w + .3, h + .27, TRIM); g.rect(x - .22, y - .17, w + .44, .07, '#c9c5b9'); g.rect(x - .22, y + h + .13, w + .44, .06, '#dedbd0'); g.win(x, y, w, h, { frame: 'none', cols, rows, bar: TRIM, glass: '#3c464c', lit, arch }); };
+
+export class Randsfjord extends Place {
+  private green = new Foliage();
+  constructor(G: Ground) { super(G, [6715, 7905]); this.church(); this.tower(); this.chapel(); this.yard(); this.quiet(); const m = new THREE.Mesh(this.green.geometry(), leafMaterial()); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; this.group.add(m); }
+  private corners(f: F, p: Part): [P2, P2, P2, P2] { return [[p.u[0], p.v[0]], [p.u[1], p.v[0]], [p.u[1], p.v[1]], [p.u[0], p.v[1]]].map(([u, v]) => { const q = f(u, v, 0); return [q[0], q[1]] as P2; }) as [P2, P2, P2, P2]; }
+  /** House with a gable roof, with the broad white barge boards and the row of rafter ends both buildings have. */
+  private hall(f: F, p: Part, roof: string, over: number, ends: number[], draw: (g: Paint, i: number, L: number, y: Y, soil: number) => void, rafters = true) {
+    const K = this.K, c = this.corners(f, p), base = this.low(c) - .6, o = house(K, { p: c, base, eave: p.eave, ridge: p.ridge, roof, trim: TRIM, over, scale: 26, draw: (g, i, L, y) => draw(g, i, L, y, y(Math.min(this.h(c[i]), this.h(c[(i + 1) % 4])))) }), P = o.F, mid = o.W / 2, H = (v: number) => o.at(v) + .12;
+    for (const e of ends) { const u = e ? o.L + over + .02 : -over - .02, w = e ? .07 : -.07; for (const s of [-1, 1]) { const v = mid + s * (mid + over + .04), a = H(v), d = .42; for (const x of [u, u + w]) K.quad('plain', P(x, v, a - d), P(x, mid, H(mid) - d), P(x, mid, H(mid) + .04), P(x, v, a + .04), TRIM); K.quad('plain', P(u, v, a - d), P(u + w, v, a - d), P(u + w, mid, H(mid) - d), P(u, mid, H(mid) - d), LINE); K.quad('plain', P(u, v, a + .04), P(u + w, v, a + .04), P(u + w, mid, H(mid) + .04), P(u, mid, H(mid) + .04), TRIM); K.quad('plain', P(u, v, a - d), P(u + w, v, a - d), P(u + w, v, a + .04), P(u, v, a + .04), TRIM); } }
+    // rafter ends under the eaves
+    if (rafters) for (const s of [0, 1]) for (let u = .4; u < o.L; u += .85) { const v0 = s ? o.W : -over + .08, v1 = s ? o.W + over - .08 : 0; K.bx(P, u, u + .12, v0, v1, H(-over) - .37, H(-over) - .2, 'plain', '#e6e3d9'); }
+    return o;
+  }
+  private church() {
+    const K = this.K, P = frame(CHURCH_AT, [Math.cos(CHURCH_DIR), Math.sin(CHURCH_DIR)]), at = (u: number, v: number): P2 => { const q = P(u, v, 0); return [q[0], q[1]]; }, band = 157.62;
+    // the nave: four tall windows on each side. Wall 0 faces the road in the south-east
+    this.hall(P, NAVE, RED, .55, [0, 1], (g, i, L, y, soil) => { cladding(g, L, soil, y(band)); if (i % 2) return; for (const d of [2.35, 6.7, 11.05, 15.2]) lancet(g, (i ? d : L - d) - .6, y(157.8), 1.2, 2.75, 3, 6); });
+    // the entrance front, below the tower
+    this.hall(P, PORCH, RED, .5, [1], (g, i, L, y, soil) => {
+      cladding(g, L, soil, y(157.35)); if (i !== 1) return; const m = L / 2;
+      lancet(g, m - .48, y(160.5), .96, 1.45, 3, 4); for (const s of [-1, 1]) { plain(g, m + s * 2.4 - .34, y(160.6), .68, 1.2, 1, 1, .4, .1); const x = m + s * 2.72 - .78; g.rect(x - .14, y(157.5), 1.84, 1.08, TRIM); g.rect(x - .2, y(158.58), 1.96, .07, '#dedbd0'); for (let k = 0; k < 3; k++) g.win(x + k * .54, y(157.6), .48, .84, { frame: 'none', arch: .1, cols: 1, rows: 2, bar: TRIM, glass: '#3c464c', lit: 1 }); }
+      const hex = (r: number): P2[] => Array.from({ length: 6 }, (_, k) => [m + Math.sin(k * Math.PI / 3) * r, y(163.75) + Math.cos(k * Math.PI / 3) * r]); g.poly(hex(.56), TRIM); g.poly(hex(.4), '#3c464c'); for (const [a, b] of [[1, 4], [2, 5]]) g.stroke([hex(.4)[a], hex(.4)[b]], .035, TRIM);
+      // double door under a fanlight, and the plaque beside it
+      g.rect(m - .98, y(156.4), 1.96, 2.75, TRIM); for (const s of [-1, 1]) { g.rect(m + s * .41 - .4, y(156.45), .8, 1.95, '#eceae1'); for (const k of [.12, 1.05]) { g.rect(m + s * .41 - .28, y(156.45) + k, .56, .76, LINE); g.rect(m + s * .41 - .25, y(156.45) + k + .03, .5, .7, '#f1efe7'); } } g.rect(m - .02, y(156.45), .04, 1.95, '#a9a598'); g.win(m - .82, y(158.5), 1.64, .56, { frame: 'none', arch: .4, cols: 5, rows: 2, bar: TRIM, glass: '#3c464c', lit: 1 }); g.rect(L - .95, y(157), .5, .34, '#3b3a38');
+    });
+    { // the canopy on its curved brackets, and the steps with railings
+      const u = PORCH.u[1], v = AXIS, out = 1.35, e = 158.75, r = 160.05, w = 1.65; for (const s of [-1, 1]) { K.quad('slate', P(u, v + s * w, e), P(u + out, v + s * w, e), P(u + out, v, r), P(u, v, r), SLATE); for (const x of [out, out + .07]) K.quad('plain', P(u + x, v + s * (w + .05), e - .3), P(u + x, v, r - .34), P(u + x, v, r + .05), P(u + x, v + s * (w + .05), e + .02), TRIM); K.beam([P(u, v + s * w, e - .06), P(u + out, v + s * w, e - .06)], -.05, .05, -.08, .06, TRIM); const q = v + s * 1.28; for (let k = 0; k < 5; k++) { const a = k / 5 * 1.571, b = (k + 1) / 5 * 1.571, pt = (t: number): P3 => P(u + .06 + (1 - Math.cos(t)) * 1.05, q, 157.45 + Math.sin(t) * 1.15); K.tube(pt(a), pt(b), .085, TRIM); } K.beam([P(u, q, 158.62), P(u + out, q, 158.62)], -.07, .07, -.08, .08, TRIM); K.tube(P(u + .06, q, 157.2), P(u + .06, q, 158.6), .08, TRIM); }
+      const top = 156.42, g = this.h(at(u + 2.4, v)) - .3; K.bx(P, u, u + 1.35, v - 1.35, v + 1.35, g, top, 'concrete', '#b3afa5'); for (let k = 1; top - k * .16 > g + .32; k++) K.bx(P, u + 1.35, u + 1.35 + k * .34, v - 1.35, v + 1.35, g, top - k * .16, 'concrete', '#b3afa5'); for (const s of [-1, 1]) K.rail([P(u + .1, v + s * 1.3, top), P(u + 1.35, v + s * 1.3, top), P(u + 2.3, v + s * 1.3, top - .4)], .95, 1.2, DARK);
+    }
+    this.cross(P(PORCH.u[1] + .42, AXIS, PORCH.ridge + .05), 1.05, TRIM, .045);
+    // chancel, lower than the nave, with a many-sided end; the side rooms lean against it
+    const c = CHANCEL, foot = this.low(APSE.map(p => at(...p))) - .6, ring = [[c.u[1], c.v[1]] as P2, ...APSE, [c.u[1], c.v[0]] as P2];
+    for (let i = 0; i + 1 < ring.length; i++) { const a = at(...ring[i]), b = at(...ring[i + 1]), apse = i > 0 && i < ring.length - 2; face(K, a, b, foot, c.eave, (g, L) => { const y = (h: number) => h - foot; cladding(g, L, y(Math.min(this.h(a), this.h(b))), y(band)); /* guess: windows in the slanting walls */ if (apse && L > 2.2 && L < 3) lancet(g, L / 2 - .45, y(157.8), .9, 2.4, 2, 5); }, 22, 0); }
+    { const over = 1.09, o = ring.map(([u, v], i): P3 => i === 0 || i === ring.length - 1 ? P(u, AXIS + (v - AXIS) * over, c.eave - .3) : P(-10 + (u + 10) * over, AXIS + (v - AXIS) * over, c.eave - .3)), tip = P(-10.9, AXIS, c.ridge), back = P(c.u[1], AXIS, c.ridge), C = new THREE.Color(RED), n = o.length; K.quad('slate', o[0], o[1], tip, back, RED); K.quad('slate', o[n - 1], back, tip, o[n - 2], RED); for (let i = 1; i < n - 2; i++) K.tri('slate', o[i], o[i + 1], tip, C); K.beam(o, -.05, .05, -.16, .04, TRIM); K.beam([back, tip], -.12, .12, -.05, .07, RED); }
+    for (const s of [-1, 1]) {
+      const [u0, u1] = SIDE.u, v = AXIS + s * SIDE.out, w = s > 0 ? c.v[1] : c.v[0], base = this.low([at(u0, v), at(u1, v)]) - .6, y = (h: number) => h - base, wall = (a: P2, b: P2, h: number, draw?: (g: Paint, L: number) => void) => face(K, at(...a), at(...b), base, h, (g, L) => { cladding(g, L, y(Math.min(this.h(at(...a)), this.h(at(...b)))), y(band)); draw?.(g, L); }, 24, 0);
+      // guess: a small window on each side, and a door at the back of the northern room
+      if (s > 0) wall([u1, v], [u0, v], SIDE.eave, (g, L) => plain(g, L / 2 - .6, y(157.8), 1.2, .95, 3, 2)); else wall([u0, v], [u1, v], SIDE.eave, (g, L) => plain(g, L / 2 - .35, y(157.8), .7, 1.1, 2, 2));
+      const end: [P2, P2] = s > 0 ? [[u0, v], [u0, w]] : [[u0, w], [u0, v]], L = Math.abs(v - w), A = at(...end[0]), B = at(...end[1]); K.wall(A, [B[0] - A[0], B[1] - A[1]], s > 0 ? [[0, base], [L, base], [L, SIDE.top], [0, SIDE.eave]] : [[0, base], [L, base], [L, SIDE.eave], [0, SIDE.top]], g => { cladding(g, L, y(this.h(A)), y(band)); if (s > 0) { g.rect(.45, y(this.h(A)), .98, 2.15, TRIM); g.rect(.53, y(this.h(A)), .82, 2.05, '#6d4a36'); } }, 24);
+      const k = (SIDE.top - SIDE.eave) / L, d = .35; K.quad('slate', P(u0 - .3, v + s * d, SIDE.eave - k * d + .06), P(u1, v + s * d, SIDE.eave - k * d + .06), P(u1, w, SIDE.top + .06), P(u0 - .3, w, SIDE.top + .06), RED); K.beam([P(u0 - .3, v + s * d, SIDE.eave - k * d), P(u1, v + s * d, SIDE.eave - k * d)], -.05, .05, -.16, .04, TRIM); K.beam([P(u0 - .3, v + s * d, SIDE.eave - k * d), P(u0 - .3, w, SIDE.top)], -.03, .03, -.2, .1, TRIM);
+    }
+    // downpipes at the corners of the nave
+    for (const v of [NAVE.v[0] - .1, NAVE.v[1] + .1]) for (const u of [NAVE.u[0] + .35, NAVE.u[1] - .3]) K.tube(P(u, v, this.h(at(u, v))), P(u, v, NAVE.eave - .35), .05, TRIM);
+    // bare red shrubs along the front
+    for (let v = -5.4; v < 6.2; v += .75) { if (Math.abs(v - AXIS) < 2.1) continue; const p = at(PORCH.u[1] + 1.15, v); this.green.bush(p[0], this.h(p), -p[1], .55, .95 + (Math.round(v * 7) % 3) * .12, ['#7d6248', '#86604c', '#75654a'][Math.abs(Math.round(v * 4)) % 3]); } for (let u = 10.8; u < 14; u += .8) { const p = at(u, PORCH.v[0] - 1.1); this.green.bush(p[0], this.h(p), -p[1], .55, 1, '#7d6248'); }
+  }
+  private cross(p: P3, h: number, c: string, r: number, d = CHURCH_DIR) { const K = this.K, [x, n, z] = p, a = d + Math.PI / 2, w = h * .3; K.tube([x, n, z - .3], [x, n, z + h], r, c); K.tube([x - Math.cos(a) * w, n - Math.sin(a) * w, z + h * .66], [x + Math.cos(a) * w, n + Math.sin(a) * w, z + h * .66], r, c); }
+  private tower() {
+    const K = this.K, T = TOWER, P = frame(CHURCH_AT, [Math.cos(CHURCH_DIR), Math.sin(CHURCH_DIR)]), sq = (r: number, h: number): P3[] => [[-r, -r], [r, -r], [r, r], [-r, r]].map(([u, v]) => P(T.u + u, AXIS + v, h)), a = sq(T.half, 0), b = sq(T.half + .09, 0);
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4, side = i % 2 === 0; face(K, [a[i][0], a[i][1]], [a[j][0], a[j][1]], 161.4, T.belfry, (g, L) => { boards(g, WHITE, LINE, true, .19); for (const x of [0, L - .18]) { g.rect(x, 0, .18, g.h, TRIM); g.rect(x || .18, 0, .025, g.h, LINE); } if (side) { g.poly([[L / 2 - .5, 5.7], [L / 2 + .5, 5.7], [L / 2, 5.92]], TRIM); plain(g, L / 2 - .3, 4.1, .6, 1.45, 2, 3, .6, .12); } }, 26, 0);
+      // the belfry: standing boards and a pair of closed shutters on every side
+      face(K, [b[i][0], b[i][1]], [b[j][0], b[j][1]], T.belfry, T.eave, (g, L) => { boards(g, WHITE, LINE, false, .2); for (const x of [0, L - .2]) g.rect(x, 0, .2, g.h, TRIM); g.rect(0, g.h - .3, L, .3, TRIM); for (let x = .1; x < L; x += .34) g.rect(x, .06, .12, .1, '#c4c0b4'); for (const s of [-1, 1]) { const x = L / 2 + s * .46 - .33; g.rect(x - .1, .72, .86, 1.75, TRIM); g.rect(x, .82, .66, 1.52, '#dcd9ce'); for (let y = .86; y < 2.3; y += .12) g.rect(x + .03, y, .6, .035, '#aeaa9e'); g.rect(x - .14, 2.45, .94, .07, '#c4c0b4'); } g.rect(L / 2 - 1.05, .62, 2.1, .09, '#c4c0b4'); }, 26, 0);
+    }
+    { const o = [...b, b[0]].map(q => [q[0], q[1], T.belfry] as P3); K.beam(o, -.07, .07, -.04, .05, '#565a5e'); }
+    // the eaves flare out, then the spire
+    const e = sq(T.half + .58, T.eave), s = sq(1.62, T.eave + 1.05), tip = P(T.u, AXIS, T.tip), C = new THREE.Color(SLATE); K.flat('plain', e.map(q => [q[0], q[1]] as P2), T.eave - .02, '#e6e3d9'); K.beam([...e, e[0]], -.05, .05, -.05, .14, '#7f8488');
+    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; K.quad('slate', [...e[i].slice(0, 2), T.eave + .1] as P3, [...e[j].slice(0, 2), T.eave + .1] as P3, s[j], s[i], SLATE); K.tri('slate', s[i], s[j], tip, C, [[0, 0], [1.62, 0], [.81, 4]]); }
+    K.solid.box(tip[0], tip[2] - .05, -tip[1], .2, .2, .2, 0, new THREE.Color('#55595d')); this.cross(tip, T.cross - T.tip, '#3d4043', .04);
+  }
+  private chapel() {
+    const K = this.K, P = frame(CHAPEL_AT, [Math.cos(CHAPEL_DIR), Math.sin(CHAPEL_DIR)]), at = (u: number, v: number): P2 => { const q = P(u, v, 0); return [q[0], q[1]]; }, mid = (CHAPEL.v[0] + CHAPEL.v[1]) / 2, split = 158.05;
+    const skin = (g: Paint, L: number, soil: number, band: number) => { boards(g, WHITE, LINE, true, .19); g.rect(0, band, L, g.h - band, WHITE); for (let x = .1; x < L; x += .19) g.rect(x, band, .03, g.h - band, LINE); g.rect(0, band - .05, L, .09, TRIM); g.rect(0, 0, L, soil + .18, FOOT); for (const x of [0, L - .16]) g.rect(x, soil + .18, .16, g.h, TRIM); };
+    // the row of small windows on the long sides is photographed on the north-east side only: the other one is taken to be the same
+    this.hall(P, CHAPEL, TILE, .45, [0, 1], (g, i, L, y, soil) => {
+      if (i % 2) { skin(g, L, soil, y(CHAPEL.eave + .75)); if (i === 1) { const x = L / 2 - .5, h = y(159.35); g.rect(x - .14, h - .12, 1.28, 1.34, TRIM); g.win(x, h, 1, 1.08, { frame: 'none', cols: 1, rows: 1, glass: '#46525a', lit: 1 }); for (const k of [0, .5]) { const a = k ? x + .74 : x; g.rect(a, h, .26, 1.08, '#dfe3e2'); g.stroke([[a, h], [a + .26, h + 1.08]], .035, TRIM); g.stroke([[a + .26, h], [a, h + 1.08]], .035, TRIM); } } return; }
+      skin(g, L, soil, y(split)); for (const d of [2.4, 4.05, 4.75, 5.45, 7.15]) plain(g, (i ? d : L - d) - .22, y(split) + .1, .44, .78, 1, 2, .6);
+    }, false);
+    this.hall(P, VESTRY, TILE, .35, [0], (g, i, L, y, soil) => { boards(g, WHITE, LINE, true, .19); g.rect(0, 0, L, soil + .18, FOOT); for (const x of [0, L - .16]) g.rect(x, soil + .18, .16, g.h, TRIM); if (i !== 1) plain(g, L / 2 - .4, y(156.55), .8, .62, 2, 1, .5); }, false);
+    // the ridge turret with its copper spire, brown with age
+    { const t = TURRET, sq = (r: number, h: number): P3[] => [[-r, -r], [r, -r], [r, r], [-r, r]].map(([u, v]) => P(t.u + u, mid + v, h)), a = sq(t.half, 0); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; face(K, [a[i][0], a[i][1]], [a[j][0], a[j][1]], 162, t.top, g => boards(g, WHITE, LINE, true, .17), 30, 0); } const e = sq(t.half + .2, t.top - .02), s = sq(t.half - .04, t.top + .22), tip = P(t.u, mid, t.tip); K.flat('plain', e.map(q => [q[0], q[1]] as P2), t.top - .03, TRIM); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; K.quad('plain', e[i], e[j], s[j], s[i], COPPER); K.tri('plain', s[i], s[j], tip, new THREE.Color(COPPER)); } this.cross(tip, t.cross - t.tip, '#35312e', .03, CHAPEL_DIR); }
+    { // the porch: a hipped tile roof on white columns before a brown double door
+      const u = CHAPEL.u[1], v = mid - .05, w = 1.45, out = 1.35, e = 158.05, r = 159.1, g = this.h(at(u + .7, v)), f = g + .22; K.bx(P, u, u + out - .1, v - w + .1, v + w - .1, g - .5, f, 'concrete', '#b3afa5'); K.bx(P, u + out - .1, u + out + .25, v - .8, v + .8, g - .5, f - .12, 'concrete', '#b3afa5');
+      face(K, at(u, v - .85), at(u, v + .85), f, f + 2.25, g => { g.rect(0, 0, 1.7, 2.25, TRIM); g.rect(.12, 0, 1.46, 2.13, '#6f3427'); g.rect(.84, 0, .03, 2.13, '#3f1c15'); for (const x of [.24, .97]) for (const y of [.2, 1.15]) { g.rect(x, y, .5, .75, '#5a281e'); g.rect(x + .04, y + .04, .42, .67, '#7a3b2c'); } }, 40, .05);
+      for (const s of [-1, 1]) { K.bx(P, u + out - .4, u + out - .18, v + s * (w - .3) - .11, v + s * (w - .3) + .11, f, e - .1, 'plain', TRIM); K.bx(P, u + out - .45, u + out - .13, v + s * (w - .3) - .16, v + s * (w - .3) + .16, e - .3, e - .1, 'plain', TRIM); for (let k = 0; k < 5; k++) K.bx(P, u + .1 + k * .18, u + .15 + k * .18, v + s * (w - .3) - .03, v + s * (w - .3) + .03, f, f + .85, 'plain', TRIM); K.bx(P, u, u + out - .3, v + s * (w - .3) - .04, v + s * (w - .3) + .04, f + .85, f + .93, 'plain', TRIM); K.quad('slate', P(u, v + s * w, e), P(u + out, v + s * w, e), P(u + .25, v + s * .45, r), P(u, v + s * .45, r), TILE); }
+      K.quad('slate', P(u + out, v - w, e), P(u + out, v + w, e), P(u + .25, v + .45, r), P(u + .25, v - .45, r), TILE); K.quad('slate', P(u + .25, v - .45, r), P(u + .25, v + .45, r), P(u, v + .45, r), P(u, v - .45, r), TILE); K.bx(P, u, u + out - .06, v - w + .06, v + w - .06, e - .14, e, 'plain', TRIM);
+    }
+    // two clipped evergreens and a stone by the long side
+    for (const [u, v, h] of [[.2, 5.5, 2.4], [-1.7, 5.9, 2.8]]) { const p = at(u, v), g = this.h(p); for (let k = 0; k < 5; k++) this.green.bush(p[0], g + k * h / 5.6, -p[1], .62 * (1 - k / 6), h / 3.6, '#46603a', 1.4); }
+  }
+  private yard() {
+    const K = this.K, P = frame(CHURCH_AT, [Math.cos(CHURCH_DIR), Math.sin(CHURCH_DIR)]), G = this.G, STONE = ['#54565a', '#8f8c86', '#70605c', '#a5a29b', '#3f4145', '#7c7f80'].map(c => new THREE.Color(c)), BED = new THREE.Color('#5b4a3a');
+    surface(K, G, [[15.6, -4.6], [19, -4.6], [19, 5.4], [15.6, 5.4]].map(([u, v]) => { const q = P(u, v, 0); return [q[0], q[1]] as P2; }), '#8d8b86', 'concrete', .07);
+    // gravestones without names, a flower bed or a few flowers before some of them
+    for (const [x, n, r] of graves()) { const z = G.h(x, -n), k = Math.floor(r * 97), w = .5 + (k % 5) * .09, h = .55 + (k % 7) * .09, c = STONE[k % 6]; K.solid.box(x, z - .1, -n, .24, .1 + h, w, CHURCH_DIR, c); if (k % 3 === 0) { const q = [x + Math.cos(CHURCH_DIR) * .5, n + Math.sin(CHURCH_DIR) * .5]; K.solid.box(q[0], G.h(q[0], -q[1]) - .05, -q[1], .6, .12, w, CHURCH_DIR, BED); if (k % 2) K.solid.box(q[0], G.h(q[0], -q[1]) + .05, -q[1], .24, .16, w * .55, CHURCH_DIR, new THREE.Color(['#d9b63c', '#c25a63', '#e8e4da'][k % 3 + (k % 5 > 2 ? 1 : 0)])); } }
+    // the white fence on the edge of the bank
+    for (let i = 0; i + 1 < FENCE.length; i++) { const a = FENCE[i], b = FENCE[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(L / 2.4), S = frame(a, [b[0] - a[0], b[1] - a[1]]), z = (u: number) => this.h(S(u, 0, 0)); for (let k = 0; k <= n; k++) { const u = k * L / n; K.bx(S, u - .07, u + .07, -.07, .07, z(u) - .3, z(u) + 1.15, 'plain', TRIM); if (k === n) continue; const w = u + L / n; for (const [h, t] of [[.12, .06], [1, .09]]) K.beam([S(u, 0, z(u) + h), S(w, 0, z(w) + h)], -.03, .03, 0, t, TRIM); for (let x = u + .2; x < w - .1; x += .17) { const g = z(u) + (z(w) - z(u)) * (x - u) / (w - u); K.quad('plain', S(x, 0, g + .1), S(x + .11, 0, g + .1), S(x + .11, 0, g + 1.02), S(x, 0, g + 1.02), WHITE); } } }
+  }
+}
