@@ -42,9 +42,9 @@ export class Ground {
   }
   /** Lowers the ground within r of a point [east, north] to what `top` says there; null leaves it alone. Only before the terrain is drawn. */
   carve(e: number, n: number, r: number, top: (e: number, n: number) => number | null) { const m = this.m; this.tiles.forEach((a, t) => { const res = this.res[t], k = m.tile / res + 1, x0 = m.x0 + (t % m.nt) * m.tile, y1 = m.y0 + (Math.floor(t / m.nt) + 1) * m.tile; if (e + r < x0 || e - r > x0 + m.tile || n - r > y1 || n + r < y1 - m.tile) return; for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) { const x = x0 + j * res, y = y1 - i * res; if (Math.hypot(x - e, y - n) > r) continue; const h = top(x, y); if (h !== null) a[i * k + j] = Math.min(a[i * k + j], h); } }); }
-  /** Exact height of the drawn surface (same triangle split as the mesh). */
-  h(x: number, z: number) {
-    if (this.patch?.has(x, z)) return this.patch.at(this.patch.y, x, z); const m = this.m, fx = x - m.x0, fy = -z - m.y0; const i = Math.max(0, Math.min(m.nt - 1, Math.floor(fx / m.tile))), j = Math.max(0, Math.min((m.ny ?? m.nt) - 1, Math.floor(fy / m.tile))), t = j * m.nt + i, res = this.res[t], n = m.tile / res + 1, a = this.tiles[t];
+  /** Exact height of the drawn surface (same triangle split as the mesh). coarse: of the tiles, also where the detailed centre covers them. */
+  h(x: number, z: number, coarse = false) {
+    if (!coarse && this.patch?.has(x, z)) return this.patch.at(this.patch.y, x, z); const m = this.m, fx = x - m.x0, fy = -z - m.y0; const i = Math.max(0, Math.min(m.nt - 1, Math.floor(fx / m.tile))), j = Math.max(0, Math.min((m.ny ?? m.nt) - 1, Math.floor(fy / m.tile))), t = j * m.nt + i, res = this.res[t], n = m.tile / res + 1, a = this.tiles[t];
     const u = Math.max(0, Math.min(n - 1.001, (fx - i * m.tile) / res)), v = Math.max(0, Math.min(n - 1.001, ((j + 1) * m.tile - fy) / res)), c = Math.floor(u), r = Math.floor(v), p = u - c, q = v - r, k = r * n + c;
     const nw = a[k], ne = a[k + 1], sw = a[k + n], se = a[k + n + 1];
     return p + q < 1 ? nw + (ne - nw) * p + (sw - nw) * q : se + (sw - se) * (1 - p) + (ne - se) * (1 - q);
@@ -69,11 +69,13 @@ export function noiseTexture() {
 }
 /** The ground as geometry: every tile close up, blocks of 4 x 4 tiles for the distance, and the detailed centre. Takes a while, so it runs in a worker. */
 export interface TerrainData { near: { g: Packed | null; lo: number; hi: number }[]; far: Packed[]; centre: Packed | null }
-function sheet(m: Meta, n: number, x0: number, z0: number, res: number, H: (r: number, c: number) => number, rows = n) {
+/** beyond: the height a step outside the grid, so that the slope, and with it the light, runs on into the next sheet instead of jumping at the border. */
+function sheet(m: Meta, n: number, x0: number, z0: number, res: number, H: (r: number, c: number) => number, rows = n, beyond?: (x: number, z: number) => number) {
   const pt = rows !== n || n > 300, N = n * rows + (pt ? 0 : 4 * n), p = new Float32Array(N * 3), nor = new Int8Array(N * 4), uv = new Float32Array(N * 2), S = m.nt * m.tile, SY = (m.ny ?? m.nt) * m.tile; let lo = 1e9, hi = -1e9;
+  const Y = (r: number, c: number) => beyond && (r < 0 || c < 0 || r >= rows || c >= n) ? beyond(x0 + c * res, z0 + r * res) : H(r, c);
   const put = (k: number, r: number, c: number, dy: number) => {
     const x = x0 + c * res, z = z0 + r * res, y = H(r, c); p[k * 3] = x; p[k * 3 + 1] = y - dy; p[k * 3 + 2] = z; lo = Math.min(lo, y); hi = Math.max(hi, y);
-    const c0 = Math.max(0, c - 1), c1 = Math.min(n - 1, c + 1), r0 = Math.max(0, r - 1), r1 = Math.min(rows - 1, r + 1), nx = -(H(r, c1) - H(r, c0)) / ((c1 - c0) * res), nz = -(H(r1, c) - H(r0, c)) / ((r1 - r0) * res), L = Math.hypot(nx, 1, nz);
+    const o = beyond ? 1 : 0, c0 = Math.max(-o, c - 1), c1 = Math.min(n - 1 + o, c + 1), r0 = Math.max(-o, r - 1), r1 = Math.min(rows - 1 + o, r + 1), nx = -(Y(r, c1) - Y(r, c0)) / ((c1 - c0) * res), nz = -(Y(r1, c) - Y(r0, c)) / ((r1 - r0) * res), L = Math.hypot(nx, 1, nz);
     nor[k * 4] = nx / L * 127; nor[k * 4 + 1] = 127 / L; nor[k * 4 + 2] = nz / L * 127; uv[k * 2] = pt ? c / (n - 1) : (x - m.x0) / S; uv[k * 2 + 1] = pt ? 1 - r / (rows - 1) : (-z - m.y0) / SY;
   };
   for (let r = 0; r < rows; r++) for (let c = 0; c < n; c++) put(r * n + c, r, c, 0);
@@ -82,12 +84,12 @@ function sheet(m: Meta, n: number, x0: number, z0: number, res: number, H: (r: n
   const w = (n - 1) * res, wz = (rows - 1) * res; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(x0 + w / 2, (lo + hi) / 2, z0 + wz / 2), Math.hypot(w * .71, (hi - lo) / 2 + sk)); return { g, lo, hi };
 }
 /** One tile close up, with every st-th point of the grid. */
-export function tileSheet(G: Ground, t: number, st = 1) { const m = G.m, i = t % m.nt, j = Math.floor(t / m.nt), res = G.res[t], n = m.tile / res + 1, a = G.tiles[t]; return sheet(m, (n - 1) / st + 1, m.x0 + i * m.tile, -(m.y0 + (j + 1) * m.tile), res * st, (r, c) => a[r * st * n + c * st]); }
+export function tileSheet(G: Ground, t: number, st = 1) { const m = G.m, i = t % m.nt, j = Math.floor(t / m.nt), res = G.res[t], n = m.tile / res + 1, a = G.tiles[t]; return sheet(m, (n - 1) / st + 1, m.x0 + i * m.tile, -(m.y0 + (j + 1) * m.tile), res * st, (r, c) => a[r * st * n + c * st], undefined, (x, z) => G.h(x, z, true)); }
 /** few: leave out the tiles close up, which the page then makes where the camera is. All of them together take 90 MB. */
 export function terrainData(G: Ground, few = false): TerrainData {
   const m = G.m, near: TerrainData['near'] = [], far: Packed[] = [], p = G.patch;
   for (let j = 0; j < (m.ny ?? m.nt); j++) for (let i = 0; i < m.nt; i++) { const t = j * m.nt + i; if (few) { let lo = 1e9, hi = -1e9; for (const h of G.tiles[t]) { lo = Math.min(lo, h); hi = Math.max(hi, h); } near.push({ g: null, lo, hi }); } else { const { g, lo, hi } = tileSheet(G, t); near.push({ g: pack(g), lo, hi }); } }
-  for (let J = 0; J < (m.ny ?? m.nt); J += 4) for (let I = 0; I < m.nt; I += 4) { const x0 = m.x0 + I * m.tile, z0 = -(m.y0 + (J + 4) * m.tile); far.push(pack(sheet(m, 33, x0, z0, 64, (r, c) => { const x = x0 + c * 64, y = -(z0 + r * 64) - m.y0, i = Math.min(I + 3, Math.floor((x - m.x0) / m.tile)), j = Math.max(J, Math.min(J + 3, Math.ceil(y / m.tile) - 1)), t = j * m.nt + i, res = G.res[t], n = m.tile / res + 1; return G.tiles[t][Math.round(((j + 1) * m.tile - y) / res) * n + Math.round((x - m.x0 - i * m.tile) / res)]; }).g)); }
+  for (let J = 0; J < (m.ny ?? m.nt); J += 4) for (let I = 0; I < m.nt; I += 4) { const x0 = m.x0 + I * m.tile, z0 = -(m.y0 + (J + 4) * m.tile); far.push(pack(sheet(m, 33, x0, z0, 64, (r, c) => { const x = x0 + c * 64, y = -(z0 + r * 64) - m.y0, i = Math.min(I + 3, Math.floor((x - m.x0) / m.tile)), j = Math.max(J, Math.min(J + 3, Math.ceil(y / m.tile) - 1)), t = j * m.nt + i, res = G.res[t], n = m.tile / res + 1; return G.tiles[t][Math.round(((j + 1) * m.tile - y) / res) * n + Math.round((x - m.x0 - i * m.tile) / res)]; }, undefined, (x, z) => G.h(x, z, true)).g)); }
   return { near, far, centre: p && pack(sheet(m, p.w, p.x0, p.z0, 1, (r, c) => p.y[r * p.w + c], p.n).g) };
 }
 interface Near { mesh: THREE.Mesh; i: number; j: number; fine: boolean; /** Every how many points are drawn; 0 when the tile is not made yet. */ lod: number; tex: 0 | 1 | 2; /** Its own picture. */ pic: THREE.Texture | null; min: number; max: number }
