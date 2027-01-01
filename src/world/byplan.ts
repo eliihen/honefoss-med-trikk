@@ -24,7 +24,7 @@ export const southEnd = (K: Kit, plan: boolean) => K.rail(plan ? [[-59.4, -13.6,
 
 export class Byplan {
   group = new THREE.Group(); readonly plan: Plan; readonly clear: (x: number, z: number) => boolean;
-  private K = new Kit(); /** The plan's station square, which makes way for the new station of Ringeriksbanen. */ private square = new Kit(); /** What stands only while the plan is not shown. */ readonly today = new Kit(); private paint = new Mesher(); /** Tram crossings, whose paint lies on the tracks there are in each phase: S4 by the station in phase 1 (plain track, no trams yet) and in phases 2 and 3, the others until phase 3, and all of them in phase 4. */ private turn = [1, 2, 3, 4].map(() => new Mesher()); private turnMesh: THREE.Mesh[] = []; private leaf = new Foliage(); private on = true; private phase = 3; private rails: Record<string, { xyz: ArrayLike<number> }> = {}; roundabout!: Roundabout;
+  private K = new Kit(); /** The plan's station square, which makes way for the new station of Ringeriksbanen. */ private square = new Kit(); /** What stands only while the plan is not shown. */ readonly today = new Kit(); private paint = new Mesher(); /** Tram crossings, one mesh for each phase, painted on the tracks there are in it. In phase 1 S4 has plain track by the station, since no trams go there yet. */ private turn = [1, 2, 3, 4].map(() => new Mesher()); private turnMesh: THREE.Mesh[] = []; private leaf = new Foliage(); private on = true; private phase = 3; private rails: Record<string, { xyz: ArrayLike<number> }> = {}; roundabout!: Roundabout;
   /** tram: a track over Hønefoss bru, which gives the height of its deck. */
   constructor(private G: Ground, private water: Water, private tram: Float32Array) {
     this.plan = survey((x, n) => G.h(x, -n), (x, n) => water.level(x, -n) ?? null, oldDeck(this.tram));
@@ -45,7 +45,7 @@ export class Byplan {
     this.group.traverse(o => { o.matrixAutoUpdate = false; });
   }
   setPhase(phase: number) { this.phase = phase; this.roundabout.setPhase(phase); this.show(); }
-  private show() { this.group.visible = this.shown; this.turnMesh.forEach((o, i) => { o.visible = [this.phase === 1, this.phase === 2 || this.phase === 3, this.phase < 4, this.phase > 3][i]; }); this.today.group.visible = !this.shown; this.roundabout.show(this.shown); }
+  private show() { this.group.visible = this.shown; this.turnMesh.forEach((o, i) => { o.visible = this.phase === i + 1; }); this.today.group.visible = !this.shown; this.roundabout.show(this.shown); }
   set(on: boolean) { this.on = on; this.show(); }
   /** on: the new station stands, and its models replace the square of the plan. */
   station(on: boolean) { this.square.group.visible = !on; }
@@ -71,7 +71,7 @@ export class Byplan {
     for (const r of this.runs(t.q, (a, b) => a.part === b.part)) {
       const red = (q = r) => { this.band(q, o => -o.w, o => o.w, RED, .1, 3); for (const s of [-1, 1]) this.band(q, o => s * o.w - .06, o => s * o.w + .06, EDGE, .115); };
       if (r[0].kind === 'x') {
-        const all = this.paint, s4 = t.id === 'stasjonsaksen'; this.paint = this.turn[s4 ? 1 : 2]; this.crossing(r, 3); this.paint = this.turn[3]; this.crossing(r, 4);
+        const all = this.paint, s4 = t.id === 'stasjonsaksen'; for (let ph = s4 ? 2 : 1; ph <= 4; ph++) { this.paint = this.turn[ph - 1]; this.crossing(r, ph); }
         if (s4) { this.paint = this.turn[0]; const i = t.q.indexOf(r[0]); red([...t.q.slice(i - 2, i), ...r.slice(1, -1), ...t.q.slice(i + r.length, i + r.length + 2)]); /* a little into the track on both sides, so that the bends have no gaps */ }
         this.paint = all; continue;
       }
