@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { describe, expect, test } from 'vitest';
 import { groundOf } from '../src/load/jobs'; import { alongOld, footEdge } from '../src/sim/byplan'; import { inside } from '../src/world/stationplan'; import type { P2 } from '../src/world/kit';
-import { CHIMNEY, onLloyds, paving, SQUARE, STAIR, TORG, TREES, walk } from '../src/world/lloydsSquares'; import { CEILING, COLUMNS, GATE, HALF, PASSAGE, passageFloor, toUV, WAY, wayAt } from '../src/world/lloydsWay';
+import { BROAD, CHIMNEY, onLloyds, paving, SQUARE, STAIR, TORG, TREES, walk } from '../src/world/lloydsSquares'; import { CEILING, COLUMNS, GATE, HALF, PASSAGE, passageFloor, toUV, WAY, wayAt } from '../src/world/lloydsWay';
 import { FLOORS, loftClear, MAX, NORTH, PLAN, ROOF, SOUTH, TOP } from '../src/world/loftplan'; import { PATH, pathAt, RIVER_TREES } from '../src/world/oyaplan'; import { BENCHES, COURT, KIOSK, LAMPS, POLES, TABLES, TUBS } from '../src/world/plaza';
 const file = (n: string) => { const b = gunzipSync(readFileSync(new URL(`../public/data/${n}`, import.meta.url))); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; }, json = (n: string) => JSON.parse(new TextDecoder().decode(file(n)));
 const G = groundOf(json('meta.json'), file('terrain.bin'), file('centre.bin')), h = (x: number, n: number) => G.h(x, -n), top = walk(h);
@@ -22,6 +22,7 @@ describe('Elvelangs past Lloyds', () => {
     const P = PASSAGE; for (const [x, n] of WAY) { const q = toUV(x, n); if (q[1] > 9 && q[1] < 35) { expect(inside(q[0], q[1], P), q.join()).toBe(true); P.forEach((a, i) => { const b = P[(i + 1) % P.length]; if (i === 0 || i === 4) return; expect(gap(q[0], q[1], [a, b]), `${q} ${i}`).toBeGreaterThan(q[1] > 31 ? 1.2 : HALF + .2); }); expect(q[0] > STAIR.u1 + .8 || q[1] > STAIR.v1).toBe(true); } }
     for (const c of COLUMNS) expect(Math.min(...WAY.map(([x, n]) => Math.hypot(toUV(x, n)[0] - c[0], toUV(x, n)[1] - c[1])))).toBeGreaterThan(HALF + .4);
     expect(off(...CHIMNEY)).toBeGreaterThan(4); for (const [x, n] of TREES) expect(off(x, n), `${x},${n}`).toBeGreaterThan(.5); for (const [x, n] of WAY) { expect(inside(x, n, hus)).toBe(false); expect(gap(x, n, hus), `${x},${n}`).toBeGreaterThan(HALF + .3); for (const w of [SOUTH, NORTH]) { expect(inside(x, n, w)).toBe(false); expect(gap(x, n, w)).toBeGreaterThan(HALF + .3); } }
+    for (const [x, n] of WAY) { const [u, v] = toUV(x, n); expect(Math.hypot(Math.max(0, BROAD.u0 - u, u - BROAD.u1), Math.max(0, BROAD.v0 - v, v - BROAD.v1)), `${u},${v}`).toBeGreaterThan(HALF + .2); }
     expect(CEILING - passageFloor(0)).toBeGreaterThan(3); expect(TORG.length).toBe(7);
   });
 });

@@ -24,6 +24,8 @@ export const SQUARE: P2[] = [at(3.9, 51.2), at(3.9, 44.9), at(26.9, 44.9), at(26
 export const MOUNDS: [number, number, number, number, number][] = [[11.1, 48, 86, 1.7, .75], [19.8, 3, 41, 1.6, .85], [11.6, 166, 236, 1.8, .95], [11.4, 238, 316, 1.7, .8], [11.4, 334, 373, 1.6, .7], [18.6, 322, 347, 1.4, .7]];
 /** The outdoor stair: along the hall from the square to the landing by the tower. */
 export const STAIR = { u0: 46, u1: 58, u2: 61.2, v0: 24, v1: 32.5, steps: 30 };
+/** The broad steps from the square up to the river terrace. They start a little way from the tower, so that the way out of the passage stays free. */
+export const BROAD = { u0: 59.4, u1: 61.25, v0: 37.8, v1: 49.9 };
 /** Trees, with height and width. The five by the river blossom, like those in DARK's sketch (figure 17 in the change of 2024). */
 export const TREES: [number, number, number, number][] = [[-82.5, 71.5, 9.5, 3.6], [-86.5, 77, 8.2, 3], [-91.5, 73.5, 8.8, 3.2], [-97, 79, 7.6, 2.7], [-101.5, 82, 6.8, 2.4], [-84, 52.5, 9.6, 3.8], [-118.8, 58.5, 7.4, 2.7], [-119, 45, 8.6, 3.2], [-108.5, 34, 8.2, 3.1], [-100, 33.5, 7.2, 2.6]];
 
@@ -98,7 +100,8 @@ function pipeplassen(K: Kit, G: Ground, greenery: Foliage): Spot[] {
   railing([-93.3, 81.6], [-105.8, 85.1]); railing([-105.8, 85.1], [-111.8, 84.3]); railing([-116.9, 30.2], [-107, 27.8]); railing([-107, 27.8], at(4.2, 51.1));
 
   // ---- the river terrace beside the tower: three broad steps up from the square, brick down to the rocks, railings
-  for (let i = 0; i < 6; i++) K.bx(F, 59.4 + i * .3, 61.25, 35.7, 49.9, LEVEL - .1, LEVEL + (TERRACE - LEVEL) * (i + 1) / 6, 'plain', '#cbbfac', 'plain', '#d5cab8');
+  for (let i = 0; i < 6; i++) K.bx(F, BROAD.u0 + i * .3, BROAD.u1, BROAD.v0, BROAD.v1, LEVEL - .1, LEVEL + (TERRACE - LEVEL) * (i + 1) / 6, 'plain', '#cbbfac', 'plain', '#d5cab8');
+  K.bx(F, 61.05, 61.3, 35.7, BROAD.v0, LEVEL - .2, TERRACE + .06, 'brick', '#7f4331', 'plain', '#cbbfac'); K.rail([F(61.17, 35.9, TERRACE + .06), F(61.17, BROAD.v0, TERRACE + .06)], 1.05, 1.6, '#34383a');
   { const a = at(78, 50), b = at(61.2, 50), L = 16.8; K.wall(a, [b[0] - a[0], b[1] - a[1]], [[0, 68.8], [L, 68.8], [L, TERRACE], [0, TERRACE]], g => { g.brick('#7f4331'); g.rect(0, TERRACE - .45 - 68.8, L, .45, '#6a382a'); }, 14); }
   K.rail([F(77.8, 35.9, TERRACE), F(77.8, 49.8, TERRACE), F(61.4, 49.8, TERRACE)], 1.1, 1.8, '#34383a');
 
@@ -196,7 +199,7 @@ function pool(top: Height, spots: [number, number, number][]) {
   const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: '#ffb070', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); m.renderOrder = 5; m.visible = false; return m;
 }
 /** Level of what one walks on along the way, from the deck through the passage to Pipeplassen. */
-export const walk = (h: Height) => (x: number, n: number) => { const [u, v] = toUV(x, n); return v < 0 ? decking(h, u, v) : v < 8.5 ? TERRACE : u > 57.8 && v < 35.6 && inside(u, v, PASSAGE) ? passageFloor(v) : u > 61.2 && v < 50 ? TERRACE : paving(h, x, n) + mound(x, n); };
+export const walk = (h: Height) => (x: number, n: number) => { const [u, v] = toUV(x, n); return v < 0 ? decking(h, u, v) : v < 8.5 ? TERRACE : u > 57.8 && v < 35.6 && inside(u, v, PASSAGE) ? passageFloor(v) : u > 61.2 && v < 50 ? TERRACE : inside(u, v, [[BROAD.u0, BROAD.v0], [BROAD.u1, BROAD.v0], [BROAD.u1, BROAD.v1], [BROAD.u0, BROAD.v1]]) ? LEVEL + (TERRACE - LEVEL) * Math.min(6, Math.floor((u - BROAD.u0) / .3) + 1) / 6 : paving(h, x, n) + mound(x, n); };
 /** Level of the squares, the terrace and the passage, or null outside them: where the camera stands while the new Lloyds is shown. */
 export const onLloyds = (G: Pick<Ground, 'h'>, x: number, n: number) => { if (x < -128 || x > -15 || n < 20 || n > 102) return null; const [u, v] = toUV(x, n); return inside(x, n, SQUARE) || inside(u, v, TORG) || (u > 61.2 && u < 78 && v >= 0 && v < 50) || inside(u, v, PASSAGE) ? walk((a, b) => G.h(a, -b))(x, n) : null; };
 /** Both squares, the passage between them, the brick building, and the people there. Returns where lamps and small bulbs shine. */

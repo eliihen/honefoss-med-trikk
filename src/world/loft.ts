@@ -61,6 +61,7 @@ export function loft(K: Kit, h: Height, greenery: Foliage) {
   const front = side(K, h, S[1], S[2], TOP.south, { shops: true, balconies: [2], plants: greenery });
   side(K, h, S[2], S[3], TOP.south); side(K, h, S[3], S[4], TOP.south, { from: ROOF.north }); side(K, h, S[4], S[0], TOP.south, { balconies: [1], plants: greenery });
   side(K, h, N[1], N[2], TOP.north); side(K, h, N[2], N[3], TOP.north, { balconies: [1, 3], plants: greenery }); side(K, h, N[3], N[0], TOP.north);
+  { const d: P2 = [N[1][0] - S[3][0], N[1][1] - S[3][1]], L = Math.hypot(...d); K.wall(S[3], d, [[0, 75], [L, 75], [L, ROOF.north + .02], [0, ROOF.north + .02]], g => { g.brick(BRICK); g.rect(0, FLOORS[1] - 75.42, L, .34, STONE); }, 20); }   // the short piece between the corner and the lower wing
   for (let i = 0; i <= front.n; i++) sconce(front.W, Math.max(.3, Math.min(front.L - .3, i * front.w)), FLOORS[0] + 2.5);
   { const W = frame(N[1], [N[2][0] - N[1][0], N[2][1] - N[1][1]]); for (const u of [2, 6, 10, 14]) sconce(W, u, 81.9); } { const W = frame(N[2], [N[3][0] - N[2][0], N[3][1] - N[2][1]]); for (const u of [3.8, 11.5]) sconce(W, u, 83.6); }
 
