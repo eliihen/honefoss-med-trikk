@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { expect, test } from 'vitest'; import { net, raw } from './load'; import { RS, Sim } from '../src/sim/sim'; import { FRONT, Rail, TRAIN_LEN } from '../src/sim/rail'; import { WalkNet } from '../src/sim/walk'; import { itinerary, planTrip, Spot } from '../src/sim/commute'; import { choices } from '../src/sim/timetable';
+import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { expect, test } from 'vitest'; import { net, raw } from './load'; import { RS, Sim } from '../src/sim/sim'; import { FRONT, Rail, TRAIN_LEN } from '../src/sim/rail'; import { WalkNet } from '../src/sim/walk'; import { itinerary, planTrip, Spot } from '../src/sim/commute'; import { onRailway } from '../src/ui/diagram'; import { choices } from '../src/sim/timetable';
 const file = (n: string) => gunzipSync(readFileSync(new URL('../public/data/' + n, import.meta.url))), rail = new Rail(JSON.parse(file('rail.json').toString())), b = file('walk.bin'), walk = new WalkNet(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer);
 test('trains run smoothly, keep apart and never touch a tram', () => {
   const n = net(), pts: [number, number, number][] = []; for (const p of Object.values(n.paths)) for (let i = 0; i < p.n; i++) pts.push([p.xyz[i * 3], p.xyz[i * 3 + 1], p.xyz[i * 3 + 2]]); let last = new Map<number, number>(), near = 99;
@@ -42,4 +42,7 @@ test('a camera can follow a train that is outside the map: it waits near the edg
   expect(rest.waits).toBe(true); expect(rail.focus(k, come + 15, O())!.waits).toBe(true); expect(rail.focus(k, rail.arr(k), O())!.waits).toBe(false); expect(p.waits).toBe(true);
   // at midnight the clock starts again, and the last train, still on its way, goes on in the same place
   for (const every of choices('train').map(m => m * 60)) { r.every = every; const on = r.onMap(86400); if (every === 1800) expect(on.length).toBe(1); for (const x of on) { const id = r.nextDay(x.id); expect(id, `every ${every} s`).not.toBeNull(); expect(r.focus(id!, 0, O())).toEqual(r.focus(x.id, 86400, O())); } }
+  // two trains that pass each other on the network map: always room to click both, and no jumps on the way
+  r.every = 1800; for (let t = 14 * 3600; t < 15 * 3600; t += 10) { const at = r.onMap(t).map(x => onRailway(x.f, x.side)); for (let i = 0; i < at.length; i++) for (let j = 0; j < i; j++) expect(Math.hypot(at[i][0] - at[j][0], at[i][1] - at[j][1]), `${t}`).toBeGreaterThan(35); }
+  for (const side of [-1, 1]) for (let f = .001; f <= 1; f += .001) { const a = onRailway(f - .001, side), b = onRailway(f, side); expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeLessThan(2); }
 });

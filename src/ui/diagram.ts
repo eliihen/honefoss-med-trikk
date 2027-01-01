@@ -15,7 +15,11 @@ const W: [string, string, number[]][] = [['univ', 'raad', [636, 515, 636, 393, 8
 export function wayOf(a: string, b: string): number[] { for (const [u, v, l] of W) { if (u === a && v === b) return l; if (u === b && v === a) { const q: number[] = []; for (let i = l.length - 2; i >= 0; i -= 2) q.push(l[i], l[i + 1]); return q; } } return [S[a][0], S[a][1], S[b][0], S[b][1]]; }
 const RAILWAY = [1121, 333, 1010, 222, 640, 222];
 /** Where a train is on the line to Oslo: f = 0 at Hønefoss station, 1 at Oslo S. */
-export const onRailway = (f: number): [number, number] => { const a = 157, d = f * (a + 370); return d < a ? [1121 - d * .707, 333 - d * .707] : [1010 - (d - a), 222]; };
+/** side: 1 for a train to Oslo and -1 for one from it. Each keeps to its right of the line, so that two that pass each other can both be clicked; 0 is on the line, as at the station. */
+export const onRailway = (f: number, side = 0): [number, number] => {
+  const a = 157, d = f * (a + 370), w = 22 * side * Math.min(1, d / 50), turn = Math.max(0, Math.min(1, (d - a + 25) / 50)) * Math.PI / 4, [x, y] = d < a ? [1121 - d * .707, 333 - d * .707] : [1010 - (d - a), 222];
+  return [x + w * Math.cos(turn + Math.PI / 4), y - w * Math.sin(turn + Math.PI / 4)];
+};
 /** Where on the map a tram is, a fraction f of the way from stop a to stop b. */
 export function between(a: string, b: string, f: number, line: string): [number, number] {
   let q: number[] | undefined; if (!(line === 'blue' && a !== b)) for (const [u, v, l] of W) { if (u === a && v === b) q = l; else if (u === b && v === a) { q = []; for (let i = l.length - 2; i >= 0; i -= 2) q.push(l[i], l[i + 1]); } }
