@@ -3,7 +3,7 @@
 bake.py makes 28 x 28 tiles from Geofabrik's extract. This adds 8 rows of tiles below them, so run it once after bake.py (it stops if the rows are there already):
     python south.py fetch      map data from Overture Maps (OpenStreetMap and Microsoft's footprints) and Kartverket's laser scan
     python south.py            adds to terrain, water, buildings, lines, trees, cars, walk and meta, and writes ground_south.webp and g_<i>_<negative j>.webp
-Everything north of the old edge is left as it is, except along the edge: seam.py paints the fields and woods that bake.py is missing there, and plants trees where neither script has any. The pictures of its tiles keep their names: j is counted from the old edge, so the new rows are -8 to -1."""
+Everything north of the old edge is left as it is, except along the edge: seam.py paints the fields and woods that bake.py is missing there, and plants trees where neither script has any, and lakes.py, which gives the lakes one level. The pictures of its tiles keep their names: j is counted from the old edge, so the new rows are -8 to -1."""
 import gzip, json, math, os, struct, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
@@ -257,4 +257,5 @@ for g in PK:
 q = np.zeros(len(CA), dtype=[("x", "<i4"), ("y", "<i4"), ("a", "<i2"), ("k", "<i2")]); CA = np.array(CA).reshape(-1, 3); q["x"] = np.round(CA[:, 0] * 20); q["y"] = np.round(CA[:, 1] * 20); q["a"] = np.round(((CA[:, 2] + math.pi) % (2 * math.pi) - math.pi) * 1000); gz("cars.bin", raw("cars.bin") + q.tobytes()); log(len(CA), "parked cars")
 meta.update(y0=LY, ny=NT + ROWS, south=ROWS, fine=[int((i, j) in FINE) for j in range(ROWS) for i in range(NT)] + meta["fine"]); gz("meta.json", json.dumps(meta, separators=(",", ":")).encode())
 from seam import blend, mend, woods
-mend(); blend(); woods(); log("done")
+from lakes import level
+mend(); blend(); woods(); level(); log("done")
