@@ -145,6 +145,8 @@ npm test -- --testTimeout 60000           # everything, once at the end
 npm run build                             # type check and build
 ```
 
+GitHub runs the type check and all the tests on every pull request, and it cannot be merged until they pass.
+
 The full test run is slow, because it simulates hours of traffic. Without the longer time limit, a few tests in `byplan` and `football` can time out on a slower computer. If a test fails for another reason, fix the cause; do not skip the test or change its limits.
 
 ## Send the pull request
