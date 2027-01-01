@@ -34,8 +34,8 @@ const DRAW: Record<Skin['look'], (g: Paint, o: Side) => void> = {
     if (o.gable) { for (const k of [-1.5, -.5, .5, 1.5]) { w(o.L / 2 + k * 3, 3.2, .85, 1.3); w(o.L / 2 + k * 2.4, 5.5, .85, 1.1); } g.rect(o.L / 2 - 1.6, o.y(.1), 3.2, 2.2, dark); return; }
     const m = o.L / 2; for (let x = 2.2; x < o.L - 1.5; x += 3.9) w(x, .9, .9, .9); for (const k of [-2, 2]) { g.rect(m + k * 2 - .75, o.y(2.75), 1.5, 2.3, WHITE); g.rect(m + k * 2 - .62, o.y(2.8), 1.24, 2.1, '#e4e2da'); } for (const x of [m - 1.3, m + 1.3, m - 7.5, m + 8]) w(x, 3.1, .95, 1.4); for (let k = -3; k <= 3; k++) w(m + k * 1.75, 5.35, .55, .4);
   },
-  // the guard's windows, in a band round the corners, and a white door in the gable towards the road
-  booth: (g, o) => { const porch = o.w[6] === 'v'; if (porch && !o.gable) return; if (porch) { door(g, o.L / 2, o.y(.2), WHITE, .95, 2.05); return; } const n = Math.max(1, Math.floor((o.L - .3) / .85)), x0 = (o.L - n * .85) / 2; for (let i = 0; i < n; i++) if (!o.shut(x0 + i * .85 + .42, 1.4)) g.win(x0 + i * .85, o.y(1.05), .8, 1, { frame: WHITE, fw: .08, cols: 1, rows: 1, bar: WHITE, lit: .6 }); },
+  // the guard's windows, in a band round the corners, and a white door in the gable towards the camp
+  booth: (g, o) => { const porch = o.w[6] === 'v', way = !porch && o.i === 3; if (way) door(g, o.L - 1.5, o.y(.2), WHITE, .95, 2.05); const W = way ? o.L - 1.8 : o.L, n = Math.max(1, Math.floor((W - .1) / .78)), x0 = (W - n * .78) / 2; for (let i = 0; i < n; i++) if (!o.shut(x0 + i * .78 + .39, 1.4)) g.win(x0 + i * .78, o.y(1.05), .74, 1, { frame: WHITE, fw: .07, cols: 1, rows: 1, bar: WHITE, lit: .6 }); },
   log: (g, o) => { windows(g, o); if (o.letter) sign(g, o.letter, o.L / 2 + 1.4, o.y(2)); },
   // windows in a band along each storey; panels in the gable
   strip: (g, o) => {
