@@ -67,7 +67,7 @@ npm run data                         # rebuild public/data from open map data (n
   - `cars.ts` lays the cars of the chosen tram model on the track: bodies stand on their bogies, and joints stay together. Both the drawing (`TramView.drawKit`) and the riders (`local` in `sim.ts`, by way of `FIT.cars`) must use it, or people stick out through the walls in curves (`tests/cars.test.ts`).
   - `timetable.ts` builds departures from line frequencies.
   - `sim.ts` steps trams, signals and riders.
-  - `rail.ts` is the train to Oslo.
+  - `rail.ts` is the train to Oslo. `focus` is where a camera following a train looks: a train outside the map is waited for `REST` metres inside the end of the line, where the haze at the edge has thinned.
   - `commute.ts` and `walk.ts` find door-to-door trips.
   - `tests/` drive `Sim` directly through `tests/load.ts`.
 - **`world/`** is static geometry.
