@@ -222,7 +222,7 @@ def main():
                 p = np.array(STOP_AT[key]); dd = np.hypot(*(X[:, :2] - p).T); dd[:cur] = 1e9
                 loc_ = np.where((dd[1:-1] <= dd[:-2]) & (dd[1:-1] <= dd[2:]) & (dd[1:-1] < 20))[0] + 1; i = int(loc_[0]) if len(loc_) else int(np.argmin(dd))
             cur = i + 20; term = (a == 0 and k in ("RT", "BS", "RL", "RU", "JO", "JI", "GO", "GI")) or (a == len(names) - 1 and k in ("BS", "JI", "GI", "EN", "ES"))
-            side = -1 if term != (st == "haug") else 1      # at Haugsbygd ungdomsskole the platform is on the school's side
+            side = -1 if term != (st == "haug") or st == "ntorg" and k in ("BS", "ES") else 1      # at Haugsbygd ungdomsskole the platform is on the school's side; southbound at Nordre Torg it is east of the track, since the cycle track runs on the west side
             t = X[min(i + 1, n - 1), :2] - X[i - 1, :2]; t /= np.hypot(*t); c = X[i, :2] + np.array([t[1], -t[0]]) * side * 3
             pid = next((q for q, v in pfs.items() if v["stop"] == st and np.hypot(*(np.array(v["c"]) - c)) < 6), None)
             if pid is None: pid = f"{st}{sum(v['stop'] == st for v in pfs.values()) + 1}"; pfs[pid] = {"stop": st, "c": c.tolist(), "path": k, "s": i * STEP}
