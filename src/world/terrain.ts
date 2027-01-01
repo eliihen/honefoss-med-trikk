@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Meta, url } from '../data'; import { baked } from './still'; import { cut } from './cut'; import { pack, type Packed, unpack } from '../load/pack'; import { drop, picture } from '../load/picture'; import { lean, once } from '../load/lean';
+import { Meta, url } from '../data'; import { baked } from './still'; import { cut, uHaze, uSouth } from './cut'; import { pack, type Packed, unpack } from '../load/pack'; import { drop, picture } from '../load/picture'; import { lean, once } from '../load/lean';
 /** Heights on the baked grid, shared by everything that stands on the ground. y = height, z = -north. */
 /** The detailed centre: 1 m heights of ground and water, and how white the water is. */
 export class Patch {
@@ -93,11 +93,11 @@ export function terrainData(G: Ground, few = false): TerrainData {
 interface Near { mesh: THREE.Mesh; i: number; j: number; fine: boolean; /** Every how many points are drawn; 0 when the tile is not made yet. */ lod: number; tex: 0 | 1 | 2; /** Its own picture. */ pic: THREE.Texture | null; min: number; max: number }
 const NONE = new THREE.BufferGeometry(); NONE.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3)); NONE.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(4), 4, true)); NONE.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(2), 2)); NONE.boundingSphere = new THREE.Sphere();
 export class Terrain {
-  group = baked(new THREE.Group()); haze = { value: new THREE.Color() }; private near: Near[] = []; private far: THREE.Mesh[] = [];
+  group = baked(new THREE.Group()); haze = uHaze; private near: Near[] = []; private far: THREE.Mesh[] = [];
   private ix = new Map<string, THREE.BufferAttribute>(); private base: THREE.MeshLambertMaterial; /** The same for the rows in the south, which have a picture of their own. */ private below: THREE.MeshLambertMaterial | null = null; loading = 0;
   night = { value: 0 }; private hero: { mesh: THREE.Mesh; lod: number } | null = null;
   constructor(private g: Ground, public noise: THREE.Texture, ground: THREE.Texture, centre: THREE.Texture, data = terrainData(g, lean), southern: THREE.Texture | null = null) {
-    const m = g.m, ny = m.ny ?? m.nt, S = m.south ?? 0, over = (t: THREE.Texture, from: number, rows: number) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.repeat.set(1, ny / rows); t.offset.set(0, -from / rows); return this.mat(t); }; this.base = over(ground, S, ny - S); if (southern) this.below = over(southern, 0, S);
+    const m = g.m, ny = m.ny ?? m.nt, S = m.south ?? 0; uSouth.value = -m.y0; const over = (t: THREE.Texture, from: number, rows: number) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.repeat.set(1, ny / rows); t.offset.set(0, -from / rows); return this.mat(t); }; this.base = over(ground, S, ny - S); if (southern) this.below = over(southern, 0, S);
     data.near.forEach((d, t) => { const q = d.g ? unpack(d.g) : NONE; if (d.g) q.setIndex(this.index(m.tile / g.res[t] + 1, 1)); const mesh = this.show(q, this.plainOf(Math.floor(t / m.nt))); mesh.receiveShadow = true; mesh.visible = false; this.near.push({ mesh, i: t % m.nt, j: Math.floor(t / m.nt), fine: !!m.fine[t], lod: d.g ? 1 : 0, tex: 0, pic: null, min: d.lo, max: d.hi }); });
     data.far.forEach((d, k) => { const q = unpack(d); q.setIndex(this.index(33, 1)); const n = Math.ceil(m.nt / 4), mesh = this.show(q, this.plainOf(Math.floor(k / n) * 4)); mesh.userData = { I: k % n * 4, J: Math.floor(k / n) * 4 }; this.far.push(mesh); });
     const p = g.patch; if (p && data.centre) { centre.colorSpace = THREE.SRGBColorSpace; centre.anisotropy = 8; const q = unpack(data.centre); q.setIndex(this.rect(p.w, p.n, 1)); const mesh = this.show(q, this.mat(centre, true)); mesh.receiveShadow = true; this.hero = { mesh, lod: 1 }; }
@@ -105,8 +105,8 @@ export class Terrain {
   private grids = new Map<number, THREE.BufferAttribute>();
   /** Triangles of the centre at a level of detail, kept once made. */
   private rect(w: number, n: number, st: number) { const old = this.grids.get(st); if (old) return old; const ix = new Uint32Array(Math.floor((w - 1) / st) * Math.floor((n - 1) / st) * 6); let k = 0; for (let r = 0; r + st < n; r += st) for (let c = 0; c + st < w; c += st) { const a = r * w + c, b = a + st, d = a + st * w, e = d + st; ix[k++] = a; ix[k++] = d; ix[k++] = b; ix[k++] = b; ix[k++] = d; ix[k++] = e; } const o = new THREE.BufferAttribute(ix, 1); this.grids.set(st, o); return o; }
-  /** The same ground for earth that is moved. aD: how far it is from a wall it ends at, nothing is drawn below 0; and how much of the corner's own colour shows instead of the picture, 0 to 1. */
-  earth() { return this.mat(this.base.map!, false, true); }
+  /** The same ground for earth that is moved. aD: how far it is from a wall it ends at, nothing is drawn below 0; and how much of the corner's own colour shows instead of the picture, 0 to 1. south: it lies on the rows with a picture of their own. */
+  earth(south = false) { return this.mat((south && this.below || this.base).map!, false, true); }
   private mat(map: THREE.Texture, hero = false, own = false) {
     const mt = new THREE.MeshLambertMaterial({ map, vertexColors: own }), noise = { value: this.noise };
     mt.onBeforeCompile = s => {
