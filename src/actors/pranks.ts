@@ -1,7 +1,7 @@
 import * as THREE from 'three'; import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { armour, BAGS, bag, BLAST, CAUGHT, CLANG, COUGH, CROWNED, DRIP, FACE_DOWN, fly, FLEE, FREE, garage, GRAB, graduate, grads, HALT, HELMET, HONK, HOOD, HOOP, hose, IGNITE, LET_GO, LUGGAGE, OFF, OVER, OVERTAKE, paper, PAPER, PEEL, PIVOT, PLING, PLONK, POFF, porter, PUMP, RIDE, RISEN, ROLL, ROPE, SHOVE, SHUT, SOOT, SPLAT, squashAt, STEP, STILL, STOP, SWAY, FIRST, swing, SWISH, TAP, TAP_X, FOOT_X, THROWER, TIP, TOSS, TRIP, WALK } from '../sim/pranks';
+import { armour, BLAST, CAUGHT, CLANG, COUGH, CROWNED, DRIP, fly, FLEE, FREE, garage, GRAB, graduate, grads, HALT, HELMET, HONK, HOOD, HOOP, hose, IGNITE, LET_GO, OFF, OVER, OVERTAKE, paper, PAPER, PEEL, PIVOT, PLONK, POFF, PUMP, RIDE, RISEN, ROLL, ROPE, SHOVE, SHUT, SOOT, SPLAT, squashAt, STEP, STILL, STOP, SWAY, FIRST, swing, SWISH, TAP, TAP_X, FOOT_X, THROWER, TOSS, WALK } from '../sim/pranks';
 import { Bodies, type Pose, stand, tone } from './figure'; import { box, cloth, rod, Scene, shout, show, solid, Stars, stride, track, wear } from './gags'; import { carGeometry } from '../world/nature'; import type { Ground } from '../world/terrain'; import type { EN } from '../sim/gags';
-/** The accident-prone people at Riddergården, the schools, USN, Klækken, Follum and Eggemoen; what happens when is in sim/pranks.ts. */
+/** The accident-prone people at Riddergården, the schools, USN, Follum and Eggemoen; what happens when is in sim/pranks.ts. */
 const ss = THREE.MathUtils.smoothstep, mix = THREE.MathUtils.lerp, PI = Math.PI, SKIN = '#ecc3a5', DARK = '#a56c48', PALE = '#f3d2b8', CHILD = .74, UP = new THREE.Vector3(0, 1, 0);
 export const ball = (r: number, x: number, y: number, z: number, c: string, sx = 1, sy = 1, sz = 1) => tone(new THREE.SphereGeometry(r, 12, 8).scale(sx, sy, sz).translate(x, y, z), c), bump = (t: number, a: number, b: number, k = .15) => ss(t, a, a + k) * (1 - ss(t, b - k, b));
 /** The trunk's angle without the legs' own answer to a slight lean. */
@@ -163,24 +163,6 @@ export class Hose extends Stage {
   }
 }
 const clampTo = THREE.MathUtils.clamp;
-
-/** Klækken: the porter, the guest's nine pieces of luggage and the step. */
-export class Porter extends Stage {
-  private men: Bodies; private bags: THREE.Mesh[]; private cap: THREE.Mesh; private hat: THREE.Mesh; private dress: THREE.Mesh; private stars = new Stars(); private oops = shout('OPPS!', '#d8762a', 340); private thud = shout('DUNK!', '#7a4a2a', 340); private pling = shout('PLING!', '#c29a1f', 370); private coin = shout('KR 1,–', '#8a6a1f', 330);
-  constructor(G: Ground, spot: EN, ahead: EN) {
-    super(G, spot, ahead); const { mat } = this; this.men = new Bodies(mat, 2); this.men.dress(0, track('#a8202c', '#1e2230', SKIN, '#5a3a22')); this.men.dress(1, track('#7a4f9a', '#7a4f9a', PALE, '#e6d9b8')); const C = ['#7a4a2a', '#2f5d56', '#b0843f', '#8c2f3a', '#31486e', '#c9a77a', '#5d6b3a', '#d9c9a5', '#d77f9c'];
-    this.bags = BAGS.map(([w, h, d], i) => { const last = i === BAGS.length - 1, g = last ? [rod(w / 2, w / 2, h, 0, h / 2, 0, C[i], 20), rod(w / 2 + .012, w / 2 + .012, .05, 0, h - .03, 0, '#f4e6ea', 20)] : [box(w, h - .01, d, 0, h / 2, 0, C[i]), ...[-1, 1].map(k => box(.045, h, d + .012, k * w * .3, h / 2, 0, '#d8c49a')), box(.18, .03, .03, 0, h * .6, d / 2 + .025, '#2a211a'), ...[-1, 1].flatMap(a => [-1, 1].map(b => box(.07, h + .004, .07, a * (w / 2 - .03), h / 2, b * (d / 2 - .03), '#3a2c22')))]; return solid(g, this.stage, mat); });
-    this.cap = solid([rod(.1, .105, .1, 0, .9, -.01, '#a8202c'), rod(.108, .108, .02, 0, .86, -.01, '#d8b04a'), ...[0, 1, 2, 3].flatMap(i => [-1, 1].map(k => ball(.016, k * .06, .2 + i * .1, .135, '#d8b04a')))], this.stage, mat); this.hat = solid([rod(.36, .38, .025, 0, .86, 0, '#4a2f63', 22), rod(.13, .15, .13, 0, .93, 0, '#4a2f63'), ball(.09, .15, .96, .08, '#e9c33c')], this.stage, mat); this.dress = solid([tone(new THREE.CylinderGeometry(.18, .42, .82, 14, 1, true).translate(0, -.36, 0), '#7a4f9a'), box(.2, .16, .08, .34, -.18, .06, '#1f1b22')], this.stage, mat);
-    const taxi = new THREE.Group(); motor(taxi, '#22262b'); const s = board('TAXI', .5, .17, '#ffe9a0', '#1a1a1a'); s.position.set(-.3, 1.58, 0); s.rotation.y = PI / 2; taxi.add(s); taxi.position.set(.4, this.gy(.4, -2.1), -2.1); this.put(taxi, this.men, this.stars, this.oops, this.thud, this.pling, this.coin); this.draw();
-  }
-  protected draw() {
-    const o = porter(this.time), { t } = o, p = stand(), y = this.gy(o.x, o.z), back = o.home > 0, face = back ? PI * (ss(t, 21, 21.8) - ss(t, LUGGAGE - 1.4, LUGGAGE - .4)) : Math.cos(o.z * .9) * .35 * (o.walking ? 1 : 0); if (o.walking) stride(p, t * (back ? 9 : 7), back ? .5 : .42); p.lean = -.12 * o.hold; const h = o.hold; p.arm = [mix(2.75, .75, h), mix(2.75, .75, h)]; p.elbow = [mix(.35, 1, h), mix(.35, 1, h)]; p.side = [mix(.3, -.02, h), mix(.3, -.02, h)]; if (o.down > 0) { flop(p, o.down, 1); if (t > FACE_DOWN) { p.leg = [.08 * Math.sin(t * 10), -.08 * Math.sin(t * 10)]; p.knee = [.2 + .5 * Math.max(0, Math.sin(t * 6)), .2]; } } this.men.place(0, o.x, y, o.z, face, p); wear(this.cap, this.men, 0);
-    this.bags.forEach((m, i) => { const b = bag(this.time, i); m.position.set(b.x, b.y + this.gy(b.x, b.z) + (o.home ? p.y : 0), b.z); m.rotation.set(0, b.air ? 0 : face * (1 - h) + .12 * Math.sin(i * 2.3), b.tip); });
-    // she has only a handbag to carry, and she is not unreasonable: one krone
-    const q = stand(), gx = 2.5, gz = 9.9, point = bump(t, 1, 6, .5), tip = bump(t, TIP - .8, TIP + 1.6, .4); q.arm = [.1 + 1.3 * tip, .3 + 1.2 * point]; q.elbow = [.3, .5 + .3 * point]; q.side = [.14, .5 * point + .14]; if (t > TRIP && t < PLING) { q.arm = [2, .3]; q.elbow = [2.1, .5]; } this.men.place(1, gx, this.gy(gx, gz), gz, facing(o.x - gx, o.z - gz + .01), q); this.men.touch(); wear(this.hat, this.men, 1); wear(this.dress, this.men, 1);
-    const n = Math.floor((t - 13.9) / .28), dunk = t > 13.9 && n < 8 ? 1 - ((t - 13.9) % .28) / .28 : 0; show(this.oops, bump(t, TRIP - .1, TRIP + 1.3), o.x, 2.8, o.z, .7); show(this.thud, dunk, o.x + .9 * (n % 2 ? 1 : -1), 1.3 + n * .28, o.z + .8, .5); show(this.pling, bump(t, 16.3, PLING + .9), o.x, 5.1, o.z + .7, .65); show(this.coin, bump(t, TIP, TIP + 1.8), gx - .7, 1.75, gz + .1, .42); this.stars.set(bump(t, PLING, 20), o.x, .95, o.z + 1.3, t);
-  }
-}
 
 /** Follum: 1,000 kg of newsprint on the run. */
 export class PaperRoll extends Stage {
