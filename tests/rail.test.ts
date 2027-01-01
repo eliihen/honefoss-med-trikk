@@ -25,3 +25,15 @@ test('the planned commute is what the simulated traveller experiences', { timeou
     const planned = z === 'oslo' ? t.train!.dep : t.end; console.log(name, `${((t.end - t.start) / 60).toFixed(0)} min, ${t.rides.map(q => q.svc.id).join('+')}${t.train ? '+train' : ''}, off by ${((s.time - planned) / 60).toFixed(1)} min`); expect(Math.abs(s.time - planned), name).toBeLessThan(z === 'oslo' ? 700 : 420); if (z === 'oslo') expect(r.tid).toBe(t.train!.k); }
 });
 void raw;
+test('a camera can follow a train that is outside the map: it waits near the edge, and moves on smoothly with the train', () => {
+  const O = () => ({ x: 0, y: 0, z: 0 }), k = rail.nextArr(15 * 3600), come = rail.arr(k) - rail.runTimeIn, gone = rail.dep(k) + rail.runTime, edge = rail.atIn(rail.inLen, 0, O()), rest = rail.focus(k, come - 600, O())!;
+  expect(rail.train(k, come - 600)).toBeNull(); expect(rail.train(k, gone + 600)).toBeNull();
+  // near the edge, but inside it, and still there just after the train has come in
+  const d = Math.hypot(rest.x - edge.x, rest.z - edge.z); expect(d).toBeLessThan(1500); expect(d).toBeGreaterThan(300); expect(rail.focus(k, come + 5, O())).toEqual(rest);
+  // never a jump, from half an hour before the train arrives to half an hour after it has left
+  let p = rail.focus(k, rail.arr(k) - 1800, O())!; expect(p).toEqual(rest); for (let t = rail.arr(k) - 1800; t <= rail.dep(k) + 1800; t += .5) { const q = rail.focus(k, t, O())!; expect(q).not.toBeNull(); expect(Math.hypot(q.x - p.x, q.z - p.z)).toBeLessThan(36); p = q; }
+  const out = rail.at(rail.tunnel, 0, O()); expect(Math.hypot(p.x - out.x, p.z - out.z)).toBeLessThan(1500);
+  expect(rail.focus(k, rail.arr(k) - 1801, O())).toBeNull(); expect(rail.focus(k, rail.dep(k) + 1801, O())).toBeNull();
+  // the map shows exactly the trains that can be followed, however often they run
+  const r = new Rail(rail.raw); for (const every of [600, 900, 1800, 3600]) { r.every = every; for (let t = 14 * 3600; t < 16 * 3600; t += 50) { const on = new Set(r.onMap(t).map(x => x.id)); for (let i = 0; i < 160; i++) expect(on.has(i)).toBe(r.underway(i, t)); } }
+});
