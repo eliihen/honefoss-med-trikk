@@ -97,6 +97,13 @@ function edges(K: Kit, G: Ground) {
 /** The path lies at the heights in the plan where it is dug in, and never under today's ground further down. */
 export const pathLevel = (G: Pick<Ground, 'h'>, x: number, n: number) => { const p = O.pathAt(x, n), g = G.h(x, -n) + .12; return x < -156 ? p.h : Math.max(p.h, x < -150 ? p.h + (g - p.h) * (x + 156) / 6 : g); };
 
+/** Height of what the plan puts on top of the ground or digs into it here, or null where today's ground stays. */
+export const surface = (G: Pick<Ground, 'h'>, x: number, n: number): number | null => {
+  if (x < -295 || x > -119 || n < -55 || n > 80) return null;
+  const deck = within(x, n, O.DECK) ? O.deckAt(x) : null, yard = O.inRegion(x, n) ? O.level(x, n) : null;
+  return deck !== null ? Math.max(deck, yard ?? deck) : yard ?? (O.pathAt(x, n).d < O.HALF + .15 ? pathLevel(G, x, n) : null);
+};
+
 function river(K: Kit, G: Ground) {
   const top: Height = x => O.deckAt(x), wood = '#a99d8a', D = O.DECK;
   lay(K, [D], top, wood, 'wood'); D.forEach((a, i) => { const b = D[(i + 1) % D.length], m = Math.max(1, Math.round(len(a, b) / 4)); for (let j = 0; j < m; j++) { const p = mix(a, b, j / m), q = mix(a, b, (j + 1) / m), z = (r: P2) => Math.min(G.h(r[0], -r[1]) - .3, top(...r) - .5); K.quad('plain', [...p, z(p)], [...q, z(q)], [...q, top(...q)], [...p, top(...p)], '#77736b'); } });
