@@ -24,7 +24,7 @@ export const southEnd = (K: Kit, plan: boolean) => K.rail(plan ? [[-59.4, -13.6,
 
 export class Byplan {
   group = new THREE.Group(); readonly plan: Plan; readonly clear: (x: number, z: number) => boolean;
-  private K = new Kit(); /** The plan's station square, which makes way for the new station of Ringeriksbanen. */ private square = new Kit(); /** What stands only while the plan is not shown. */ readonly today = new Kit(); private paint = new Mesher(); private leaf = new Foliage(); private on = true; private phase = 3; private rails: Record<string, { xyz: ArrayLike<number> }> = {}; roundabout!: Roundabout;
+  private K = new Kit(); /** The plan's station square, which makes way for the new station of Ringeriksbanen. */ private square = new Kit(); /** What stands only while the plan is not shown. */ readonly today = new Kit(); private paint = new Mesher(); /** Where S4 crosses the trams to the station, and the plain track that lies there until they come. */ private turn: [Mesher, Mesher] = [new Mesher(), new Mesher()]; private turnMesh: THREE.Mesh[] = []; private leaf = new Foliage(); private on = true; private phase = 3; private rails: Record<string, { xyz: ArrayLike<number> }> = {}; roundabout!: Roundabout;
   /** tram: a track over Hønefoss bru, which gives the height of its deck. */
   constructor(private G: Ground, private water: Water, private tram: Float32Array) {
     this.plan = survey((x, n) => G.h(x, -n), (x, n) => water.level(x, -n) ?? null, oldDeck(this.tram));
@@ -39,13 +39,13 @@ export class Byplan {
     drawTunnel(this.K, t, (x, n) => G.h(x, -n), (...a) => this.band(...a), (q, v, len, step) => this.dashes(q, v, len, step, .15), this.leaf);
     yield; for (const part of [this.footway, this.squares, this.busStreet, this.stationSquare, this.rainBeds, this.zone]) { part.call(this); yield; }
     southEnd(this.today, false); this.K.finish(); this.square.finish(); this.today.finish(); this.today.group.traverse(o => { o.matrixAutoUpdate = false; }); this.group.add(this.K.group, this.square.group); yield;
-    const ground = new THREE.Mesh(this.paint.geometry(), flat); ground.receiveShadow = true; this.group.add(ground);
+    const ground = new THREE.Mesh(this.paint.geometry(), flat); ground.receiveShadow = true; this.group.add(ground); this.turnMesh = this.turn.map(m => { const o = new THREE.Mesh(m.geometry(), flat); o.receiveShadow = true; this.group.add(o); return o; });
     const leaves = new THREE.Mesh(this.leaf.geometry(), leafMaterial()); leaves.castShadow = leaves.receiveShadow = true; this.group.add(leaves); yield;
     this.roundabout = new Roundabout(G, paths, this.plan.cycle, this.water.uniforms, oldRoads); this.group.add(this.roundabout.group);
     this.group.traverse(o => { o.matrixAutoUpdate = false; });
   }
   setPhase(phase: number) { this.phase = phase; this.roundabout.setPhase(phase); this.show(); }
-  private show() { this.group.visible = this.shown; this.today.group.visible = !this.shown; this.roundabout.show(this.shown); }
+  private show() { this.group.visible = this.shown; this.turnMesh.forEach((o, i) => { o.visible = (this.phase > 1) === !i; }); this.today.group.visible = !this.shown; this.roundabout.show(this.shown); }
   set(on: boolean) { this.on = on; this.show(); }
   /** on: the new station stands, and its models replace the square of the plan. */
   station(on: boolean) { this.square.group.visible = !on; }
@@ -69,8 +69,10 @@ export class Byplan {
   // ---------------------------------------------------------------- cycle tracks
   private cycle(t: Track) {
     for (const r of this.runs(t.q, (a, b) => a.part === b.part)) {
+      const red = (q = r) => { this.band(q, o => -o.w, o => o.w, RED, .1, 3); for (const s of [-1, 1]) this.band(q, o => s * o.w - .06, o => s * o.w + .06, EDGE, .115); };
+      if (r[0].kind === 'x' && t.id === 'stasjonsaksen') { const all = this.paint; this.paint = this.turn[0]; this.crossing(r); this.paint = this.turn[1]; const i = t.q.indexOf(r[0]); red([...t.q.slice(i - 2, i), ...r.slice(1, -1), ...t.q.slice(i + r.length, i + r.length + 2)]); /* a little into the track on both sides, so that the bends have no gaps */ this.paint = all; continue; }
       if (r[0].kind !== 't') { this.crossing(r); continue; }
-      this.band(r, o => -o.w, o => o.w, RED, .1, 3); for (const s of [-1, 1]) this.band(r, o => s * o.w - .06, o => s * o.w + .06, EDGE, .115);
+      red();
       this.boardwalk(r);
       const a = r[0].s, b = r[r.length - 1].s; for (let s = a + 9, k = 0; s < b - 6; s += 30, k++) { const p = this.spot(r, s); if (p.at.w > .9) this.symbol(p, k % 2 ? 1 : -1); }
       for (let s = a + 1; s < b - 1; s += 4) { const p = this.spot(r, s); if (p.at.w > .9) this.dash(p, 0, 1.2, .05); }
