@@ -111,11 +111,13 @@ const SPOTS: [number, number, number][] = [
   [-185, 42.5, 84.3], [-160, -44, 83.6], [-172, -42, 83.5], [-169, -34, 83.6], [-234, 45, 84.9], [-235, 30, 84.9], [-238, 57.5, 85.3], [-246, 24, 84.9], [-199, -14, 84.7], [-184, 12, 84.5], [-274, 29, 85.1], [-281, 27, 85.3], [-272, 12, 85.1], [-262, -5, 85], [-248, -15, 84.9], [-232, -27, 84.7],
   [-234, -32, 84.8], [-214, -38, 84.3], [-207, -48, 83.9], [-221, -42, 84.5], [-197, -49, 83.9], [-184, -53, 83.6], [-172, -53.5, 83.5], [-160, -51, 83.6], [-145, -48, 83.8], [-129, -45, 84], [-126, -35, 84], [-180, -40, 83.8], [-190, -30, 84.3], [-226, 0, 84.5], [-240, 0, 84.7], [-236, -12, 84.7], [-222, -14, 84.6]];
 const ramp = (t: number, a: number, b: number) => a + (b - a) * Math.max(0, Math.min(1, t));
+/** Where the upper square ends in the open, with a wall down to the lane: a line west of the house. Above 0 is up on the square. */
+export const BRINK = -282.6, brink = (x: number, n: number) => n - 34.5 - .3 * (x - BRINK);
 /** The upper square in the west, one storey up, with the court inside the business building. */
-export const upper = (x: number, n: number) => n > 34.5 && (x < -282.6 || (x < -239.3 && n > 48) || (x < -250.2 && n > 37 && x > -271.8));
-/** The new ground inside REGION. */
-export function level(x: number, n: number) {
-  if (upper(x, n)) return x < -288 ? ramp((-288 - x) / 4, 89, 89.7) : ramp((x + 252.9) / 13.6, 89, 85.4);
+export const upper = (x: number, n: number) => x < BRINK ? brink(x, n) > 0 : n > 34.5 && ((x < -239.3 && n > 48) || (x < -250.2 && n > 37 && x > -271.8));
+/** The new ground inside REGION. up: which side of the brink to take, for a point on it. */
+export function level(x: number, n: number, up = upper(x, n)) {
+  if (up) return x < -288 ? ramp((-288 - x) / 4, 89, 89.7) : ramp((x + 252.9) / 13.6, 89, 85.4);
   let s = 0, w = 0; for (const [a, b, h] of SPOTS) { const k = 1 / ((a - x) ** 2 + (b - n) ** 2 + 2) ** 2; s += h * k; w += k; } return s / w;
 }
 export const inRegion = (x: number, n: number) => x > -294.1 && x < -119.6 && n > -54.9 && n < 60.6 && inside(x, n, REGION);
@@ -142,6 +144,12 @@ export const TREES: P2[] = [[-122.2, 20.2], [-127.5, 22.4], [-133.7, 23.9], [-14
   [-187.8, -49.8], [-191.6, 6.5], [-187, 8.3], [-194.4, 3.6], [-193.1, -49.3], [-191.5, -46.5], [-193.4, -3.9], [-199, -35.6], [-194.2, -36.6], [-196.4, -7.3], [-200.7, -47.8], [-196.5, -46.5], [-200.8, -43.9], [-204.4, 24.1], [-204.6, 19.5], [-208.1, -30.6], [-212.9, -28.6], [-212.6, -31.8], [-214.3, 24.3], [-215, 20.9], [-225.6, -37.4], [-219.6, -41.5], [-222.3, -38.3],
   [-241.6, 32.2], [-253, 21.9], [-243, 29], [-247.4, 27], [-257.8, 45.4], [-261.3, 48.2], [-262.4, 44.5]];
 export const RIVER_TREES: P2[] = [[-189, 63.5], [-186.5, 58], [-180, 65.6], [-173.5, 66.4], [-167.5, 66.3], [-157.5, 64.5], [-155.8, 55.5], [-154.5, 47.5]];
+/** Steps down from the footbridge: to the lawn by the small building, and to the yard with a landing first. Each as [start, direction, half width, treads], a tread as [from, to, height]. */
+export const STEPS: { o: P2; d: P2; w: number; treads: [number, number, number][] }[] = (() => {
+  const { a, b, h, w, foot } = BRIDGE, d: P2 = [foot[0] - a[0], foot[1] - a[1]], l = Math.hypot(...d) * .83, lo = level(...foot), N = 19;
+  return [{ o: b, d: [b[0] - a[0], b[1] - a[1]], w: w / 2, treads: [0, 1, 2].map((i): [number, number, number] => [i * .38, (i + 1) * .38, h - .22 * (i + 1)]) },
+    { o: [a[0] + d[0] * .17, a[1] + d[1] * .17], d, w: .8, treads: Array.from({ length: N }, (_, i): [number, number, number] => [i * l / N, (i + 1) * l / N + .03, h - (h - lo) * (i + 1) / (N + 1)]) }];
+})();
 /** Glass towards the street under the park, in the corner by Arnemannsveien 3, and the line of the noise screen on top. */
 export const SHOP: P2[] = [[-146, -50.9], [-130.5, -48], [-127.2, -46.6], [-124.3, -43], [-123.6, -27.5]];
 export const SCREEN: P2[] = [[-183.9, -46.3], [-183.9, -54.6], [-175, -54.6], [-163, -53.8], ...SHOP.map(([x, n]): P2 => [x, n])];

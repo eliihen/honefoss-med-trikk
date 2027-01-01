@@ -50,7 +50,7 @@ test('nothing of it shows today', () => { for (const plan of [true, false]) { ex
 test('the camera and clicks meet the deck, the path and the yards where they are drawn, and today\'s ground elsewhere', () => {
   for (const [x, n] of [[-250, 59], [-215, 62]] as P2[]) expect(surface(G, x, n), `${x},${n}`).toBeCloseTo(O.deckAt(x), 1);
   for (const [x, n] of along(O.PATH.slice(1), 2)) if (!inside(x, n, O.DECK) && !O.inRegion(x, n)) expect(surface(G, x, n), `${x},${n}`).toBeCloseTo(pathLevel(G, x, n), 5);
-  expect(surface(G, -205, 22)).toBeCloseTo(O.level(-205, 22), 5); expect(surface(G, -205.88, 52.23)).toBe(O.BRIDGE.h); expect(surface(G, -172, 76)).toBeNull(); expect(surface(G, 0, 0)).toBeNull();
+  expect(surface(G, -205, 22)).toBeCloseTo(O.level(-205, 22), 5); expect(surface(G, -205.88, 52.23)).toBe(O.BRIDGE.h); expect(surface(G, -172, 76)).toBeNull(); for (const s of O.STEPS) { const l = Math.hypot(...s.d); let was = O.BRIDGE.h; for (const [a, b, y] of s.treads) { const t = (a + b) / 2 / l; expect(surface(G, s.o[0] + s.d[0] * t, s.o[1] + s.d[1] * t)).toBeCloseTo(y, 5); expect(was - y).toBeGreaterThan(.1); expect(was - y).toBeLessThan(.24); was = y; } } expect(surface(G, 0, 0)).toBeNull();
 });
 test("trees and parked cars it takes away still stand today", () => {
   const meta = json('meta.json'), c = clearings(G, N, new Rail(json('rail.json')), json('lines.json'), meta, new Levels(file('water.bin'))); for (const [x, n] of [[-198.5, 71.5], [-172, 71]]) { expect(c.tree(x, -n, false), `${x},${n}`).toBe(1); expect(c.car.first(x, -n)).toBe(true); }

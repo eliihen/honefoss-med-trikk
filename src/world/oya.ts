@@ -16,8 +16,17 @@ const len = (a: P2, b: P2) => Math.hypot(a[0] - b[0], a[1] - b[1]), mix = (a: P2
 
 /** A surface at heights of its own, cut into pieces small enough to follow them. */
 function lay(K: Kit, rings: P2[][], h: Height, color: string, material: string, lift = 0, step = 3.5) {
-  const tint = new THREE.Color(color), at = (p: P2): P3 => [p[0], p[1], h(p[0], p[1]) + lift];
-  const piece = (a: P2, b: P2, c: P2) => { const ab = len(a, b), bc = len(b, c), ca = len(c, a), m = Math.max(ab, bc, ca); if (m <= step) { K.tri(material, at(a), at(b), at(c), tint); return; }
+  // on the brink of the upper square a point has two heights: the one of the side its triangle is on
+  const split = h === O.level, tint = new THREE.Color(color), at = (p: P2, up?: boolean): P3 => [p[0], p[1], (up !== undefined && p[0] < O.BRINK && Math.abs(O.brink(...p)) < 1e-6 ? O.level(p[0], p[1], up) : h(p[0], p[1])) + lift];
+  const piece = (a: P2, b: P2, c: P2): void => {
+    if (split && Math.min(a[0], b[0], c[0]) < O.BRINK) {
+      const t = [a, b, c], s = t.map(p => Math.abs(O.brink(...p)) < 1e-6 ? 0 : Math.sign(O.brink(...p)));
+      if (s.includes(1) && s.includes(-1)) {   // cut along the brink
+        const e = [0, 1, 2].find(i => s[i] * s[(i + 1) % 3] < 0)!, p = t[e], q = t[(e + 1) % 3], r = t[(e + 2) % 3], f = O.brink(...p), m = mix(p, q, f / (f - O.brink(...q))); piece(p, m, r); piece(m, q, r); return;
+      }
+      if (Math.max(len(a, b), len(b, c), len(c, a)) <= step) { const up = s.includes(1); K.tri(material, at(a, up), at(b, up), at(c, up), tint); return; }
+    }
+     const ab = len(a, b), bc = len(b, c), ca = len(c, a), m = Math.max(ab, bc, ca); if (m <= step) { K.tri(material, at(a), at(b), at(c), tint); return; }
     if (m === ab) { const q = mix(a, b, .5); piece(a, q, c); piece(q, b, c); } else if (m === bc) { const q = mix(b, c, .5); piece(a, b, q); piece(a, q, c); } else { const q = mix(c, a, .5); piece(a, b, q); piece(b, c, q); } };
   const all = rings.flat(), v = (r: P2[]) => r.map(p => new THREE.Vector2(...p));
   for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(v(rings[0]), rings.slice(1).map(v))) { const a = all[i], b = all[j], c = all[k]; if ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0) piece(a, b, c); else piece(a, c, b); }
@@ -84,7 +93,7 @@ function edges(K: Kit, G: Ground) {
   const screened = (x: number, n: number) => n < -46 && x > -184 || x > -124.6 && n < -27 || shop(x, n), street = (x: number, n: number) => n < -46.5 && x < -203.5 && x > -213.5;   // no wall across the street that comes in from the south
   run(ccw, O.level, true, (x, n) => built(x, n) || shop(x, n) || street(x, n) || screened(x, n)); run(ccw, O.level, true, (x, n) => !screened(x, n) || shop(x, n), false);
   // the step from the square by Arnemannsveien down to the lane
-  { const a: P2 = [-287.6, 33], b: P2 = [-282.6, 34.5]; K.quad('slate', [b[0], b[1], 84.5], [a[0], a[1], 85.5], [a[0], a[1], 89.3], [b[0], b[1], 89.2], STONE); K.quad('slate', [a[0], a[1], 85.5], [b[0], b[1], 84.5], [b[0], b[1], 89.2], [a[0], a[1], 89.3], STONE); K.rail([[...a, 89.3], [...b, 89.2]], 1.1, 2, STEEL); }
+  { const a: P2 = [-288.2, 32.82], b: P2 = [-282.6, 34.5]; K.quad('slate', [b[0], b[1], 84.5], [a[0], a[1], 85.5], [a[0], a[1], 89.3], [b[0], b[1], 89.2], STONE); K.quad('slate', [a[0], a[1], 85.5], [b[0], b[1], 84.5], [b[0], b[1], 89.2], [a[0], a[1], 89.3], STONE); K.rail([[...a, 89.3], [...b, 89.2]], 1.1, 2, STEEL); }
   // glass under the park in the corner towards the street, with the timber screen on top
   for (let i = 0; i + 1 < O.SHOP.length; i++) { const a = O.SHOP[i], b = O.SHOP[i + 1], d: P2 = [b[0] - a[0], b[1] - a[1]], L = len(a, b), m = Math.max(1, Math.round(L / 4)), o: P2 = [d[1] / L, -d[0] / L], foot = (p: P2) => Math.min(G.h(p[0] + o[0] * .4, -(p[1] + o[1] * .4)), G.h(p[0], -p[1]));
     for (let j = 0; j < m; j++) { const p = mix(a, b, j / m), q = mix(a, b, (j + 1) / m), lo = Math.min(foot(p), foot(q)) - .3, s = Math.max(foot(p), foot(q)) + .45, hi = Math.min(O.level(...p), O.level(...q)) - .55, T = O.level(...mix(p, q, .5)) + .1, w = L / m;
@@ -101,6 +110,8 @@ export const pathLevel = (G: Pick<Ground, 'h'>, x: number, n: number) => { const
 export const surface = (G: Pick<Ground, 'h'>, x: number, n: number): number | null => {
   if (x < -295 || x > -119 || n < -55 || n > 80) return null;
   const { a, b, h, w } = O.BRIDGE, L = len(a, b), X = (b[0] - a[0]) / L, N = (b[1] - a[1]) / L, u = (x - a[0]) * X + (n - a[1]) * N; if (u > 0 && u < L && Math.abs((n - a[1]) * X - (x - a[0]) * N) < w / 2) return h;
+  const on = (o: P2, d: P2) => { const l = Math.hypot(...d), p = x - o[0], q = n - o[1]; return [(p * d[0] + q * d[1]) / l, Math.abs(q * d[0] - p * d[1]) / l]; };
+  for (const [i, { o, d, w, treads }] of O.STEPS.entries()) { const [s, v] = on(o, d); if (i && s > -1.5 && s <= 0 && v < 1.1) return h; if (v < w) { const t = treads.find(t => s > t[0] && s <= t[1]); if (t) return t[2]; } }
   const deck = within(x, n, O.DECK) ? O.deckAt(x) : null, yard = O.inRegion(x, n) ? O.level(x, n) : null;
   return deck !== null ? Math.max(deck, yard ?? deck) : yard ?? (O.pathAt(x, n).d < O.HALF + .15 ? pathLevel(G, x, n) : null);
 };
@@ -115,8 +126,8 @@ function river(K: Kit, G: Ground) {
   { const F = frame([-215, 57.9], [.9, -.436]); K.bx(F, 0, 8, -1.6, 2.2, 84.5, 89.2, 'plain', '#dddad2', 'plain', '#25343a'); K.rail([F(0, -1.6, 89.2), F(8, -1.6, 89.2), F(8, 2.2, 89.2), F(0, 2.2, 89.2), F(0, -1.6, 89.2)], .5, 2, STEEL); }
   const { a, b, h, w, foot } = O.BRIDGE, F = frame(a, [b[0] - a[0], b[1] - a[1]]), L = len(a, b);
   K.bx(F, 0, L, -w / 2, w / 2, h - .28, h, 'wood', wood, 'wood', wood); K.rail([F(.1, w / 2, h), F(L, w / 2, h)], 1.15, 2, STEEL); K.rail([F(2, -w / 2, h), F(L, -w / 2, h)], 1.15, 2, STEEL);
-  { const q = F(L, 0, 0), S = frame([q[0], q[1]], [b[0] - a[0], b[1] - a[1]]); for (let i = 0; i < 3; i++) K.bx(S, i * .38, (i + 1) * .38, -w / 2, w / 2, 86.2, h - .22 * (i + 1), 'plain', '#b4b0a6'); }   // steps down to the lawn by the small building
-  { const d: P2 = [foot[0] - a[0], foot[1] - a[1]], s = frame(mix(a, foot, .17), d), l = len(a, foot) * .83, lo = O.level(...foot), N = 19; for (let i = 0; i < N; i++) { K.bx(s, i * l / N, (i + 1) * l / N + .03, -.8, .8, h - (h - lo) * (i + 1) / (N + 1) - .14, h - (h - lo) * (i + 1) / (N + 1), 'plain', '#b4b0a6'); } for (const v of [-.8, .8]) { K.beam([s(0, v, h - .15), s(l, v, lo + .15)], -.05, .05, -.3, .02, STEEL); K.rail([s(0, v, h), s(l, v, lo + .1)], 1.05, 1.4, STEEL); } K.bx(s, -1.5, 0, -1.1, 1.1, h - .28, h, 'wood', wood, 'wood', wood); }
+  { const t = O.STEPS[0], S = frame(t.o, t.d); for (const [u0, u1, y] of t.treads) K.bx(S, u0, u1, -t.w, t.w, 86.2, y, 'plain', '#b4b0a6'); }   // steps down to the lawn by the small building
+  { const t = O.STEPS[1], s = frame(t.o, t.d), l = len(a, foot) * .83, lo = O.level(...foot); for (const [u0, u1, y] of t.treads) K.bx(s, u0, u1, -t.w, t.w, y - .14, y, 'plain', '#b4b0a6'); for (const v of [-.8, .8]) { K.beam([s(0, v, h - .15), s(l, v, lo + .15)], -.05, .05, -.3, .02, STEEL); K.rail([s(0, v, h), s(l, v, lo + .1)], 1.05, 1.4, STEEL); } K.bx(s, -1.5, 0, -1.1, 1.1, h - .28, h, 'wood', wood, 'wood', wood); }
   // the new pavement in the street up to Arnemannsveien 3
   lay(K, [[[-123.2, -45], [-119.7, -45], [-119.6, -30.7], [-119.2, -20], [-117.8, 4.5], [-118.4, 21], [-119.9, 21.3], [-120.6, 15.5], [-123.3, 15.5], [-123.3, -.5], [-120.7, -.5], [-120.7, -27.5], [-123.6, -27.5]]], (x, n) => G.h(x, -n), '#aeaaa2', 'pavers', .12, 2);
   // Elvelangs: a light gravel path with a railing towards the water
