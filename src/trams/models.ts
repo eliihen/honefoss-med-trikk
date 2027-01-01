@@ -140,8 +140,9 @@ export function simLayout(m: TramModel) {
   const wide = Math.min(1, halfAt(profile(m.look), m.look.winBot) - .06 - .27);
   return { off, doors, room, wide, end: off + noseDepth(m.look.nose) + .25 };
 }
-/** The model's cars in the sim's slot, with the bogies each one stands on. */
-export function carsOf(m: TramModel): Car[] { if (!m.look) return SECTIONED; const { off } = simLayout(m); return spans(m).map(([a, b]) => ({ a: a + off, b: b + off, piv: m.bogies.filter(q => q.u > a && q.u < b).map(q => q.u + off) })); }
+/** The model's cars in the sim's slot, with the bogies each one stands on. One list per model, so that the riders and the drawing share the answers of lie(). */
+const made = new Map<TramModel, Car[]>();
+export function carsOf(m: TramModel): Car[] { if (!m.look) return SECTIONED; const done = made.get(m); if (done) return done; const { off } = simLayout(m); const o = spans(m).map(([a, b]) => ({ a: a + off, b: b + off, piv: m.bogies.filter(q => q.u > a && q.u < b).map(q => q.u + off) })); made.set(m, o); return o; }
 /** Hands a model to the sim: its doors and seats, its top speed, how far it sticks out past the slot, and its floor height. */
 /** Where a rider sits to look ahead: u back from the front of the sim's slot, l to the right, h above the rail. Just behind the cab, at the model's own floor height. */
 export function rideEye(m: TramModel) { if (!m.look) return { u: 2.7, l: -.28, h: 1.92 }; return { u: (TRAM_LEN - m.len) / 2 + noseDepth(m.look.nose) + .55, l: -.28, h: Math.min(m.look.floor + 1.56, m.look.winTop - .36) }; } // high floors (T3, SM53) would put a standing eye above the windows, so sit a little lower

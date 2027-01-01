@@ -59,7 +59,7 @@ npm run data                         # rebuild public/data from open map data (n
 
 - **`sim/`** has no rendering code.
   - `network.ts` holds the tram paths (dense xyz polylines) and platforms.
-  - `cars.ts` lays the cars of the chosen tram model on the track: bodies stand on their bogies, and joints stay together. Both the drawing (`TramView.drawKit`) and the riders (`local` in `sim.ts`, by way of `FIT.cars`) must use it, or people stick out through the walls in curves (`tests/cars.test.ts`). When the model changes while the sim runs, `Sim.refit()` gives everyone on board a place in the new one.
+  - `cars.ts` lays the cars of the chosen tram model on the track: bodies stand on their bogies, and joints stay together. Both the drawing (`TramView.drawKit`) and the riders (`local` in `sim.ts`, by way of `FIT.cars`) must use it, or people stick out through the walls in curves (`tests/cars.test.ts`).
   - `timetable.ts` builds departures from line frequencies.
   - `sim.ts` steps trams, signals and riders.
   - `rail.ts` is the train to Oslo.

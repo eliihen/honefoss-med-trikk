@@ -48,11 +48,11 @@ export interface Tram {
   held: Set<number>; queue: Rider[][]; gate: number[]; flips: number; idleAt: string; next: { svc: ServiceDef; k: number } | null; blocked: string; fade: number;
 }
 const tmpA: P3 = { x: 0, y: 0, z: 0 };
-/** Tram-local (u behind the front, l to the right) to world, using the rigid car of the chosen model that the point is in, or nearest to. */
+/** Tram-local (u behind the front, l to the right) to world, using the rigid car of the chosen model that the point is in, or nearest to. Measured from the middle of the car, as the car is drawn: its ends can lie a little closer or further apart than it is long. */
 export function local(p: Path, s: number, u: number, l: number, o: { x: number; y: number; z: number; hx: number; hz: number }) {
   const cars = FIT.cars; let k = 0; while (k + 1 < cars.length && u >= (cars[k].b + cars[k + 1].a) / 2) k++;
-  const { f: a, r: b } = lie(cars, p, s)[k]; let hx = a.x - b.x, hz = a.z - b.z; const L = Math.hypot(hx, hz) || 1, f = (u - cars[k].a) / (cars[k].b - cars[k].a); hx /= L; hz /= L;
-  o.x = a.x + (b.x - a.x) * f - hz * l; o.z = a.z + (b.z - a.z) * f + hx * l; o.y = a.y + (b.y - a.y) * f; o.hx = hx; o.hz = hz; return o;
+  const { f: a, r: b } = lie(cars, p, s)[k]; let hx = a.x - b.x, hz = a.z - b.z; const L = Math.hypot(hx, hz) || 1, D = Math.hypot(L, a.y - b.y) || 1, d = ((cars[k].a + cars[k].b) / 2 - u) / D;   // metres ahead of the middle
+  o.x = (a.x + b.x) / 2 + hx * d; o.z = (a.z + b.z) / 2 + hz * d; o.y = (a.y + b.y) / 2 + (a.y - b.y) * d; hx /= L; hz /= L; o.x -= hz * l; o.z += hx * l; o.hx = hx; o.hz = hz; return o;
 }
 
 // demand: how many journeys start (home) and end (work, school, shops, sport) at each stop
@@ -269,19 +269,6 @@ export class Sim {
     if (this.time < leave || this.hold) return;
     this.departures.push({ tram: t.id, pf, stop: c.stop, line: t.line, t: this.time }); if (this.departures.length > 4000) this.departures.splice(0, 1000);
     t.call++; t.state = 'run'; void terminal;
-  }
-  /** The visitor has chosen another tram model: everyone on board gets a place in the new one, and those on their way in or out go by its doors. If it is too small, the last ones are left out. */
-  refit() {
-    for (const t of this.trams) {
-      t.free = new Set(PLACES.keys()); for (const r of t.riders.slice()) {
-        let best = -1, bd = 1e9; for (const i of t.free) { const p = this.placeOf(t, i), k = Math.abs(p[0] - r.u) + Math.abs(p[1] - r.l) * .3 + (r.kind && p[2] ? 50 : 0); if (k < bd) { bd = k; best = i; } }
-        if (best < 0) { t.riders.splice(t.riders.indexOf(r), 1); for (const q of t.queue) if (q.includes(r)) q.splice(q.indexOf(r), 1); r.tram = null; r.place = -1; r.state = RS.Gone; continue; }
-        t.free.delete(best); r.place = best; const p = this.placeOf(t, best), at = doorU(t.side, r.door), out = Math.abs(r.l) > 1.1;
-        if (r.state === RS.Riding) { r.u = p[0]; r.l = p[1]; }
-        else if (r.state === RS.Alighting) { if (!out) { r.u = p[0]; r.l = p[1]; } r.way = r.released ? [...out ? [] : [[at, t.side * .35] as [number, number]], [at, t.side * (HALF_W + .9)]] : [[r.u, r.l * .2], [at, t.side * .35]]; }
-        else if (r.released) r.way = out ? [[at, t.side * (HALF_W + .15)], [at, t.side * .4], [p[0], p[1] * .15], [p[0], p[1]]] : [[p[0], p[1] * .15], [p[0], p[1]]];
-      }
-    }
   }
   private placeOf(t: Tram, i: number): [number, number, number, number] {
     const p = PLACES[i]; return t.flips % 2 ? [TRAM_LEN - p[0], -p[1], p[2], -p[3]] : [...p];

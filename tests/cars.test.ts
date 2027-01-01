@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'vitest'; import { net } from './load'; import { lay, lie } from '../src/sim/cars'; import { FIT } from '../src/sim/network'; import { local, PLACES, RS, Sim } from '../src/sim/sim';
+import { afterEach, expect, test } from 'vitest'; import { net } from './load'; import { lay, lie } from '../src/sim/cars'; import { FIT } from '../src/sim/network'; import { PLACES, RS, Sim } from '../src/sim/sim';
 import { carsOf, MODELS, modelOf, simLayout, useInSim } from '../src/trams/models'; import { noseDepth, profile, halfAt } from '../src/trams/build';
 afterEach(() => useInSim(modelOf('forslag')));
 const N = net(), P = () => ({ x: 0, y: 0, z: 0 }), BODY = .2;   // half the width of a person, arms aside
@@ -20,10 +20,10 @@ for (const m of MODELS) test(`${m.id}: every seat and standing place is inside a
   }
   expect(bad).toEqual([]);
 });
-for (const id of ['sm53', 't3', 'citylink'] as const) test(`${id}: riders ride inside the cars, also after the visitor has changed tram on the way`, { timeout: 60000 }, () => {
-  const m = modelOf(id), s = new Sim(net()); useInSim(modelOf('forslag')); s.reset(15 * 3600, 3); for (let i = 0; i < 1200; i++) s.step(.5); useInSim(m); s.refit(); let rode = 0, worst = 0;
+for (const id of ['sm53', 't3', 'citylink'] as const) test(`${id}: riders ride inside the cars, at the seat as it is drawn`, { timeout: 60000 }, () => {
+  const m = modelOf(id), s = new Sim(net()); useInSim(m); s.reset(15 * 3600, 3); let rode = 0, worst = 0;
   for (let i = 0; i < 1800; i++) {
-    s.step(.5); for (const t of s.trams) { const o = lie(FIT.cars, t.path, t.s), at = t.riders.map(r => r.place); expect(new Set(at).size).toBe(at.length); for (const r of t.riders) { expect(r.place).toBeLessThan(PLACES.length); if (r.state !== RS.Riding) continue; rode++; const k = o.findIndex((c, j) => { const q = inCar(c, r); return q.back > 0 && q.back < q.L && Math.abs(r.u - FIT.cars[j].a - q.back) < .7; }); expect(k, `${t.path.id}@${t.s} ${r.u}`).toBeGreaterThanOrEqual(0); worst = Math.max(worst, Math.abs(inCar(o[k], r).side)); } }
+    s.step(.5); for (const t of s.trams) { const o = lie(FIT.cars, t.path, t.s), at = t.riders.map(r => r.place); expect(new Set(at).size).toBe(at.length); for (const r of t.riders) { expect(r.place).toBeLessThan(PLACES.length); if (r.state !== RS.Riding) continue; rode++; const k = o.findIndex((c, j) => { const q = inCar(c, r); return q.back > 0 && q.back < q.L && Math.abs(r.u - (FIT.cars[j].a + FIT.cars[j].b) / 2 - (q.back - q.L / 2)) < .02; }); expect(k, `${t.path.id}@${t.s} ${r.u}`).toBeGreaterThanOrEqual(0); worst = Math.max(worst, Math.abs(inCar(o[k], r).side)); } }
   }
-  expect(rode).toBeGreaterThan(1000); expect(worst).toBeLessThan(m.width / 2 - .2); void local;
+  expect(rode).toBeGreaterThan(1000); expect(worst).toBeLessThan(m.width / 2 - .2);
 });
