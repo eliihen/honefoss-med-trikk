@@ -6,12 +6,15 @@ export type Road = [number, number, number[], number?];
 export interface Lines { roads: Road[]; rails: [number, number[]][]; bridges: Bridge[] }
 export type RawBuilding = [id: number, cls: number, roof: number, ground: number, low: number, eave: number, ridge: number, ang: number, cx: number, cy: number, rings: number[][], name: string];
 const base = import.meta.env.BASE_URL + 'data/';
+/** Fingerprints of the files in public/data, from vite.config.ts. */
+declare const __PRINTS__: Record<string, string>; const prints = __PRINTS__;
+/** The address of a file in public/data. It changes with the contents, so that new code never meets an old file the browser has kept. */
+export const url = (n: string) => `${base}${n}${prints[n] ? `?v=${prints[n]}` : ''}`;
 async function raw(name: string): Promise<ArrayBuffer> {
-  const r = await fetch(base + name); if (!r.ok) throw new Error(`${name}: ${r.status}`); const b = await r.arrayBuffer(), h = new Uint8Array(b, 0, 2);
+  const r = await fetch(url(name)); if (!r.ok) throw new Error(`${name}: ${r.status}`); const b = await r.arrayBuffer(), h = new Uint8Array(b, 0, 2);
   if (h[0] !== 0x1f || h[1] !== 0x8b) return b;             // some servers unpack it for us
   return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
-export const url = (n: string) => base + n;
 /** The files as they come, unpacked but not read: most of them are only needed by the workers (load/jobs.ts). */
 export const loadBytes = raw;
 export const readJson = <T>(b: ArrayBuffer): T => JSON.parse(new TextDecoder().decode(b));
