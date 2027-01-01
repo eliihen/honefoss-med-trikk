@@ -1,5 +1,5 @@
-import * as THREE from 'three'; import type { Ground } from './terrain'; import { frame, type P2, type P3, type Paint } from './kit'; import { boards, face, house, hyp } from './gable'; import { surface } from './developments'; import { Foliage, leafMaterial } from './plants'; import { Place } from './place';
-import { ARC, at, at3, BEDS, COTTAGE, type Flat, FLATS, GREENHOUSE, HALL, JETTY, MOLE, POLE, type Rect, roof, type Shed, SHEDS, TENTS, top, VILLA, Z } from './thorbjornrudplan';
+import * as THREE from 'three'; import type { Ground } from './terrain'; import { frame, type P2, type P3, type Paint } from './kit'; import { boards, face, house, hyp } from './gable'; import { surface } from './developments'; import { Foliage, leafMaterial } from './plants'; import { Place } from './place'; import { TearJerker } from '../actors/tears';
+import { ARC, at, at3, BEDS, COTTAGE, type Flat, FLATS, GREENHOUSE, HALL, JETTY, MOLE, POLE, type Rect, roof, SET, type Shed, SHEDS, TENTS, top, VILLA, Z } from './thorbjornrudplan';
 /** Thorbjørnrud Hotell by Randsfjorden, after aerial photos from both sides and photos of the villa on Wikimedia Commons. Whitewashed brick walls that stand up over flat corridor roofs, one-sided tiled roofs, brown timber and glass; in front the white villa with its black mansard roof. Outlines and levels are in thorbjornrudplan.ts.
  *  Not in any photo, so guessed: the windows of the bedroom wings towards the east, the south front of the restaurant wing and the end of the villa's wing. */
 const BRICK = '#ffffff', ROOF = '#a08a72', TRIM = '#33241f', TIMBER = '#5d3227', FELT = '#7b7e80', WHITE = '#f6f5f0', LINE = '#d6d3ca', TILE = '#262932', ZINC = '#aeb6ba', STONE = '#cfc9bb', DECK = '#b29a78', SILL = .85;
@@ -7,7 +7,7 @@ const GLASS = { frame: 'none', glass: '#2b3336', lit: .55 };
 export class Thorbjornrud extends Place {
   private green = new Foliage();
   constructor(G: Ground) {
-    super(G, [7795, 8325]); for (const q of Object.values(SHEDS)) this.shed(q); for (const f of FLATS) this.flat(f); this.hall(); this.great(); this.villa(); this.garden(); this.quiet();
+    super(G, [7795, 8325]); for (const q of Object.values(SHEDS)) this.shed(q); for (const f of FLATS) this.flat(f); this.hall(); this.great(); this.villa(); this.garden(); { const a = at(...SET), b = at(SET[0] - 1, SET[1]); this.open(new TearJerker(G, a, [b[0] - a[0], b[1] - a[1]]), a); }
     const m = new THREE.Mesh(this.green.geometry(), leafMaterial()); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; this.group.add(m);
   }
   /** Ground at a point in the hotel's axes, over Z. */

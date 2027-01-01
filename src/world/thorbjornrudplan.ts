@@ -40,6 +40,8 @@ export const VILLA = { house: [-10.7, 1.3, 5, 28.1] as Rect, wing: [-5, 7.1, 20.
 /** Tents on wooden decks, the greenhouse and the kitchen garden, placed from the aerial photo of 2025 with a camera fitted to the roofs (about a metre off). */
 export const TENTS: P2[] = [[19, 92.4], [-5.4, 75.4], [-37.9, 79.6], [-28.7, 67.4], [-39.5, 61.9]], GREENHOUSE: Rect = [-10.6, -6.2, -27.5, -12], POLE: P2 = [-29.9, 16.5];
 export const BEDS: P2[] = []; for (let i = 0; i < 4; i++) for (let j = 0; j < 8; j++) { const u = -12.5 - j * 2.5, v = -32.4 - i * 3.6 - (j > 4 ? 1.5 : 0); BEDS.push([u, v]); } for (let i = 0; i < 3; i++) for (let j = 0; j < 5; j++) BEDS.push([-14.5 - j * 2.8, -14 - i * 3.6 - j * .8]);
+/** The round set on the lawn towards the lake, where the gag plays. */
+export const SET: P2 = [-33, 38];
 /** The cottage by the harbour, along one long side and round. */
 export const COTTAGE: P2[] = [[-17.8, 78.9], [-16.1, 86.4], [-20.3, 87.4], [-22.1, 79.9]];
 /** The jetty, and the breakwater round the small harbour north of the garden: a straight wall from the shore and a curved one. */
@@ -52,4 +54,4 @@ export const top = (u: number, v: number) => { let h: number | null = null; for 
 /** Inside a house, margin m included. */
 export const inHouse = (u: number, v: number, m = 0) => [...Object.values(SHEDS), HALL, ...FLATS].some(q => within(q.r, u, v, m)) || [LIGHT, VILLA.house, VILLA.wing, VILLA.porch, VILLA.portico].some(r => within(r, u, v, m));
 /** x, z in the scene: no automatic trees or parked cars here. */
-export const thorbClear = (x: number, z: number) => { if (x < 7650 || x > 7870 || -z < 8200 || -z > 8420) return false; const [u, v] = uv(x, -z); return inHouse(u, v, 1.6) || TENTS.some(t => Math.hypot(u - t[0], v - t[1]) < 5.5) || within(GREENHOUSE, u, v, 1.5) || Math.hypot(u + 19.6, v - 83) < 5 || BEDS.some(b => Math.hypot(u - b[0], v - b[1]) < 3); };
+export const thorbClear = (x: number, z: number) => { if (x < 7650 || x > 7870 || -z < 8200 || -z > 8420) return false; const [u, v] = uv(x, -z); return inHouse(u, v, 1.6) || Math.hypot(u - SET[0], v - SET[1]) < 8 || TENTS.some(t => Math.hypot(u - t[0], v - t[1]) < 5.5) || within(GREENHOUSE, u, v, 1.5) || Math.hypot(u + 19.6, v - 83) < 5 || BEDS.some(b => Math.hypot(u - b[0], v - b[1]) < 3); };
