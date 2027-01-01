@@ -41,6 +41,6 @@ Lenker: `?t=7.5` velger klokkeslett, `?fase=2` velger fase.
 
 ## Kilder
 
-Terreng- og overflatemodell: © Kartverket. Bygninger, veier, jernbane, vann og arealbruk: © OpenStreetMap contributors (ODbL). Sykkelveier, bruer og torg: tegnet etter kartene i Byplan 431 for Hønefoss. Tømmertorget og Pipeplassen: tegnet etter Snøhettas «Mulighetsstudie Lloyds marked», revisjon 2 (2019).
+Terreng- og overflatemodell: © Kartverket. Bygninger, veier, jernbane, vann og arealbruk: © OpenStreetMap contributors (ODbL). Sør for byen også bygningsomriss fra Microsoft, via Overture Maps (ODbL). Sykkelveier, bruer og torg: tegnet etter kartene i Byplan 431 for Hønefoss. Tømmertorget og Pipeplassen: tegnet etter Snøhettas «Mulighetsstudie Lloyds marked», revisjon 2 (2019).
 
 Musikk: [OpenMSX](https://github.com/OpenTTD/OpenMSX), © 2010–2021 OpenMSX Authors, GPL v2, spilt inn med lydbiblioteket FluidR3 (MIT). Låtliste, MIDI-kilder og lisenser ligger i `public/music/`.

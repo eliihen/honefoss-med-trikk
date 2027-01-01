@@ -79,6 +79,6 @@ export const outlines = (m = 0): P2[][] => [...BLOCKS.flatMap(b => b.wings.map(w
 const OPEN: P2[][] = [quad(CHAPEL.o, CHAPEL.d, [-2, 26, -5, 17]), quad(STORE.o, STORE.d, [-3, 23, -17, 0]), quad([-1360.2, -6031.8], [-.655, -.755], [-20, 19, -16, 0])];
 /** Asphalt that is not on the map: in front of the guardhouse, and between the barracks. */
 export const PAVED: P2[][] = [quad([-1360.2, -6031.8], [-.655, -.755], [-20, 14, -5.5, 0]), [[-1601, -6252], [-1566, -6246], [-1563, -6246], [-1552, -6247], [-1559.5, -6194], [-1614, -6200], [-1607, -6252]]];
-const FREE = [...outlines(2), ...OPEN].map(p => ({ p, x0: Math.min(...p.map(q => q[0])), x1: Math.max(...p.map(q => q[0])), n0: Math.min(...p.map(q => q[1])), n1: Math.max(...p.map(q => q[1])) }));
+const FREE = [...outlines(2), ...OPEN, ...PAVED].map(p => ({ p, x0: Math.min(...p.map(q => q[0])), x1: Math.max(...p.map(q => q[0])), n0: Math.min(...p.map(q => q[1])), n1: Math.max(...p.map(q => q[1])) }));
 /** No automatic trees or parked cars against the walls or on the lawn. */
 export const moenClear = (x: number, z: number) => { const n = -z; return x > -1990 && x < -1200 && n > -6760 && n < -5980 && (Math.hypot(x - LAWN[0], n - LAWN[1]) < ROOM || FREE.some(f => x > f.x0 && x < f.x1 && n > f.n0 && n < f.n1 && inPoly(x, n, f.p))); };
