@@ -2,25 +2,26 @@ import * as THREE from 'three';
 import { frame, Kit, type P2 } from './kit';
 import { Foliage, leafMaterial } from './plants';
 import { carGeometry, carPaint } from './nature';
-import { BEND, CORNER, CUT0, CUT1, D, DECK, NOTCH, O, RED0, RED1, SEAM } from './kubenplan'; import { kubenRear } from './kubenrear';
+import { BEND, CORNER, CUT0, CUT1, D, DECK, NOTCH, O, PIER, PORCH, RED0, RED1, SEAM } from './kubenplan'; import { kubenNorth } from './kubennorth'; import { kubenRear } from './kubenrear';
 
 /** Kuben Senter, aligned to OSM way 300732964 and the eastern street façade. The sides towards the west are in kubenrear.ts. h is the ground (x, north). */
 export function buildKuben(K: Kit, h: (x: number, n: number) => number) {
   const F = frame(O, D), xy = (p: P2) => F(p[0], p[1], 0).slice(0, 2) as P2;
-  const footprint: P2[] = [RED0, RED1, CORNER, ...NOTCH, BEND, ...SEAM, CUT0, CUT1, [-2, 2.3], [0, 0], [165.8, -.8], [167, 1.5]].map(p => xy(p as P2));
+  const footprint: P2[] = [RED0, RED1, CORNER, ...NOTCH, BEND, ...SEAM, CUT0, CUT1, [-2, 2.3], [0, 0], ...PORCH].map(p => xy(p as P2));
   const base = 77.5, eave = 87.1, deck = 92.1;
   // The mall's lower storeys stop at the eaves. A separate inset roof slab
   // leaves space for the pitched perimeter roof instead of intersecting it.
   K.block(footprint, base, eave, 'plain', '#a9a6a0', null);
   // Only the front north of u = 61; the rest of the roof is higher (kubenrear.ts).
-  const roofOutline: P2[] = [[61,8],[163.5,8],[162.2,14],[138,14],[138,21],[61,21]];
+  const roofOutline: P2[] = [[61,8],[130.8,8],[130.8,14],[138,14],[138,21],[61,21]];
   const roofPoints = roofOutline.map(([u,v]) => F(u,v,0).slice(0,2) as P2);
   K.block(roofPoints,eave,deck,'plain','#8f999c','plain','#686e70');
   const colors = ['#ad303d','#c49b3e','#a62d3b','#c49b3e','#ad3540','#c59b40','#a62d3b','#c69b43'];
   const widths = [27,16,18,19,19,21,20,24];
   let u = 0;
   for (const [i, width] of widths.entries()) {
-    const end = Math.min(164, u + width), w = end - u;
+    if (u >= PIER[0]) break;   // the corner by Kong Rings gate is in kubennorth.ts
+    const end = Math.min(PIER[0], u + width), w = end - u;
     const a = F(u, -.82, 0), b = F(end, -.82, 0);
     K.wall([a[0],a[1]], [b[0]-a[0],b[1]-a[1]], [[0,base],[w,base],[w,eave],[0,eave]], (g,h0) => {
       g.rect(0,0,w,eave-base,colors[i]);
@@ -72,14 +73,14 @@ export function buildKuben(K: Kit, h: (x: number, n: number) => number) {
   }
   const foliage = new THREE.Mesh(plants.geometry(),leafMaterial()); foliage.castShadow=true; K.group.add(foliage);
   // Roof parking and mechanical services behind the northern street-facing shops.
-  K.bx(F,84,137,13,20.9,deck,deck+.16,'plain','#747a7c');
-  for(let x=88;x<136;x+=5)K.quad('plain',F(x,15,deck+.18),F(x+.12,15,deck+.18),F(x+.12,21,deck+.18),F(x,21,deck+.18),'#d9d9d3');
-  for(const [u,v] of [[91,10],[105,10],[117,10],[133,10]]) {
+  K.bx(F,84,130.5,13,20.9,deck,deck+.16,'plain','#747a7c');
+  for(let x=88;x<130;x+=5)K.quad('plain',F(x,15,deck+.18),F(x+.12,15,deck+.18),F(x+.12,21,deck+.18),F(x,21,deck+.18),'#d9d9d3');
+  for(const [u,v] of [[91,10],[105,10],[117,10]]) {
     K.bx(F,u,u+5,v,v+2.2,deck+.16,deck+1.05,'plain','#a3aeb1','plain','#d3d9d8');
     for(let i=0;i<4;i++) K.bx(F,u+.3+i*1.12,u+.98+i*1.12,v+.3,v+1.9,deck+1.05,deck+1.12,'plain','#556369');
   }
-  const cars = new THREE.InstancedMesh(carGeometry(), carPaint(),9);
-  for(let i=0;i<9;i++){const [x,n]=F(89+i*5.3,18,0);cars.setMatrixAt(i,new THREE.Matrix4().makeRotationY(Math.PI-.284).setPosition(x,deck+.22,-n));cars.setColorAt(i,new THREE.Color(['#c1c4c5','#2e3035','#7c8185'][i%3]));} cars.castShadow=true; K.group.add(cars);
-  K.rail([F(84,13,deck+.2),F(137,13,deck+.2)],1,2.5,'#a4aaad');
-  kubenRear(K, F, h);
+  const cars = new THREE.InstancedMesh(carGeometry(), carPaint(),8);
+  for(let i=0;i<8;i++){const [x,n]=F(89+i*5.3,18,0);cars.setMatrixAt(i,new THREE.Matrix4().makeRotationY(Math.PI-.284).setPosition(x,deck+.22,-n));cars.setColorAt(i,new THREE.Color(['#c1c4c5','#2e3035','#7c8185'][i%3]));} cars.castShadow=true; K.group.add(cars);
+  K.rail([F(84,13,deck+.2),F(130.5,13,deck+.2)],1,2.5,'#a4aaad');
+  kubenRear(K, F, h); kubenNorth(K, F, h);
 }

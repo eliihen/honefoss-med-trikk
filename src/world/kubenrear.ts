@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { frame, type Kit, type Paint, type P2, type P3 } from './kit';
-import { BEND, BODY, BOX, CORNER, CUT0, CUT1, DECK, EAVE, FLATS, GATE, gate, GREY, LINE, PLANT, RED, RED0, RED1, SEAM, SILVER, SLATS, SLOPE, STREET, TOWER } from './kubenplan';
-const ORANGE = '#d38a45', REDC = '#b4474d', YELLOW = '#cfa044', CONCRETE = '#b3aea3', STEEL = '#9da3a5', SILVERC = '#c3c8ca', SLATE = '#454b50';
+import { BACK, BEND, BODY, BOX, CORNER, CUT0, CUT1, DECK, EAVE, FLATS, GATE, gate, GREY, LINE, north, PLANT, RED, RED0, RED1, RED_S, SEAM, SILVER, SLATS, SLOPE, STREET, TOWER } from './kubenplan';
+export const SILVERC = '#c3c8ca', REDC = '#b4474d', CONCRETE = '#b3aea3';
+const ORANGE = '#d38a45', YELLOW = '#cfa044', STEEL = '#9da3a5', SLATE = '#454b50';
 const MID = (GATE.a + GATE.b) / 2;
-type Z = (z: number) => number;
+export type Z = (z: number) => number;
 /** Boards lying down. */
-const boards = (g: Paint, x: number, y: number, w: number, h: number, c: string) => { g.rect(x, y, w, h, c); for (let b = y + .2; b < y + h; b += .2) g.rect(x, b, w, .03, 'rgba(40,20,10,.28)'); };
+export const boards = (g: Paint, x: number, y: number, w: number, h: number, c: string) => { g.rect(x, y, w, h, c); for (let b = y + .2; b < y + h; b += .2) g.rect(x, b, w, .03, 'rgba(40,20,10,.28)'); };
 /** The open wall of the car park: upright slats on cross bars, the floors and the lamps showing through. */
 const slats = (g: Paint, x0: number, x1: number, a: number, b: number, z: Z) => {
   const w = x1 - x0, y = z(a), h = b - a; g.rect(x0, y, w, h, '#4a382b'); g.e.fillStyle = '#5d4a2c'; g.e.fillRect(x0, y, w, h);
@@ -18,6 +19,15 @@ const slats = (g: Paint, x0: number, x1: number, a: number, b: number, z: Z) => 
 const sheet = (g: Paint, x: number, y: number, w: number, h: number) => { g.rect(x, y, w, h, STEEL); g.win(x + w - 2, y + .25, 1.7, h - .55, { frame: '#dfe2e1', cols: 1, rows: 1, glass: '#3d4c52', lit: .6 }); };
 const louvre = (g: Paint, x: number, y: number, w: number, h: number, c = '#9a9c9b') => { g.rect(x - .07, y - .07, w + .14, h + .14, '#c6c8c6'); g.rect(x, y, w, h, c); for (let b = y + .06; b < y + h - .04; b += .13) g.rect(x, b, w, .05, '#5d6262'); };
 
+/** A painted wall from p to q (in the centre's own axes), with the outside on the right, from under the ground (or foot) to top. hole: [x0, x1, height]. */
+export const skin = (K: Kit, F: ReturnType<typeof frame>, h: (x: number, n: number) => number) => (p: P2, q: P2, top: number, draw: (g: Paint, L: number, z: Z) => void, hole?: [number, number, number] | null, foot?: number) => {
+  const xy = (p: P2): P2 => { const q = F(p[0], p[1], 0); return [q[0], q[1]]; }, at = (p: P2, z: number) => F(p[0], p[1], z), ground = (p: P2) => { const q = xy(p); return h(q[0], q[1]); };
+  const L = Math.hypot(q[0] - p[0], q[1] - p[1]), x = (q[0] - p[0]) / L, y = (q[1] - p[1]) / L, off = .07, a = xy([p[0] + y * off, p[1] - x * off]), b = xy([q[0] + y * off, q[1] - x * off]);
+  let low = foot ?? 1e9; if (foot === undefined) { for (let i = 0; i <= 8; i++) low = Math.min(low, ground([p[0] + (q[0] - p[0]) * i / 8, p[1] + (q[1] - p[1]) * i / 8])); low -= .6; }
+  const s: P2[] = hole ? [[0, low], [hole[0], low], [hole[0], hole[2]], [hole[1], hole[2]], [hole[1], low], [L, low], [L, top], [0, top]] : [[0, low], [L, low], [L, top], [0, top]];
+  K.wall(a, [b[0] - a[0], b[1] - a[1]], s, (g, h0) => draw(g, L, z => z - h0), 24);
+  K.quad('plain', at(p, top), at(q, top), at([q[0] + y * off, q[1] - x * off], top), at([p[0] + y * off, p[1] - x * off], top), '#d9dad6');
+};
 /** What is seen from the west: the long wall, the car park with its entrance, the red side and the roof behind them. h is the ground (x, north). */
 export function kubenRear(K: Kit, F: ReturnType<typeof frame>, h: (x: number, n: number) => number) {
   const xy = (p: P2): P2 => { const q = F(p[0], p[1], 0); return [q[0], q[1]]; }, at = (p: P2, z: number) => F(p[0], p[1], z);
@@ -26,23 +36,17 @@ export function kubenRear(K: Kit, F: ReturnType<typeof frame>, h: (x: number, n:
   function ground(p: P2) { const q = xy(p); return h(q[0], q[1]); }
   K.block(BODY(true).map(xy), EAVE, ceiling, 'plain', '#6f6a63', null); K.block(BODY(false).map(xy), ceiling, DECK, 'plain', '#6f6a63', 'plain', '#85888a');
   K.block(BOX.map(xy), EAVE, SLATS, 'seam', SILVERC, 'plain', '#6d7274');
-  /** A painted wall from p to q, with the outside on the right, from under the ground to top. hole: [x0, x1, height]. */
-  const wall = (p: P2, q: P2, top: number, draw: (g: Paint, L: number, z: Z) => void, hole?: [number, number, number] | null, foot?: number) => {
-    const L = Math.hypot(q[0] - p[0], q[1] - p[1]), x = (q[0] - p[0]) / L, y = (q[1] - p[1]) / L, off = .07, a = xy([p[0] + y * off, p[1] - x * off]), b = xy([q[0] + y * off, q[1] - x * off]);
-    let low = foot ?? 1e9; if (foot === undefined) { for (let i = 0; i <= 8; i++) low = Math.min(low, ground([p[0] + (q[0] - p[0]) * i / 8, p[1] + (q[1] - p[1]) * i / 8])); low -= .6; }
-    const s: P2[] = hole ? [[0, low], [hole[0], low], [hole[0], hole[2]], [hole[1], hole[2]], [hole[1], low], [L, low], [L, top], [0, top]] : [[0, low], [L, low], [L, top], [0, top]];
-    K.wall(a, [b[0] - a[0], b[1] - a[1]], s, (g, h0) => draw(g, L, z => z - h0), 24);
-    K.quad('plain', at(p, top), at(q, top), at([q[0] + y * off, q[1] - x * off], top), at([p[0] + y * off, p[1] - x * off], top), '#d9dad6');
-  };
-  // ── the red side by Kong Rings gate, after the photo from 2022
-  wall(RED0, RED1, RED, (g, L, z) => {
-    boards(g, 0, 0, L, z(RED), REDC); g.rect(0, 0, L, z(ground(RED1) + .15), CONCRETE); g.rect(0, z(RED) - .18, L, .18, SILVERC);
-    g.rect(6.8, z(92.3), 13, 1.7, '#b9bcba'); for (let i = 0; i < 4; i++) g.win(7.1 + i * 3.15, z(92.5), 2.9, 1.25, { frame: '#dcdedb', cols: 1, rows: 1, glass: '#42545c', lit: .5 });
-    const f = ground([150, 44.5]); g.rect(12.5, z(f) - .2, 11.6, 3.4, '#b9bcba'); g.win(13.2, z(f) + .1, 2.1, 2.7, { frame: '#e2e4e2', cols: 2, rows: 1, glass: '#3a4a50', lit: 1 }); g.win(16, z(f) + .45, 7.4, 2.35, { frame: '#e2e4e2', cols: 3, rows: 1, glass: '#4b6068', lit: 1 });
+  const wall = skin(K, F, h);
+  // ── the red side by Kong Rings gate. Round the bend no photo shows it: guess, plain boards
+  const red = (g: Paint, L: number, z: Z, foot: number) => { boards(g, 0, 0, L, z(RED), REDC); g.rect(0, 0, L, z(foot), CONCRETE); g.rect(0, z(RED) - .18, L, .18, SILVERC); };
+  wall(north(RED_S), RED0, RED, (g, L, z) => {
+    red(g, L, z, 84); g.rect(3.85, z(91.95), 7.7, 1.8, '#b9bcba'); for (let i = 0; i < 4; i++) g.win(4.1 + i * 1.84, z(92.15), 1.66, 1.35, { frame: '#dcdedb', cols: 1, rows: 1, glass: '#42545c', lit: .5 });
+    g.rect(4.6, 0, 6.9, z(86.75), '#b9bcba'); g.win(5, z(83.95), 1.5, 2.5, { frame: '#e2e4e2', cols: 2, rows: 1, glass: '#3a4a50', lit: 1 }); g.win(7, z(84.15), 4.2, 2.35, { frame: '#e2e4e2', cols: 1, rows: 1, glass: '#4b6068', lit: 1 });
   });
-  K.quad('seam', at(RED0, RED), at(RED1, RED), at(SLOPE[1], TOWER), at(SLOPE[0], TOWER), '#8f9a9f');
-  const steel = new THREE.Color(SILVERC); K.tri('seam', at(RED1, RED), at(SLOPE[1], DECK), at(SLOPE[1], TOWER), steel); K.tri('seam', at(RED0, RED), at(SLOPE[0], DECK), at(SLOPE[0], TOWER), steel);
-  K.quad('plain', at(RED1, DECK), at(SLOPE[1], DECK), at(RED1, RED), at(RED1, RED), SILVERC); K.quad('plain', at(RED0, DECK), at(SLOPE[0], DECK), at(RED0, RED), at(RED0, RED), SILVERC);
+  wall(RED0, RED1, RED, (g, L, z) => red(g, L, z, ground(RED1) + .15));
+  K.quad('seam', at(BACK, RED), at(RED0, RED), at(SLOPE[1], TOWER), at(SLOPE[0], TOWER), '#8f9a9f'); K.quad('seam', at(RED0, RED), at(RED1, RED), at(SLOPE[2], TOWER), at(SLOPE[1], TOWER), '#8f9a9f');
+  const steel = new THREE.Color(SILVERC); K.tri('seam', at(RED1, RED), at(SLOPE[2], RED), at(SLOPE[2], TOWER), steel);
+  K.quad('plain', at(RED1, DECK), at(SLOPE[2], DECK), at(SLOPE[2], RED), at(RED1, RED), SILVERC);
   K.block(SILVER.map(xy), EAVE, TOWER, 'seam', SILVERC, 'plain', '#74797b');
   // ── the corner and the car park entrance: guess, the slats carried on from the long wall
   wall(RED1, CORNER, SLATS, (g, L, z) => { const b = ground(CORNER) + 1; slats(g, 0, L, b, SLATS, z); g.rect(0, 0, L, z(b), CONCRETE); });
@@ -97,6 +101,10 @@ export function kubenRear(K: Kit, F: ReturnType<typeof frame>, h: (x: number, n:
     const f = ground([-2, 42]); boards(g, 0, 0, L, z(EAVE), ORANGE); g.rect(0, z(EAVE) - .22, L, .22, SILVERC); g.rect(.8, 0, 10.6, z(f + 4.4), '#9a9ea0'); g.rect(1.1, 0, 9.9, z(f + 4.1), '#30353a');   // goods delivery
     for (let y = z(f) + .3; y < z(f + 4); y += .34) g.rect(1.1, y, 9.9, .04, '#454b50');
   });
+  // the painted walls stand a little outside their corners: close the slits between them
+  const post = (p: P2, a: number, b: number, c: string) => K.tube(at(p, a), at(p, b), .085, c);
+  post(RED0, 84, RED, REDC); post(RED1, ground(RED1) + .15, SLATS, REDC); post(CORNER, ground(CORNER), SLATS, '#a9602c'); post(BEND, ground(BEND) - .5, SLATS, '#a9602c');
+  for (const p of [CUT0, CUT1]) { const f = ground(p); post(p, f - .3, f + 4.3, '#9a9ea0'); post(p, f + 4.3, LINE, ORANGE); post(p, LINE, SLATS, SILVERC); }
   // ── the roof, from the laser scan; windows and balconies of the flats from the photo of 2015
   const [a0, a1, b0, b1] = FLATS.u, [v0, v1, v2] = FLATS.v;
   K.block([[a0, v0], [a1, v0], [a1, v1], [b0, v1], [b0, v0], [b1, v0], [b1, v2], [a0, v2]].map(p => xy(p as P2)), DECK, FLATS.top, 'plain', '#b4babb', 'plain', '#74797b');
