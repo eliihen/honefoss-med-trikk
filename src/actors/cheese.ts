@@ -2,7 +2,7 @@ import * as THREE from 'three'; import { BITES, BLADE_X, CHEESE, cheese, CUTS, F
 import { Bodies, type Pose, stand, tone } from './figure'; import { box, rod, solid, Stars, stride, track, wear } from './gags'; import { ball, bump, facing, flop, Stage } from './pranks'; import type { Ground } from '../world/terrain'; import type { EN } from '../sim/gags';
 const ss = THREE.MathUtils.smoothstep, mix = THREE.MathUtils.lerp, PI = Math.PI, BROWN = '#8c5a35', CUT = '#a87044';
 /** Both hands (or one) at a point straight ahead: up from the feet and forward, as far as the arms go. */
-const hold = (p: Pose, up: number, ahead: number, hands = [0, 1], side = -.2) => { const y = up - .92 - p.y - .5 * Math.cos(p.lean), z = ahead - .5 * Math.sin(p.lean), D = Math.min(.55, Math.max(.12, Math.hypot(y, z))), e = Math.acos((D * D - .25 ** 2 - .31 ** 2) / (2 * .25 * .31)), a = Math.atan2(z, -y) - Math.atan2(.31 * Math.sin(e), .25 + .31 * Math.cos(e)) + p.lean; for (const h of hands) { p.arm[h] = a; p.elbow[h] = e; p.side[h] = side; } };
+export const hold = (p: Pose, up: number, ahead: number, hands = [0, 1], side = -.2) => { const y = up - .92 - p.y - .5 * Math.cos(p.lean), z = ahead - .5 * Math.sin(p.lean), D = Math.min(.55, Math.max(.12, Math.hypot(y, z))), e = Math.acos((D * D - .25 ** 2 - .31 ** 2) / (2 * .25 * .31)), a = Math.atan2(z, -y) - Math.atan2(.31 * Math.sin(e), .25 + .31 * Math.cos(e)) + p.lean; for (const h of hands) { p.arm[h] = a; p.elbow[h] = e; p.side[h] = side; } };
 /** Turns from one bearing to another the short way. */
 const turn = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 /** The cheese seen from the side, with n mouthfuls gone from the upper back corner. */
