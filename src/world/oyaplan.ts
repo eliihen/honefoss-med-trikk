@@ -33,8 +33,8 @@ export interface Plate { block: Block; house: number; name: string; h: number; l
 export const PLATES: Plate[] = HOUSES.flatMap(({ block, name, o, deg, look, parts }, house) => { const a = deg * Math.PI / 180, axes: Axes = { o, d: [Math.cos(a), Math.sin(a)] }; return parts.map(part => ({ block, house, name, h: part[4], look, part, axes })); });
 export const toWorld = ({ o, d }: Axes, u: number, v: number): P2 => [o[0] + d[0] * u - d[1] * v, o[1] + d[1] * u + d[0] * v];
 const toLocal = ({ o, d }: Axes, x: number, n: number): P2 => [(x - o[0]) * d[0] + (n - o[1]) * d[1], (n - o[1]) * d[0] - (x - o[0]) * d[1]];
-/** How high the lift house reaches above the roof. The two storeys by the falls have none, since it would go over the limit there. */
-export const head = ({ block, part: [u0, u1, v0, v1] }: Plate) => block !== 'K3' && u1 - u0 > 9 && v1 - v0 > 9 ? 1.7 : 0;
+/** How high the lift house reaches above the roof. The low parts, of two and three storeys, have none: by the falls and the boiler house it would go over the limit. */
+export const head = ({ h, part: [u0, u1, v0, v1] }: Plate) => h > homes(3) && u1 - u0 > 9 && v1 - v0 > 9 ? 1.7 : 0;
 /** The four corners, counterclockwise. */
 export const corners = ({ part: [u0, u1, v0, v1], axes }: Plate): P2[] => [toWorld(axes, u0, v0), toWorld(axes, u1, v0), toWorld(axes, u1, v1), toWorld(axes, u0, v1)];
 /** The roof over a point, or within `near` metres of it. */
