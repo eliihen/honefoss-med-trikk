@@ -42,7 +42,7 @@ function glazing(g: Paint, L: number, y0: number, y1: number, lit = .7) {
 
 function houses(K: Kit, G: Ground) {
   for (const p of O.PLATES) { const q = O.corners(p).map(([x, n]): P3 => [x, n, p.h - .4]); K.quad('plain', q[0], q[1], q[2], q[3], '#8e908d');
-    const [u0, u1, v0, v1] = p.part, { o, d } = p.axes, F = frame(o, d), m = (u0 + u1) / 2, c = (v0 + v1) / 2; if (u1 - u0 > 9 && v1 - v0 > 9) { K.bx(F, m - 2.2, m + 2.2, c - 1.6, c + 1.6, p.h - .4, p.h + 1.7, 'plain', '#b9bab5', 'plain', '#9a9c98'); K.bx(F, m + 4, m + 5.2, c - .6, c + .6, p.h - .4, p.h + .5, 'plain', '#a5a8a6', 'plain', '#8f9290'); } }   // lift and stairs, and a vent
+    const [u0, u1, v0, v1] = p.part, { o, d } = p.axes, F = frame(o, d), m = (u0 + u1) / 2, c = (v0 + v1) / 2; if (O.head(p)) { K.bx(F, m - 2.2, m + 2.2, c - 1.6, c + 1.6, p.h - .4, p.h + O.head(p), 'plain', '#b9bab5', 'plain', '#9a9c98'); K.bx(F, m + 4, m + 5.2, c - .6, c + .6, p.h - .4, p.h + .5, 'plain', '#a5a8a6', 'plain', '#8f9290'); } }   // lift and stairs, and a vent
   for (const { a, b, p, below } of O.walls()) {
     const k = LOOKS[p.look], d: P2 = [b[0] - a[0], b[1] - a[1]], L = len(a, b), F = frame(a, d), out = (u: number, v: number): P2 => { const q = F(u, -v, 0); return [q[0], q[1]]; };
     const foot = (u: number) => { const [x, n] = out(u, .5); return O.inRegion(x, n) ? O.level(x, n) : G.h(x, -n); }, feet = [0, .25, .5, .75, 1].map(t => foot(L * t)), ground = Math.max(...feet), top = p.h, low = below ? below.h - .4 : Math.min(...feet) - .4;
