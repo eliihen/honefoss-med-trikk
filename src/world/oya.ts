@@ -1,15 +1,13 @@
 import * as THREE from 'three';
+import { mass } from './developments';
 import { frame, type Kit, type P2, type P3, type Paint } from './kit';
 import * as O from './oyaplan';
 import { inside as within } from './stationplan';
 import type { Foliage } from './plants';
 import type { Ground } from './terrain';
 
-// The Øya project, plan 387. oyaplan.ts has every outline and level. The houses are plain on purpose: flat roofs, light walls and the same window all over, so that they do not look like a design.
+// The Øya project, plan 387. oyaplan.ts has every outline and level. The houses are simple stepped blocks, drawn by `mass` like the others in the plans.
 type Height = (x: number, n: number) => number;
-const LOOKS: Record<O.Look, { c: string; base: string; frame: string }> = {
-  light: { c: '#dcd8ce', base: '#a9a69e', frame: '#5b6062' }, sand: { c: '#cfc4b0', base: '#a39a8b', frame: '#5b5a55' }, grey: { c: '#bfc0bb', base: '#8f918d', frame: '#505557' },
-};
 const STEEL = '#2f4642', STONE = '#b9b4a9';
 const len = (a: P2, b: P2) => Math.hypot(a[0] - b[0], a[1] - b[1]), mix = (a: P2, b: P2, t: number): P2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 
@@ -41,32 +39,14 @@ function glazing(g: Paint, L: number, y0: number, y1: number, lit = .7) {
 }
 
 function houses(K: Kit, G: Ground) {
-  for (const p of O.PLATES) { const q = O.corners(p).map(([x, n]): P3 => [x, n, p.h - .4]); K.quad('plain', q[0], q[1], q[2], q[3], '#8e908d');
-    const [u0, u1, v0, v1] = p.part, { o, d } = p.axes, F = frame(o, d), m = (u0 + u1) / 2, c = (v0 + v1) / 2; if (O.head(p)) { K.bx(F, m - 2.2, m + 2.2, c - 1.6, c + 1.6, p.h - .4, p.h + O.head(p), 'plain', '#b9bab5', 'plain', '#9a9c98'); K.bx(F, m + 4, m + 5.2, c - .6, c + .6, p.h - .4, p.h + .5, 'plain', '#a5a8a6', 'plain', '#8f9290'); } }   // lift and stairs, and a vent
-  for (const { a, b, p, below } of O.walls()) {
-    const k = LOOKS[p.look], d: P2 = [b[0] - a[0], b[1] - a[1]], L = len(a, b), F = frame(a, d), out = (u: number, v: number): P2 => { const q = F(u, -v, 0); return [q[0], q[1]]; };
-    const foot = (u: number) => { const [x, n] = out(u, .5); return O.inRegion(x, n) ? O.level(x, n) : G.h(x, -n); }, feet = [0, .25, .5, .75, 1].map(t => foot(L * t)), ground = Math.max(...feet), top = p.h, low = below ? below.h - .4 : Math.min(...feet) - .4;
-    const river = p.block === 'K3', shop = p.block === 'F1', home = !river && !shop, storey = home ? O.HOME : O.OFFICE, street = !below && home && ground < 82, f0 = river ? O.FALLS : O.FLOOR, floors = Math.round((top - O.PARAPET - f0) / storey), first = shop && !below ? 2 : 0;
-    const n = Math.max(1, Math.round(L / 3)), w = L / n, free = (z: number) => z + .6 > (below ? below.h : ground), doors = !below && home && !street && L > 14;
-    // balconies in columns, on every third bay of the long walls that do not look north
-    const hung = new Set<number>(); if (home && !below && L > 14 && d[0] / L > -.5) for (let i = 1; i < n; i += 3) if (!O.plateAt(...out((i + .5) * w, 2.6))) hung.add(i);
-    K.wall(a, d, [[0, low], [L, low], [L, top], [0, top]], (g, h0) => {
-      const y = (h: number) => h - h0; g.rect(0, 0, L, top - h0, k.c); g.stain(0, 0, L, top - h0, .03); if (!below) g.rect(0, 0, L, y(Math.max(f0, ground)) + .35, k.base); g.rect(0, y(top) - .3, L, .3, k.base);
-      if (street) { const s = y(ground); for (let i = 0; i < n; i++) if (i === 2 && n > 4) { g.rect(i * w + .1, s, w * 2 - .2, 4.2, '#3c4243'); for (let q = 0; q < 8; q++) g.rect(i * w + .15, s + q * .52, w * 2 - .3, .05, '#596062'); } else if (!(i === 3 && n > 4)) g.win(i * w + .3, s + .5, w - .6, 3.2, { frame: STEEL, cols: 2, rows: 1, glass: '#5f8297', lit: .6, bar: STEEL }); }   // the street floor: a gate to the car park, and glass
-      if (shop && !below) { const s = Math.max(ground, f0 - .2); if (88.3 - s > 1.5) glazing(g, L, y(s), y(88.3)); g.rect(0, y(88.3), L, .7, k.base); glazing(g, L, y(89), y(92)); }
-      for (let f = first; f < floors; f++) { const z = f0 + f * storey; if (!free(z)) continue;
-        for (let i = 0; i < n; i++) { const big = hung.has(i), door = big || (doors && !f && i % 6 === 4), ww = Math.min(home ? big ? 2 : 1.5 : 2, w - .7), hh = home ? door ? 2.2 : 1.5 : 1.9, s = home ? door ? .05 : .85 : .8;
-          g.win(i * w + (w - ww) / 2, y(z + s), ww, hh, { frame: k.frame, fw: .07, cols: 2, rows: 1, glass: '#3b484f', bar: k.frame, lit: .6, sill: !door }); } }
-    }, 11);
-    if (shop && !below) for (const [lo, hi] of [[ground + .15, 88.2], [89.1, 91.9]]) if (hi - lo > 1) K.pane(F(.05, -.04, lo), F(L - .05, -.04, lo), F(L - .05, -.04, hi), F(.05, -.04, hi), '#9fc0d4');
-    for (const i of hung) for (let f = 1; f < floors; f++) { const z = f0 + f * storey, l = i * w + .2, r = (i + 1) * w - .2; K.bx(F, l, r, -1.5, 0, z - .2, z, 'plain', '#c9c5bb', 'plain', '#b9b5aa'); K.rail([F(l, 0, z), F(l, -1.47, z), F(r, -1.47, z), F(r, 0, z)], 1, 2.3, '#4a5052'); }
-    K.beam([F(0, 0, top), F(L, 0, top)], -.3, .06, -.42, .05, '#777c7d');
-  }
+  for (const h of O.HOUSES) mass(K, G, frame(h.o, h.dir), h.tiers, h.style, h.floor, h.base);
+  // the lane from the south ends at a gate to the car park, under the business building
+  { const h = O.HOUSES[0], F = frame(h.o, h.dir); K.bx(F, 4.4, 10, -.36, -.05, h.base - .4, h.base + 3.1, 'plain', '#3c4243', 'plain', '#3c4243'); for (let i = 1; i < 7; i++) K.bx(F, 4.45, 9.95, -.4, -.34, h.base - .4 + i * .5, h.base - .35 + i * .5, 'plain', '#596062', null); }
 }
 
 /** Low walls and railings where the new ground ends above or below today's. */
 function edges(K: Kit, G: Ground) {
-  const built = (x: number, n: number) => !!O.plateAt(x, n, .5), shop = (x: number, n: number) => O.SHOP.some((a, i) => { const b = O.SHOP[i + 1]; if (!b) return false; const L = len(a, b), t = ((x - a[0]) * (b[0] - a[0]) + (n - a[1]) * (b[1] - a[1])) / L; return t > 0 && t < L && Math.abs((x - a[0]) * (b[1] - a[1]) - (n - a[1]) * (b[0] - a[0])) / L < .4; });
+  const built = (x: number, n: number) => !!O.houseAt(x, n, .5), shop = (x: number, n: number) => O.SHOP.some((a, i) => { const b = O.SHOP[i + 1]; if (!b) return false; const L = len(a, b), t = ((x - a[0]) * (b[0] - a[0]) + (n - a[1]) * (b[1] - a[1])) / L; return t > 0 && t < L && Math.abs((x - a[0]) * (b[1] - a[1]) - (n - a[1]) * (b[0] - a[0])) / L < .4; });
   const run = (ring: P2[], h: Height, closed: boolean, skip: (x: number, n: number) => boolean, fence = true) => {
     let guard: P3[] = []; const flush = () => { if (guard.length > 1 && fence) K.rail(guard, 1.1, 2.2, STEEL); guard = []; };
     for (let i = 0; i < ring.length - (closed ? 0 : 1); i++) { const a = ring[i], b = ring[(i + 1) % ring.length], L = len(a, b), m = Math.max(1, Math.round(L / 2)), o: P2 = [(b[1] - a[1]) / L, -(b[0] - a[0]) / L];
@@ -81,7 +61,7 @@ function edges(K: Kit, G: Ground) {
   const screened = (x: number, n: number) => n < -46 && x > -184 || x > -124.6 && n < -27 || shop(x, n), street = (x: number, n: number) => n < -46.5 && x < -203.5 && x > -213.5;   // no wall across the street that comes in from the south
   run(ccw, O.level, true, (x, n) => built(x, n) || shop(x, n) || street(x, n) || screened(x, n)); run(ccw, O.level, true, (x, n) => !screened(x, n) || shop(x, n), false);
   // the step from the square by Arnemannsveien down to the lane
-  { const a: P2 = [-288.2, 32.82], b: P2 = [-282.6, 34.5]; K.quad('slate', [b[0], b[1], 84.5], [a[0], a[1], 85.5], [a[0], a[1], 89.3], [b[0], b[1], 89.2], STONE); K.quad('slate', [a[0], a[1], 85.5], [b[0], b[1], 84.5], [b[0], b[1], 89.2], [a[0], a[1], 89.3], STONE); K.rail([[...a, 89.3], [...b, 89.2]], 1.1, 2, STEEL); }
+  { const a: P2 = [-288.2, 32.82], b: P2 = [-278.7, 35.67]; K.quad('slate', [b[0], b[1], 84.5], [a[0], a[1], 85.5], [a[0], a[1], 89.3], [b[0], b[1], 89.2], STONE); K.quad('slate', [a[0], a[1], 85.5], [b[0], b[1], 84.5], [b[0], b[1], 89.2], [a[0], a[1], 89.3], STONE); K.rail([[...a, 89.3], [...b, 89.2]], 1.1, 2, STEEL); }
   // glass under the park in the corner towards the street, with the timber screen on top
   for (let i = 0; i + 1 < O.SHOP.length; i++) { const a = O.SHOP[i], b = O.SHOP[i + 1], d: P2 = [b[0] - a[0], b[1] - a[1]], L = len(a, b), m = Math.max(1, Math.round(L / 4)), o: P2 = [d[1] / L, -d[0] / L], foot = (p: P2) => Math.min(G.h(p[0] + o[0] * .4, -(p[1] + o[1] * .4)), G.h(p[0], -p[1]));
     for (let j = 0; j < m; j++) { const p = mix(a, b, j / m), q = mix(a, b, (j + 1) / m), lo = Math.min(foot(p), foot(q)) - .3, s = Math.max(foot(p), foot(q)) + .45, hi = Math.min(O.level(...p), O.level(...q)) - .55, T = O.level(...mix(p, q, .5)) + .1, w = L / m;
@@ -127,16 +107,16 @@ function yards(K: Kit, f: Foliage) {
   for (const [k, c, m, lift] of [['rain', '#8c9657', 'plain', .05], ['play', '#a8473c', 'plain', .07], ['pave', '#a8a59e', 'cobbles', .06], ['walk', '#a8a59e', 'cobbles', .055], ['lane', '#b7aa98', 'pavers', .05]] as [keyof typeof g, string, string, number][]) for (const p of g[k]) lay(K, p, Y, c, m, lift);
   lay(K, [[[-257.7, -.6], [-224.3, -23], [-215.7, -9.9], [-249.4, 12.5]]], Y, '#a8a59e', 'cobbles', .055);   // round Arnemannsveien 7, whose annexe is narrower than in the plan
   // the ground in the rain beds: tall grass and a strip of stones
-  let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; const put = (p: P2[][], n: number, draw: (x: number, y: number) => void) => { const xs = p[0].map(q => q[0]), ns = p[0].map(q => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), n0 = Math.min(...ns), n1 = Math.max(...ns); for (let i = 0, t = 0; i < n && t < n * 12; t++) { const q: P2 = [x0 + rnd() * (x1 - x0), n0 + rnd() * (n1 - n0)]; if (!within(...q, p[0])) continue; draw(...q); i++; } };
+  let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; const put = (p: P2[][], n: number, draw: (x: number, y: number) => void) => { const xs = p[0].map(q => q[0]), ns = p[0].map(q => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), n0 = Math.min(...ns), n1 = Math.max(...ns); for (let i = 0, t = 0; i < n && t < n * 12; t++) { const q: P2 = [x0 + rnd() * (x1 - x0), n0 + rnd() * (n1 - n0)]; if (!within(...q, p[0]) || O.houseAt(...q, .8)) continue; draw(...q); i++; } };
   for (const p of g.rain) put(p, 16, (x, n) => f.bush(x, Y(x, n), -n, .8 + rnd() * .5, .7 + rnd() * .5, ['#98a25c', '#7f9250', '#b0a860', '#6f8750'][Math.floor(rnd() * 4)], .55));
   const C = ['#7f9a55', '#8aa35c', '#6f8c4c', '#97a95f'];
   O.TREES.forEach(([x, n], i) => { const h = 6.5 + (i * 7 % 5) * .6; f.tree(x, Y(x, n), -n, h, h * .3, 620, { leaf: C[i % 4], bark: i % 3 ? '#6a5d4e' : '#cfcabf', low: .3, clusters: 14, card: .5 }); });
   // playground: swings, a climbing tower with a slide, a sandpit
-  { const z = Y(-168, 29) + .07, F = frame([-173.5, 31], [.95, -.3]), red = '#b6413a', wood = '#b88a55'; for (const u of [0, 5]) for (const v of [-1.1, 1.1]) K.tube(F(u, v, z), F(u, 0, z + 2.5), .07, wood); K.tube(F(0, 0, z + 2.5), F(5, 0, z + 2.5), .07, wood); for (const u of [1.3, 3.5]) { for (const e of [-.25, .25]) K.tube(F(u + e, 0, z + 2.5), F(u + e, .25, z + .5), .015, '#55595b'); K.bx(F, u - .27, u + .27, .12, .36, z + .46, z + .5, 'plain', '#2b2d2e'); }
-    const T = frame([-166.5, 24.5], [1, .1]); for (const u of [0, 1.8]) for (const v of [0, 1.8]) K.tube(T(u, v, z), T(u, v, z + 3.1), .07, wood); K.bx(T, 0, 1.8, 0, 1.8, z + 1.45, z + 1.55, 'wood', wood); K.quad('plain', T(-.2, -.2, z + 3), T(2, -.2, z + 3), T(2, .9, z + 3.8), T(-.2, .9, z + 3.8), '#d9a53a'); K.quad('plain', T(2, 2, z + 3), T(-.2, 2, z + 3), T(-.2, .9, z + 3.8), T(2, .9, z + 3.8), '#d9a53a'); K.quad('plain', T(1.8, .5, z + 1.5), T(4.9, .5, z + .25), T(4.9, 1.3, z + .25), T(1.8, 1.3, z + 1.5), '#3f78b0'); for (const v of [.5, 1.3]) K.beam([T(1.8, v, z + 1.5), T(4.9, v, z + .25)], -.03, .03, 0, .25, '#3f78b0'); for (let i = 0; i < 5; i++) K.tube(T(-.05 - .1 * (5 - i), .2, z + .3 * i), T(-.05 - .1 * (5 - i), 1.6, z + .3 * i), .03, red);
-    const S = frame([-168.5, 31.3], [.95, -.3]); K.bx(S, 0, 4.4, 0, 3.2, z, z + .12, 'plain', '#d8c28f'); for (const [u0, u1, v0, v1] of [[-.15, 4.55, -.15, .1], [-.15, 4.55, 3.1, 3.35], [-.15, .1, 0, 3.2], [4.3, 4.55, 0, 3.2]]) K.bx(S, u0, u1, v0, v1, z, z + .3, 'wood', wood); }
-  // white benches, as in the booklet, where no house stands now
-  for (const [x, n, a] of [[-155, 3.5, 1.57], [-155, -2.5, 1.57], [-146, 5.2, 0], [-146, -4.3, 0], [-175, 24.5, 1.57], [-175, 36.5, 1.2], [-163.2, 20, 0], [-209.3, 18, 1.57], [-209.3, 23.5, 1.57], [-205, 30.5, 0], [-234.2, 40, 1.57], [-232, -23.8, -.6], [-198, -24.5, -.7], [-207.5, -14, 0], [-258, 38.4, 0]] as [number, number, number][]) { if (O.plateAt(x, n, 1.5)) continue; const F = frame([x, n], [Math.cos(a), Math.sin(a)]), z = Y(x, n) + .06; K.bx(F, -1.3, 1.3, -.26, .26, z + .36, z + .5, 'plain', '#eceae3'); for (const u of [-1.1, 1.1]) K.bx(F, u - .2, u + .2, -.24, .24, z, z + .37, 'plain', '#dedbd2', null); }
+  { const z = Y(-192, -16) + .07, F = frame([-195, -11.2], [1, -.03]), red = '#b6413a', wood = '#b88a55'; for (const u of [0, 5]) for (const v of [-1.1, 1.1]) K.tube(F(u, v, z), F(u, 0, z + 2.5), .07, wood); K.tube(F(0, 0, z + 2.5), F(5, 0, z + 2.5), .07, wood); for (const u of [1.3, 3.5]) { for (const e of [-.25, .25]) K.tube(F(u + e, 0, z + 2.5), F(u + e, .25, z + .5), .015, '#55595b'); K.bx(F, u - .27, u + .27, .12, .36, z + .46, z + .5, 'plain', '#2b2d2e'); }
+    const T = frame([-195.2, -17.6], [1, -.03]); for (const u of [0, 1.8]) for (const v of [0, 1.8]) K.tube(T(u, v, z), T(u, v, z + 3.1), .07, wood); K.bx(T, 0, 1.8, 0, 1.8, z + 1.45, z + 1.55, 'wood', wood); K.quad('plain', T(-.2, -.2, z + 3), T(2, -.2, z + 3), T(2, .9, z + 3.8), T(-.2, .9, z + 3.8), '#d9a53a'); K.quad('plain', T(2, 2, z + 3), T(-.2, 2, z + 3), T(-.2, .9, z + 3.8), T(2, .9, z + 3.8), '#d9a53a'); K.quad('plain', T(1.8, .5, z + 1.5), T(4.9, .5, z + .25), T(4.9, 1.3, z + .25), T(1.8, 1.3, z + 1.5), '#3f78b0'); for (const v of [.5, 1.3]) K.beam([T(1.8, v, z + 1.5), T(4.9, v, z + .25)], -.03, .03, 0, .25, '#3f78b0'); for (let i = 0; i < 5; i++) K.tube(T(-.05 - .1 * (5 - i), .2, z + .3 * i), T(-.05 - .1 * (5 - i), 1.6, z + .3 * i), .03, red);
+    const S = frame([-195, -23.6], [1, -.03]); K.bx(S, 0, 4.4, 0, 3.2, z, z + .12, 'plain', '#d8c28f'); for (const [u0, u1, v0, v1] of [[-.15, 4.55, -.15, .1], [-.15, 4.55, 3.1, 3.35], [-.15, .1, 0, 3.2], [4.3, 4.55, 0, 3.2]]) K.bx(S, u0, u1, v0, v1, z, z + .3, 'wood', wood); }
+  // white benches, like those in the booklet
+  for (const [x, n, a] of [[-198.6, -14, 1.57], [-198.6, -20, 1.57], [-207.5, -14, 0], [-198, -25.4, -.7], [-232, -23.8, -.6], [-243.6, 33, 1.57], [-243.6, 46, 1.57], [-153, -29.5, -.6], [-142, -29.5, 0], [-262, 50.5, .1], [-270, 51.5, .1]] as [number, number, number][]) { if (O.houseAt(x, n, 1.5)) continue; const F = frame([x, n], [Math.cos(a), Math.sin(a)]), z = Y(x, n) + .06; K.bx(F, -1.3, 1.3, -.26, .26, z + .36, z + .5, 'plain', '#eceae3'); for (const u of [-1.1, 1.1]) K.bx(F, u - .2, u + .2, -.24, .24, z, z + .37, 'plain', '#dedbd2', null); }
 }
 
 export function* oya(K: Kit, G: Ground, f: Foliage) {
