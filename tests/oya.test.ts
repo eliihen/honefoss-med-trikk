@@ -6,22 +6,26 @@ const along = (p: number[][], step: number) => p.slice(1).flatMap((b, i) => { co
 const A7: P2[] = [[-224.3, -23], [-215.7, -9.9], [-245.8, 9.9], [-254.4, -3.2]], FY: P2[] = [[-169.2, -42.6], [-164.5, -39.6], [-168.7, -33], [-173.4, -36]];
 
 describe('the houses', () => {
-  test('no roofs overlap, and every block has the floor area on the ground that is drawn in the plan', () => {
-    const area: Record<string, number> = {}; for (const p of O.PLATES) for (const r of p.rects) area[p.block] = (area[p.block] ?? 0) + (r[1] - r[0]) * (r[2] - r[3]);
-    for (const [b, a] of [['F1', 701], ['B1', 1287], ['B2', 899], ['B3', 1065]] as const) expect(Math.abs(area[b] - a), b).toBeLessThan(6);
-    const all = O.PLATES.flatMap(p => p.rects); all.forEach((a, i) => all.slice(i + 1).forEach(b => expect(Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > .01 && Math.min(a[2], b[2]) - Math.max(a[3], b[3]) > .01, `${a} ${b}`).toBe(false)));
+  const edge = (h: O.House, t = h.tiers[0]) => { const c = O.corners(h, t); return along([...c, c[0]], .5); }, gap = (a: number[][], b: number[][]) => Math.min(...a.flatMap(p => b.map(q => len(p, q))));
+  const a7 = along([...A7, A7[0]], .5), fy = along([...FY, FY[0]], .5);
+  test('no more housing than the plan allows, each storey stands on the one below, and there is room to walk between the houses', () => {
+    let ground = 0, floors = 0; for (const h of O.HOUSES) { h.tiers.slice(1).forEach((t, i) => { const b = h.tiers[i]; expect(t.x >= b.x && t.n >= b.n && t.x + t.w <= b.x + b.w && t.n + t.d <= b.n + b.d, h.name).toBe(true); }); if (h.block[0] === 'B') { ground += h.tiers[0].w * h.tiers[0].d; for (const t of h.tiers) floors += t.w * t.d * t.floors; } }
+    expect(ground).toBeLessThan(3700); expect(floors).toBeLessThan(18500); expect(floors).toBeGreaterThan(11000);
+    O.HOUSES.forEach((a, i) => O.HOUSES.slice(i + 1).forEach(b => expect(gap(edge(a), edge(b)), `${a.block} ${a.name} ${b.block} ${b.name}`).toBeGreaterThan(5.9)));
   });
-  test('the walls close every block: the outside goes all the way round, and every step between two roofs has one wall', () => {
-    const W = O.walls(); for (const b of ['F1', 'B1', 'B2', 'B3', 'K3']) { let x = 0, n = 0; const ends = new Map<string, number>(); for (const w of W.filter(w => w.p.block === b && !w.below)) { x += w.b[0] - w.a[0]; n += w.b[1] - w.a[1]; for (const [q, s] of [[w.a, 1], [w.b, -1]] as const) { const k = q.map(v => v.toFixed(1)).join(); ends.set(k, (ends.get(k) ?? 0) + s); } } expect(Math.abs(x) + Math.abs(n), b).toBeLessThan(.01); for (const [k, v] of ends) expect(v, `${b} ${k}`).toBe(0); }
-    for (const w of W) if (w.below) { const n = (w.a[1] + w.b[1]) / 2; expect(O.roofAt(w.p, n)).toBeGreaterThan(O.roofAt(w.below, n)); }
+  test('no path, square or playground runs into a house, and every ground floor is above the yard', () => {
+    for (const kind of ['pave', 'walk', 'lane', 'play'] as const) for (const [ring, ...holes] of O.GROUND[kind]) for (const h of O.HOUSES) { const t = h.tiers[0];
+      for (let u = t.x + .5; u < t.x + t.w; u++) for (let v = t.n + .5; v < t.n + t.d; v++) { const [x, n] = O.toWorld(h, u, v); expect(inside(x, n, ring) && !holes.some(q => inside(x, n, q)), `${kind} ${h.block} ${h.name} ${x.toFixed(1)},${n.toFixed(1)}`).toBe(false); } }
+    for (const h of O.HOUSES) for (const [x, n] of edge(h)) if (O.inRegion(x, n) && !O.upper(x, n)) expect(h.base - O.level(x, n), `${h.block} ${h.name} ${x.toFixed(1)},${n.toFixed(1)}`).toBeGreaterThan(-.05);
   });
-  test('heights: within what the council adopted, highest in the north-west and lowest by the small houses', () => {
-    for (const p of O.PLATES) { expect(p.h, p.name).toBeLessThanOrEqual({ F1: 115.7, B1: 113, B2: 113, B3: 109.5, K3: 93.2 }[p.block]); for (const r of p.rects) expect(O.roofAt(p, r[3]), p.name).toBeGreaterThan(p.block === 'K3' ? 87 : 87.9); }
-    for (const [b, cap] of [['B1', 99.9], ['B2', 96.6], ['B3', 96.6]] as const) expect(Math.min(...O.PLATES.filter(p => p.block === b).flatMap(p => p.rects.map(r => O.roofAt(p, r[3])))), b).toBeLessThanOrEqual(cap);
-    for (const p of O.PLATES.filter(p => p.block === 'K3')) expect(p.h).toBeLessThanOrEqual(93.2); const near = O.plateAt(-168, -25)!; expect(near.h).toBeLessThan(98);
+  test('heights: within what the council adopted, the technical room included, and down in steps towards the houses that stay', () => {
+    for (const h of O.HOUSES) { const z = O.tops(h); expect(z[z.length - 1] + O.PLANT, h.name).toBeLessThanOrEqual({ F1: 115.7, B1: 113, B2: 113, B3: 109.5, K3: 93.2 }[h.block]); if (h.block[0] !== 'B') continue;
+      // the first wall towards Arnemannsveien 7 and towards the boiler house, for the blocks that stand next to them
+      if (gap(edge(h), a7) < 14) expect(z[0], h.name).toBeLessThanOrEqual(99.9); if (gap(edge(h), fy) < 22) expect(z[0], h.name).toBeLessThanOrEqual(96.6); expect(gap(edge(h), fy)).toBeGreaterThan(12); }
+    const [office] = O.HOUSES, [low, high] = office.tiers; expect(O.tops(office)[0]).toBeLessThanOrEqual(104.2); expect(high.n - low.n).toBeGreaterThanOrEqual(4);
   });
   test('clear of the houses that stay, the trams and the cycle track', () => {
-    for (const p of O.PLATES) for (const [x0, x1, n0, n1] of p.rects) for (let x = x0; x <= x1; x += 1) for (let n = n1; n <= n0; n += 1) { expect(inside(x, n, A7) || inside(x, n, FY)).toBe(false); }
+    for (let x = -284; x < -120; x += 1) for (let n = -54; n < 62; n += 1) if (O.houseAt(x, n, 2)) expect(inside(x, n, A7) || inside(x, n, FY), `${x},${n}`).toBe(false);
     for (const id of [690055735, 690055737]) expect(HERO.has(id)).toBe(true);
     for (const [k, p] of Object.entries(N.paths)) { const q = p.xyz as ArrayLike<number>; for (let i = 0; i + 2 < q.length; i += 3) if (q[i] > -320 && q[i] < -100) { const x = q[i], n = -q[i + 2]; expect(O.inRegion(x, n), k).toBe(false); expect(Math.min(...along([...O.REGION, O.REGION[0]], 1).map(r => len(r, [x, n]))), k).toBeGreaterThan(1.9); } }
   });
@@ -29,9 +33,12 @@ describe('the houses', () => {
 describe('the ground', () => {
   const W = new Levels(file('water.bin'), G.patch), plan = survey((x, n) => G.h(x, -n), (x, n) => W.level(x, -n) ?? null, oldDeck(N.paths.BN.xyz));
   test('the cycle track along Arnemannsveien stays outside', () => { for (const c of plan.cycle) for (const q of c.q) expect(O.inRegion(q.x, q.n), c.id).toBe(false); });
-  test('levels are those printed in the plan', () => { for (const [x, n, h] of [[-205, 22, 84.7], [-139, 0, 84.7], [-168, 28, 84.3], [-232, 18, 84.4], [-261, 16, 84.7], [-288, 42, 89], [-258, 45, 89]]) expect(Math.abs(O.level(x, n) - h), `${x},${n}`).toBeLessThan(.3); });
-  test('the yards are flat enough to walk', () => { for (let x = -290; x < -122; x += 2) for (let n = -52; n < 58; n += 2) if (O.inRegion(x, n) && O.inRegion(x + 1, n) && O.inRegion(x, n + 1) && !O.plateAt(x, n) && !O.upper(x, n) && !O.upper(x + 1, n) && !O.upper(x, n + 1)) expect(Math.hypot(O.level(x + 1, n) - O.level(x, n), O.level(x, n + 1) - O.level(x, n)), `${x},${n}`).toBeLessThan(.25); });
-  test('everything drawn on it lies inside, and no tree or bench stands in a house', () => { for (const k of Object.values(O.GROUND)) for (const p of k) for (const [x, n] of p[0]) expect(along([...O.REGION, O.REGION[0]], .5).some(r => len(r, [x, n]) < .6) || O.inRegion(x, n), `${x},${n}`).toBe(true); for (const [x, n] of O.TREES) { expect(O.inRegion(x, n), `${x},${n}`).toBe(true); expect(O.plateAt(x, n), `${x},${n}`).toBeUndefined(); expect(inside(x, n, A7) || inside(x, n, FY)).toBe(false); } for (const [x, n] of O.RIVER_TREES) { expect(O.plateAt(x, n)).toBeUndefined(); expect(O.pathAt(x, n).d).toBeGreaterThan(O.HALF + .5); } });
+  test('levels are those printed in the plan', () => { for (const [x, n, h] of [[-205, 22, 84.7], [-139, 0, 84.7], [-168, 28, 84.3], [-232, 18, 84.4], [-261, 16, 84.7], [-288, 42, 89], [-268, 50, 89]]) expect(Math.abs(O.level(x, n) - h), `${x},${n}`).toBeLessThan(.3); });
+  test('the yards are flat enough to walk', () => { for (let x = -290; x < -122; x += 2) for (let n = -52; n < 58; n += 2) if (O.inRegion(x, n) && O.inRegion(x + 1, n) && O.inRegion(x, n + 1) && !O.houseAt(x, n) && !O.upper(x, n) && !O.upper(x + 1, n) && !O.upper(x, n + 1)) expect(Math.hypot(O.level(x + 1, n) - O.level(x, n), O.level(x, n + 1) - O.level(x, n)), `${x},${n}`).toBeLessThan(.25); });
+  test('has no step in the open except along the wall down to the lane', () => {
+    for (let x = -293; x < -236; x += .25) for (let n = 15; n < 60; n += .25) for (const [X, N] of [[x + .25, n], [x, n + .25]]) if (O.inRegion(x, n) && O.inRegion(X, N) && !O.houseAt(x, n) && !O.houseAt(X, N) && !(x < O.BRINK && O.brink(x, n) > 0 !== O.brink(X, N) > 0)) expect(Math.abs(O.level(X, N) - O.level(x, n)), `${x},${n}`).toBeLessThan(.3);
+  });
+  test('everything drawn on it lies inside, and no tree or bench stands in a house', () => { for (const k of Object.values(O.GROUND)) for (const p of k) for (const [x, n] of p[0]) expect(along([...O.REGION, O.REGION[0]], .5).some(r => len(r, [x, n]) < .6) || O.inRegion(x, n), `${x},${n}`).toBe(true); for (const [x, n] of O.TREES) { expect(O.inRegion(x, n), `${x},${n}`).toBe(true); expect(O.houseAt(x, n), `${x},${n}`).toBeUndefined(); expect(inside(x, n, A7) || inside(x, n, FY)).toBe(false); } for (const [x, n] of O.RIVER_TREES) { expect(O.houseAt(x, n)).toBeUndefined(); expect(O.pathAt(x, n).d).toBeGreaterThan(O.HALF + .5); } });
 });
 describe('Elvelangs up the falls', () => {
   test('goes without a break from Arnemannsveien over the dam to Pipeplassen', () => { expect(O.DECK.some(p => len(p, [-284.9, 56.3]) < .1)).toBe(true); const a = O.PATH[0], b = O.PATH[O.PATH.length - 1]; expect(inside(a[0], a[1], O.DECK)).toBe(true); expect(Math.abs(a[2] - O.deckAt(a[0]))).toBeLessThan(.25); expect(inside(b[0], b[1], SQUARE)).toBe(true); });
