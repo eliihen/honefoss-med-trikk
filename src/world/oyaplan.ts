@@ -58,7 +58,7 @@ const SPOTS: [number, number, number][] = [
   [-234, -32, 84.8], [-214, -38, 84.3], [-207, -48, 83.9], [-221, -42, 84.5], [-197, -49, 83.9], [-184, -53, 83.6], [-172, -53.5, 83.5], [-160, -51, 83.6], [-145, -48, 83.8], [-129, -45, 84], [-126, -35, 84], [-180, -40, 83.8], [-190, -30, 84.3], [-226, 0, 84.5], [-240, 0, 84.7], [-236, -12, 84.7], [-222, -14, 84.6]];
 const ramp = (t: number, a: number, b: number) => a + (b - a) * Math.max(0, Math.min(1, t));
 /** Where the upper square ends in the open, with a wall down to the lane: a line west of the house. Above 0 is up on the square. */
-export const BRINK = -278.6, brink = (x: number, n: number) => n - 34.5 - .3 * (x + 282.6);
+export const BRINK = -277.3, brink = (x: number, n: number) => n - 34.5 - .3 * (x + 282.6);
 /** The grass bank east of the business building, from the upper square down to the yard: how far up it a point is, from 0 to 1. */
 const bank = (x: number, n: number) => Math.max(0, Math.min(1, ((n - 41.8) * .903 - (x + 250.2) * .43) / 7));
 /** The upper square in the west, one storey up, and round behind the business building, whose walls hide the step on that side. */
