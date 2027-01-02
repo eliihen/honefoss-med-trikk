@@ -11,6 +11,11 @@ describe('the houses', () => {
     let ground = 0, floors = 0; for (const p of O.PLATES) if (p.block[0] === 'B') { const [u0, u1, v0, v1, h] = p.part, a = (u1 - u0) * (v1 - v0); ground += a; floors += a * Math.round((h - O.FLOOR - O.PARAPET) / O.HOME); } expect(ground).toBeLessThan(3700); expect(floors).toBeLessThan(18500); expect(floors).toBeGreaterThan(11000);
     O.PLATES.forEach((p, i) => O.PLATES.slice(i + 1).forEach(q => { if (p.house === q.house) { const [a, b] = [p.part, q.part]; expect(Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > .01 && Math.min(a[3], b[3]) - Math.max(a[2], b[2]) > .01).toBe(false); return; } const gap = Math.min(...edge(p).flatMap(a => edge(q).map(b => len(a, b)))); expect(gap, `${p.name} ${q.name}`).toBeGreaterThan(p.block[0] === 'B' && q.block[0] === 'B' ? 14 : 12); }));
   });
+  test('no lane, path or playground runs into a house, and the ground floor by the falls is above the yard', () => {
+    for (const kind of ['pave', 'walk', 'lane', 'play'] as const) for (const [ring, ...holes] of O.GROUND[kind]) for (const p of O.PLATES) { const [u0, u1, v0, v1] = p.part;
+      for (let u = u0 + .5; u < u1; u++) for (let v = v0 + .5; v < v1; v++) { const [x, n] = O.toWorld(p.axes, u, v); expect(inside(x, n, ring) && !holes.some(h => inside(x, n, h)), `${kind} ${p.name} ${x.toFixed(1)},${n.toFixed(1)}`).toBe(false); } }
+    for (const p of O.PLATES) if (p.block === 'K3') for (const [x, n] of edge(p)) if (O.inRegion(x, n - .5)) expect(O.level(x, n - .5)).toBeLessThan(O.FALLS + .1);
+  });
   test('the walls close every block: the outside goes all the way round, and every step between two roofs has one wall', () => {
     const W = O.walls(); for (const b of ['F1', 'B1', 'B2', 'B3', 'K3']) { let x = 0, n = 0; const ends = new Map<string, number>(); for (const w of W.filter(w => w.p.block === b && !w.below)) { x += w.b[0] - w.a[0]; n += w.b[1] - w.a[1]; for (const [q, s] of [[w.a, 1], [w.b, -1]] as const) { const k = q.map(v => v.toFixed(1)).join(); ends.set(k, (ends.get(k) ?? 0) + s); } } expect(Math.abs(x) + Math.abs(n), b).toBeLessThan(.01); for (const [k, v] of ends) expect(v, `${b} ${k}`).toBe(0); }
     for (const w of W) if (w.below) expect(w.p.h).toBeGreaterThan(w.below.h);

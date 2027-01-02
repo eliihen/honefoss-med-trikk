@@ -46,7 +46,7 @@ function houses(K: Kit, G: Ground) {
   for (const { a, b, p, below } of O.walls()) {
     const k = LOOKS[p.look], d: P2 = [b[0] - a[0], b[1] - a[1]], L = len(a, b), F = frame(a, d), out = (u: number, v: number): P2 => { const q = F(u, -v, 0); return [q[0], q[1]]; };
     const foot = (u: number) => { const [x, n] = out(u, .5); return O.inRegion(x, n) ? O.level(x, n) : G.h(x, -n); }, feet = [0, .25, .5, .75, 1].map(t => foot(L * t)), ground = Math.max(...feet), top = p.h, low = below ? below.h - .4 : Math.min(...feet) - .4;
-    const river = p.block === 'K3', shop = p.block === 'F1', home = !river && !shop, storey = home ? O.HOME : O.OFFICE, street = !below && home && ground < 82, f0 = river ? top - O.PARAPET - 2 * storey : O.FLOOR, floors = Math.round((top - O.PARAPET - f0) / storey), first = shop && !below ? 2 : 0;
+    const river = p.block === 'K3', shop = p.block === 'F1', home = !river && !shop, storey = home ? O.HOME : O.OFFICE, street = !below && home && ground < 82, f0 = river ? O.FALLS : O.FLOOR, floors = Math.round((top - O.PARAPET - f0) / storey), first = shop && !below ? 2 : 0;
     const n = Math.max(1, Math.round(L / 3)), w = L / n, free = (z: number) => z + .6 > (below ? below.h : ground), doors = !below && home && !street && L > 14;
     // balconies in columns, on every third bay of the long walls that do not look north
     const hung = new Set<number>(); if (home && !below && L > 14 && d[0] / L > -.5) for (let i = 1; i < n; i += 3) if (!O.plateAt(...out((i + .5) * w, 2.6))) hung.add(i);
