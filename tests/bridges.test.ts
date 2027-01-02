@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs'; import { expect, test } from 'vitest';
-import { SPANS } from '../src/sim/byplan'; import { ASK_FAR, ASK_NEAR, askFade, askShown, PLAN_ASKS } from '../src/ui/asks'; import { planInfo } from '../src/ui/bridges'; import { BYPLAN_LABELS } from '../src/world/byplan';
+import { SPANS } from '../src/sim/byplan'; import { ASK_FAR, ASK_NEAR, askFade, askShown, type AskId, PARK_ASKS, PLAN_ASKS } from '../src/ui/asks'; import { planInfo } from '../src/ui/bridges'; import { BYPLAN_LABELS } from '../src/world/byplan';
 
-const text = (id: typeof PLAN_ASKS[number]['id']) => (['nb', 'en'] as const).map(l => planInfo[id][l]());
+const ALL: AskId[] = [...PLAN_ASKS.map(a => a.id), ...PARK_ASKS], text = (id: AskId) => (['nb', 'en'] as const).map(l => planInfo[id][l]());
 test('every bridge in the plan has one question mark, and Petersøya only over the long one', () => {
   const over = PLAN_ASKS.map(a => a.over as string); expect(over.filter(o => o.startsWith('Petersøya'))).toEqual(['Petersøya bru øst']);
   for (const b of SPANS) expect(over.some(o => b.name[0].startsWith(o)), b.id).toBe(b.id !== 'petersoya-vest');
@@ -19,13 +19,13 @@ test('question marks are clear up close, fade with distance and are gone far awa
 test('the roundabout is said to be our own, in both languages', () => { const [nb, en] = text('rundkjoring'); expect(nb).toContain('ikke med i byplanen eller mobilitetsplanen'); expect(en).toContain('not in the city plan or the mobility plan'); });
 test('the windows are honest about what the plans do not say', () => { for (const [id, nb, en] of [['stasjon', 'bare en illustrasjon', 'only an illustration'], ['eiklisida', 'bør ikke rives', 'should not be torn down'], ['elvelangs', 'åpnet høsten 2022', 'opened in autumn 2022'], ['sondretorv', 'Utseendet er ikke endelig', 'Its looks are not final'], ['sagdammen', 'ikke åpen for publikum', 'not open to the public'], ['oya', 'ikke lenger vil være så aktuelle å bygge', 'no longer be so relevant to build'], ['begna', 'vårt forslag, og står ikke i noen plan', 'our own proposal and is not in any plan'], ['e16', 'vedtatt, men ikke finansiert', 'adopted but not funded'], ['sykkelrute', 'Trikken er vårt forslag', 'The tram is our own proposal']] as const) { const [a, b] = text(id); expect(a).toContain(nb); expect(b).toContain(en); } });
 test('each window says what the plans say, what has happened and what was there before, with the same pictures and links in both languages', () => {
-  for (const { id } of PLAN_ASKS) {
+  for (const id of ALL) {
     const [nb, en] = text(id); for (const s of [nb, en]) { expect(s, id).toMatch(/^<h2>/); expect(s, id).not.toMatch(/undefined|NaN/); expect(s.match(/<blockquote>/g)!.length, id).toBeGreaterThanOrEqual(id === 'rundkjoring' ? 1 : 2); expect(s.match(/<h3>/g)!.length, id).toBeGreaterThanOrEqual(5); }
     const all = (s: string, r: RegExp) => [...s.matchAll(r)].map(m => m[1]); for (const r of [/src="([^"]+)"/g, /href="([^"]+)"/g]) expect(all(nb, r), id).toEqual(all(en, r));
     for (const a of all(nb, /alt="([^"]*)"/g)) expect(a).not.toMatch(/[<>]/); for (const a of all(nb, /href="([^"]+)"/g)) expect(a).toMatch(/^https:\/\//);
   }
 });
 test('every picture exists, and every picture in the folder is used', () => {
-  const used = new Set(PLAN_ASKS.flatMap(a => text(a.id)).flatMap(s => [...s.matchAll(/src="[^"]*bruer\/([^"]+)"/g)].map(m => m[1])));
+  const used = new Set(ALL.flatMap(text).flatMap(s => [...s.matchAll(/src="[^"]*bruer\/([^"]+)"/g)].map(m => m[1])));
   for (const p of used) expect(existsSync(new URL(`../public/bruer/${p}`, import.meta.url)), p).toBe(true); expect([...used].sort()).toEqual(readdirSync(new URL('../public/bruer', import.meta.url)).filter(f => f.endsWith('.webp')).sort());
 });

@@ -8,6 +8,8 @@ export const DOC = {
   study: [`${PLANS}konsekvensutredning---431-omraderegulering-honefoss.pdf`, 2, 'Byplanen, konsekvensutredningen', 'City plan, impact assessment'],
   rules: [`${PLANS}431-bestemmelser-oppdatert-21.06.2024.pdf`, 1, 'Byplanen, bestemmelsene', 'City plan, provisions'],
   mobility: [`${MOBILITY}vedlegg-1---temaplan-for-overordnet-mobilitet-i-honefoss.pdf`, 0, 'Mobilitetsplanen 2026–2035', 'Mobility plan 2026–2035'],
+  mobilityDraft: [`${MOBILITY}horingsutkast---temaplan-for-overordnet-mobilitet-i-honefoss-2026-2035.pdf`, 0, 'Høringsutkastet til mobilitetsplanen', 'Consultation draft of the mobility plan'],
+  centreParty: [`${MOBILITY}senterparti-ringerike---horingsuttalelse-til-overordnet-mobilitetsplan-i-honefoss.pdf`, 0, 'Høringssvaret fra Ringerike Senterparti', 'Consultation response from the Centre Party in Ringerike'],
   council: [`${MOBILITY}saksprotokoll---temaplan-for-overordnet-mobilitet-i-honefoss-2026.06.18.pdf`, 0, 'Kommunestyret 18. juni 2026, sak 66/26', 'City council 18 June 2026, case 66/26'],
   island: [`${K}contentassets/695656362d6049fd9d704cad2fbcb0ca/petersoya-samlerapport-15.10.2021-208120.pdf`, 0, 'Utvikling av Petersøya (COWI, 2021)', 'Development of Petersøya (COWI, 2021)'],
   heritage: [`${PLANS}niku-dive-analyse-honefoss-12.11.18.pdf`, 0, 'Kulturhistorisk stedsanalyse (NIKU, 2018)', 'Cultural heritage analysis (NIKU, 2018)'],
@@ -52,6 +54,7 @@ export const { fig, card } = pictures('bruer', {
   'oy-modell': [1280, 720], 'oy-hefte': [1000, 399], 'oy-1888': [680, 596], 'sa-modell': [1280, 720], 'sa-utsikt': [1280, 720], 'sa-plan': [1000, 600], 'sa-skisse': [1000, 563], 'sa-passasje': [1280, 720], 'sa-plassen': [1280, 720],
   'e16-modell': [1280, 720], 'e16-ve': [1280, 720], 'e16-sor': [1280, 720], 'e16-plan': [1000, 521], 'e16-sorum': [907, 434],
   'ta-modell': [1280, 720], 'ta-kart': [900, 847], 'ta-1909': [1000, 667], 'ta-bru': [1000, 750],
+  'pr-sor': [1280, 720], 'pr-gummi': [1280, 720], 'pr-hensmoen': [1280, 720], 'pr-kart': [630, 416],
   'bb-modell': [1280, 720], 'bb-tog': [1000, 667], 'bb-eppingen': [960, 723], 'bb-jevnaker': [1000, 562], 'bb-glassverk': [960, 720],
 });
 const LICENCE = { 'CC BY-SA 4.0': 'by-sa/4.0', 'CC BY-SA 3.0': 'by-sa/3.0', 'CC BY-SA 2.0': 'by-sa/2.0', CC0: 'zero/1.0', PD: '' } as const;
