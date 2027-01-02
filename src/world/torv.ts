@@ -180,7 +180,7 @@ function fountain(K:Kit,h:number,time:{value:number}) {
 }
 
 /** Polygon with an optional hole, cut fine enough to follow the ground. */
-function pave(K:Kit,outline:P2[],hole:P2[]|null,height:(x:number,n:number)=>number,color:string,material='cobbles',fine=2.4) {
+export function pave(K:Kit,outline:P2[],hole:P2[]|null,height:(x:number,n:number)=>number,color:string,material='cobbles',fine=2.4) {
   const tint=new THREE.Color(color),pts=[...outline,...hole??[]],v=(p:P2[])=>p.map(q=>new THREE.Vector2(...q));
   const mid=(a:P2,b:P2):P2=>[(a[0]+b[0])/2,(a[1]+b[1])/2],ab=(a:P2,b:P2)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
   const cut=(a:P2,b:P2,c:P2)=>{
@@ -202,7 +202,7 @@ function steps(K:Kit) {
 }
 type Height=(p:P2)=>number;
 /** Bench with a back; v is the side one sits on. */
-function bench(K:Kit,F:ReturnType<typeof frame>,h:number,l=1.8,wood='#8b6844',leg='#2f3b34') {
+export function bench(K:Kit,F:ReturnType<typeof frame>,h:number,l=1.8,wood='#8b6844',leg='#2f3b34') {
   for(let i=0;i<4;i++)K.bx(F,-l/2,l/2,-.2+i*.115,-.2+i*.115+.09,h+.42,h+.46,'wood',wood);
   for(let i=0;i<3;i++)K.beam([F(-l/2,-.25-.03*i,h+.56+.12*i),F(l/2,-.25-.03*i,h+.56+.12*i)],-.02,.02,0,.09,wood);
   for(const u of [-l*.36,l*.36]){K.tube(F(u,0,h),F(u,0,h+.42),.045,leg);K.beam([F(u,-.22,h+.38),F(u,.22,h+.38)],-.03,.03,0,.04,leg);K.tube(F(u,-.2,h+.4),F(u,-.33,h+.9),.025,leg);}
@@ -218,7 +218,7 @@ function planter(K:Kit,leaf:Foliage,at:P2,d:P2,h:number,a:number,b:number,color:
   for(let i=0;i<9;i++){const u=((i%3)-1)*a*.62,v=(Math.floor(i/3)-1)*b*.62,p=F(u,v,0);leaf.bush(p[0],h+.5,-p[1],.3,i===4?.75:.4,i===4?'#8d9a5a':['#c4568a','#eee6ee','#d99a3a','#7a9048','#8f62ab'][(i+k)%5],1.1);}
 }
 /** The lamp posts of the square: green iron with a lantern. */
-function lamp(K:Kit,p:P2,h:number,lamps:P3[]) {
+export function lamp(K:Kit,p:P2,h:number,lamps:P3[]) {
   const P=(y:number):P3=>[p[0],p[1],h+y],c='#2f3d38';
   K.tube(P(0),P(3.65),.065,c,.044);K.tube(P(0),P(.38),.135,c,.10);
   K.tube(P(3.65),P(4.12),.12,'#d8dccb',.2);K.tube(P(4.12),P(4.36),.27,c,.08);K.tube(P(4.36),P(4.51),.05,c,.012);lamps.push(P(3.9));
