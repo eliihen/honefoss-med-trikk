@@ -1,7 +1,7 @@
 import type { P2 } from './kit';
 import { inside } from './stationplan';
 /** The Øya project (plan 387, adopted by the council on 7 May 2026): outlines, heights, levels and paths only, no drawing. Local metres east and north; heights above sea.
- *  The houses are plain blocks of our own. The ones in the illustration booklet are disputed, and the case put to the council says they are no longer so relevant to build, so Eline asked for generic
+ *  The houses are plain blocks of our own. The case put to the council says that the ones in the illustration booklet are no longer so relevant to build, so Eline asked for generic
  *  buildings. They keep to the provisions: at most +113, and +109.5 by the street KV2; down in steps towards the south, to +99.9 by Arnemannsveien 7 and +96.6 by the small boiler house; at most
  *  3700 m² on the ground and 18500 m² of floors for the housing; and 14 m between houses with a yard between them.
  *  Yards, streets, levels and paths are traced from the vector drawings in the booklet (Norconsult, 11 April 2025). */
