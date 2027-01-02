@@ -1,5 +1,5 @@
 import * as THREE from 'three'; import type { Ground, Patch } from './terrain'; import { frame, Kit, P2, P3, type Paint } from './kit'; import { Foliage, leafMaterial } from './plants'; import { carGeometry } from './nature';
-import { alongOld } from '../sim/byplan'; import { buildDevelopments, developmentClear } from './developments'; import { tippenSite } from '../sim/tippen'; import { GATE } from './lloydsWay'; import { inRegion } from './oyaplan'; import { uOya } from './cut';
+import { alongOld } from '../sim/byplan'; import { buildDevelopments, developmentClear } from './developments'; import { tippenSite } from '../sim/tippen'; import { GATE } from './lloydsWay'; import { inRegion } from './oyaplan'; import { uOya, uTorg } from './cut';
 import { handlingensMenn } from './banner';
 import { buildKuben } from './kuben';
 import type { AdScreen } from './adscreen'; import { Alles, ALLES_BUILDINGS, allesClear } from './alles';
@@ -7,7 +7,7 @@ import { BRUTORGET_BUILDINGS, brutorgetClear, buildBrutorget } from './brutorget
 import { buildSentrum, SENTRUM_BUILDINGS, sentrumClear } from './sentrum';
 import { buildK13, k13Clear } from './k13';
 import { BLOCK_BUILDINGS, blocksClear } from './blockplan'; import { torvBlocks } from './blocksTorv'; import { stabellsBlocks } from './blocksStabells'; import { stangBlocks } from './blocksStang'; import { vestBlocks } from './blocksVest';
-import { buildTorv, TORV_BUILDINGS, torvClear } from './torv';
+import { buildKirkegata } from './kirkegata'; import { buildTorv, TORV_BUILDINGS, torvClear } from './torv';
 import { ARENA_BUILDINGS, arenaClear } from './arena';
 import { KARTVERKET_BUILDINGS, kartverketClear } from './kartverket';
 import { FACTORY_BUILDINGS, factoryClear } from './leivvidar';
@@ -35,7 +35,7 @@ const BRICK = '#d68e79', WHITE = '#e4e0d6';
 export class Centre {
   private planned = new Kit(); private existing = new Kit(); private lloydsNew = new Kit(); private lloydsNow = new Kit(); private phase = 3; private tippen = false; private lloyds = true;
   /** Today's ground gives way for Øya only while the new ground is drawn, which it is not from far away. */
-  private cut() { uOya.value = this.phase > 0 && this.group.visible ? 1 : 0; }
+  private cut() { uOya.value = this.phase > 0 && this.group.visible ? 1 : 0; uTorg.value = this.phase > 0 ? 1 : 0; }
   /** Whether the new Lloyds and what comes with it is shown. */
   get newLloyds() { return this.lloydsNew.group.visible; }
   setPhase(phase: number) { this.phase = phase; this.planned.group.visible = phase > 0; this.cut(); this.existing.group.visible = phase === 0; this.lloydsNew.group.visible = phase > 0 && this.lloyds; this.lloydsNow.group.visible = !this.lloydsNew.group.visible; this.lot.group.visible = !this.tippen; }
@@ -58,7 +58,7 @@ export class Centre {
   *build(carMat: THREE.Material, time: { value: number }) {
     const K = this.kit, G = this.G; buildStation(K, this.existing, (x, n) => this.h(x, n)); yield;
     for (const part of [this.gable, this.south, this.factory, this.small, this.gledeshuset, this.shops, this.church, this.townHall, this.bridge, this.river, this.viaduct, this.far]) { part.call(this); yield; }
-    this.street(carMat); yield; this.plants(); yield; const alles = new Alles(K, this.existing, this.planned); alles.ground = (x, n) => this.h(x, n); yield* alles.build(); this.ads = alles.ads; buildBrutorget(K, G); yield; buildKuben(K, (x, n) => this.h(x, n)); yield; buildSentrum(K, G); yield; buildK13(K, G); yield; const torv = buildTorv(K, this.planned, G, time); this.lamps.push(...torv.lamps); yield; buildKvartalet(K, G); yield; buildNordretorv(K, G); yield; const h = (x: number, n: number) => this.h(x, n); yield* torvBlocks(K, h); yield; yield* stabellsBlocks(K, h); yield; yield* stangBlocks(K, h); yield; yield* vestBlocks(K, h); yield; this.memorial = new Memorial(G); this.group.add(this.memorial.group); yield; K.finish(); yield; this.lot.finish(); this.group.add(this.lot.group); yield; this.lampGlow(this.group, this.lamps); this.lampGlow(this.lot.group, this.lotLamps); this.lampGlow(this.planned.group, torv.newLamps); this.lampGlow(this.planned.group, torv.bulbs, .55);
+    this.street(carMat); yield; this.plants(); yield; const alles = new Alles(K, this.existing, this.planned); alles.ground = (x, n) => this.h(x, n); yield* alles.build(); this.ads = alles.ads; buildBrutorget(K, G); yield; buildKuben(K, (x, n) => this.h(x, n)); yield; buildSentrum(K, G); yield; buildK13(K, G); yield; const torv = buildTorv(K, this.planned, G, time); this.lamps.push(...torv.lamps); yield; torv.newLamps.push(...buildKirkegata(this.planned, (x, n) => this.h(x, n), time, this.falls.uniforms.uAmb as { value: number }, this.falls.uniforms.uN.value)); yield; buildKvartalet(K, G); yield; buildNordretorv(K, G); yield; const h = (x: number, n: number) => this.h(x, n); yield* torvBlocks(K, h); yield; yield* stabellsBlocks(K, h); yield; yield* stangBlocks(K, h); yield; yield* vestBlocks(K, h); yield; this.memorial = new Memorial(G); this.group.add(this.memorial.group); yield; K.finish(); yield; this.lot.finish(); this.group.add(this.lot.group); yield; this.lampGlow(this.group, this.lamps); this.lampGlow(this.lot.group, this.lotLamps); this.lampGlow(this.planned.group, torv.newLamps); this.lampGlow(this.planned.group, torv.bulbs, .55);
     const shine = yield* buildDevelopments(this.planned, G, this.lloydsNew); this.lampGlow(this.lloydsNew.group, shine.lamps, 3.4); this.lampGlow(this.lloydsNew.group, shine.bulbs, .6); this.glows.push(shine.pools); for (const k of [this.planned, this.existing, this.lloydsNew, this.lloydsNow]) { k.finish(); this.group.add(k.group); yield; } this.setPhase(this.phase);
   }
   private h(x: number, n: number) { return this.G.h(x, -n); }
