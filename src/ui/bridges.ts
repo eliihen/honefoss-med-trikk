@@ -1,4 +1,4 @@
-import type { AskId } from './asks'; import { out } from './info'; import { placeInfo, type PlaceId } from './places'; import { by, card, doc, DOC, docs, fig, K, quote, RAMBOLL, RED, TOLLS, wiki } from './sources'; import type { Lang } from './text';
+import type { AskId } from './asks'; import { out } from './info'; import { parkrideInfo } from './parkride'; import { placeInfo, type PlaceId } from './places'; import type { GarageId } from '../sim/parkride'; import { by, card, doc, DOC, docs, fig, K, quote, RAMBOLL, RED, TOLLS, wiki } from './sources'; import type { Lang } from './text';
 /** What the question marks over the bridges open: what the plans say, how far it has come, the history of the place, and what the model does differently.
  *
  *  Quotes are word for word from the municipality's documents, with the page number printed on the page; the English ones are our translation. When you change a quote, check it against the document.
@@ -9,7 +9,7 @@ const COUNTY = 'https://bfk.no/aktuelt/stenger-ett-felt-pa-honefoss-bru.215618.a
 const TOUR = `${K}innhold/kultur-og-fritid/kulturrunden/4/`, JDIR = 'https://www.jernbanedirektoratet.no/jernbanestrekning/roa-honefossbanen/', LANGS = 'https://skinnelangs.no/line/71', AVG = 'https://www.avg.info/fileadmin/user_upload/AVG_TramTrain_en.pdf', ROTHERHAM = 'https://www.railwaygazette.com/urban/2018/10/25/tram-train-service-to-rotherham-launched/', BYGDEPOSTEN = 'https://www.bygdeposten.no/i-dag-drepte-stortinget-drommen-om-lokaltog-pa-randsfjordbanen/s/5-10-818736';
 const DUTCHNEWS = 'https://www.dutchnews.nl/2025/02/going-in-circles-are-dutch-roundabouts-really-that-safe/', ROADCC = 'https://road.cc/content/news/dutch-roundabout-collision-figures-300841', CAMBRIDGE = 'https://www.cambridgeshire.gov.uk/residents/travel-roads-and-parking/transport-projects/cycling-pedestrian-improvements/fendon-road-and-queen-ediths-way-roundabout', CYCLE_RULES = 'https://www.vegvesen.no/trafikkinformasjon/trafikksikkerhet/trafikkregler/vikeplikt/vikeplikt-for-syklister/';
 
-const bridgeInfo: Record<Exclude<AskId, PlaceId>, Record<Lang, () => string>> = {
+const bridgeInfo: Record<Exclude<AskId, PlaceId | GarageId>, Record<Lang, () => string>> = {
   honefoss: {
     nb: () => `<h2>Hønefoss bru</h2><p>Bybrua over fossen er den mest trafikkerte i byen, med rundt 20 000 biler i døgnet. Byplanen vil gi mer av plassen til dem som går, sykler og tar buss, og på sikt vri sørenden av brua.</p>
     ${fig('hb-modell', 'Brua i modellen, med trikkespor og sykkelvei på siden mot fossen')}
@@ -202,4 +202,4 @@ const bridgeInfo: Record<Exclude<AskId, PlaceId>, Record<Lang, () => string>> = 
   },
 };
 /** Every window, by the id of its question mark. */
-export const planInfo: Record<AskId, Record<Lang, () => string>> = { ...bridgeInfo, ...placeInfo };
+export const planInfo: Record<AskId, Record<Lang, () => string>> = { ...bridgeInfo, ...placeInfo, ...parkrideInfo };

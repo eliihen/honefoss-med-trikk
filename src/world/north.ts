@@ -1,9 +1,9 @@
-import * as THREE from 'three'; import type { Passer, People } from '../actors/people'; import type { Ground } from './terrain'; import { cell, col, Mesher, RPoint } from './ribbon'; import { dense, flat, plain } from './roads';
+import * as THREE from 'three'; import type { Passer, People } from '../actors/people'; import type { Ground } from './terrain'; import { GARAGES } from '../sim/parkride'; import { cell, col, Mesher, RPoint } from './ribbon'; import { dense, flat, plain } from './roads';
 /** What comes with the green line in phase 4 apart from the track: the walking and cycling path at Hensfossen, the drive to the P+R at Hensmoen, and the ski area at Eggemoen Nord. Points are [east, north]. */
 type Q = [number, number];
 /** From the platform at Hensfossen up the slope, 8 % at most, and on to the industrial area at Follummoen. */
 export const HENSFOSS_PATH: Q[] = [[-1204, 4606], [-1207, 4592], [-1207, 4576], [-1204.4, 4562], [-1203, 4544], [-1202, 4520], [-1201.3, 4502], [-1201.7, 4484], [-1202.8, 4466], [-1202.8, 4450], [-1201.1, 4436], [-1199, 4423], [-1197, 4412], [-1194.6, 4395], [-1198, 4378], [-1206, 4362], [-1222, 4335], [-1238, 4290], [-1250, 4240], [-1262, 4190], [-1268, 4150], [-1262, 4100], [-1262, 4060], [-1275, 4010], [-1300, 3960], [-1318, 3925]];
-export const GARAGE_NORTH = { x: -846, n: 6924, deg: 240 };
+const GARAGE_NORTH = GARAGES[2];
 const DRIVE: Q[] = [[-844, 6874], [-851, 6886], [-857, 6903]], FOOT: Q[] = [[-835, 6944], [-841, 6962], [-855, 6983]], ARENA: Q = [2139, 6284];
 const V = (p: Q[]): RPoint[] => p.map(([x, n]) => ({ x, y: 0, z: -n }));
 interface Route { x: Float32Array; z: Float32Array; L: number; shut: boolean }
